@@ -1,4 +1,3 @@
-import { UPSTREAM_UPDATES } from '@/readalong/upstream';
 import {
   exists,
   mkdir,
@@ -74,9 +73,7 @@ import {
 
 declare global {
   interface Window {
-    __READALONG_IS_EINK?: boolean;
     __READALONG_IS_APPIMAGE?: boolean;
-    __READALONG_UPDATER_DISABLED?: boolean;
   }
 }
 
@@ -592,7 +589,6 @@ export class NativeAppService extends BaseAppService {
   override isMobileApp = ['android', 'ios'].includes(OS_TYPE);
   override isDesktopApp = ['macos', 'windows', 'linux'].includes(OS_TYPE);
   override isAppImage = Boolean(window.__READALONG_IS_APPIMAGE);
-  override isEink = Boolean(window.__READALONG_IS_EINK);
   override hasTrafficLight = OS_TYPE === 'macos';
   override hasWindow = !(OS_TYPE === 'ios' || OS_TYPE === 'android');
   override hasWindowBar = !(OS_TYPE === 'ios' || OS_TYPE === 'android');
@@ -603,12 +599,7 @@ export class NativeAppService extends BaseAppService {
   override hasRoundedWindow = false;
   override hasSafeAreaInset = OS_TYPE === 'ios' || OS_TYPE === 'android';
   override hasHaptics = OS_TYPE === 'ios' || OS_TYPE === 'android';
-  // Readalong: no upstream updater (readalong/upstream.ts).
-  override hasUpdater =
-    UPSTREAM_UPDATES &&
-    OS_TYPE !== 'ios' &&
-    !process.env['NEXT_PUBLIC_DISABLE_UPDATER'] &&
-    !window.__READALONG_UPDATER_DISABLED;
+
   // orientation lock is not supported on iPad
   override hasOrientationLock =
     (OS_TYPE === 'ios' && getOSPlatform() === 'ios') || OS_TYPE === 'android';
@@ -657,18 +648,6 @@ export class NativeAppService extends BaseAppService {
       await invoke('set_webview_info', { userAgent: navigator.userAgent });
     } catch (err) {
       console.warn('[nativeAppService] set_webview_info failed:', err);
-    }
-    // Ask Rust whether the in-app updater must stay hidden (READALONG_DISABLE_UPDATER,
-    // Flatpak, or a Linux deb/rpm/pacman install that Tauri can't self-update). The
-    // command is the reliable source of truth; the `__READALONG_UPDATER_DISABLED`
-    // init-script global isn't dependable on every Linux/WebKitGTK setup (#4874).
-    if (this.isDesktopApp) {
-      try {
-        const updaterDisabled = await invoke<boolean>('is_updater_disabled');
-        this.hasUpdater = this.hasUpdater && !updaterDisabled;
-      } catch (err) {
-        console.warn('[nativeAppService] is_updater_disabled failed:', err);
-      }
     }
     if (
       process.env['NEXT_PUBLIC_PORTABLE_APP'] ||

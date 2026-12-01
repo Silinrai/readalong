@@ -25,26 +25,22 @@ const SetStatusAlert: React.FC<SetStatusAlertProps> = ({
     {
       label: _('Mark as Unread'),
       status: 'unread' as ReadingStatus,
-      className:
-        'not-eink:bg-amber-500/15 not-eink:text-amber-600 dark:not-eink:text-amber-400 not-eink:border-amber-500/20 eink-bordered',
+      className: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/20',
     },
     {
       label: _('Mark as Finished'),
       status: 'finished' as ReadingStatus,
-      className:
-        'not-eink:bg-success/15 not-eink:text-success not-eink:border-success/20 eink-bordered',
+      className: 'bg-success/15 text-success border-success/20',
     },
     {
       label: _('Mark as On hold'),
       status: 'abandoned' as ReadingStatus,
-      className:
-        'not-eink:bg-slate-500/15 not-eink:text-slate-600 dark:not-eink:text-slate-300 not-eink:border-slate-500/20 eink-bordered',
+      className: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/20',
     },
     {
       label: _('Clear Status'),
       status: undefined,
-      className:
-        'not-eink:bg-base-300 not-eink:text-base-content not-eink:border-base-content/10 eink-bordered',
+      className: 'bg-base-300 text-base-content border-base-content/10',
     },
   ];
 
@@ -97,8 +93,8 @@ const SetStatusAlert: React.FC<SetStatusAlertProps> = ({
           <button
             className={clsx(
               'hidden items-center gap-2 rounded-full border px-4 py-2',
-              'not-eink:bg-base-300 not-eink:text-base-content not-eink:border-base-content/10 not-eink:shadow-xs',
-              'eink-bordered',
+              'bg-base-300 text-base-content border-base-content/10 shadow-xs',
+              '',
               'transition-all duration-200 ease-out active:scale-[0.97]',
               'sm:flex',
             )}

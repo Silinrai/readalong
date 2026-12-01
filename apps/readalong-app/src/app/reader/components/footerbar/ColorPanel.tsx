@@ -89,8 +89,8 @@ export const ColorPanel: React.FC<ColorPanelProps> = ({
   };
 
   const classes = clsx(
-    'footerbar-color-mobile not-eink:bg-base-200 eink:bg-base-100 absolute flex w-full flex-col items-center gap-y-8 px-4 transition-all',
-    'eink:border-base-content eink:border-t',
+    'footerbar-color-mobile bg-base-200 absolute flex w-full flex-col items-center gap-y-8 px-4 transition-all',
+    '',
     !forceMobileLayout && 'sm:hidden',
     // Paddings stay constant in both states (the slide is transform-only) so
     // offsetHeight always reports the panel's settled height; the TTS mini
@@ -182,7 +182,7 @@ export const ColorPanel: React.FC<ColorPanelProps> = ({
             className={clsx(
               // Previews the dark palette in every mode, but e-ink forces the
               // icon to the current base-content: flatten it so the icon shows.
-              'eink-bordered flex shrink-0 flex-col items-center justify-center rounded-lg p-3 transition-all',
+              'flex shrink-0 flex-col items-center justify-center rounded-lg p-3 transition-all',
               'h-[40px] min-w-[80px]',
               themeMode === 'dark'
                 ? 'ring-primary ring-offset-base-200 ring-2 ring-offset-2'

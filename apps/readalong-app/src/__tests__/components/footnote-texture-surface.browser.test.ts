@@ -4,7 +4,6 @@ import type { Renderer } from '@/types/view';
 import type { ViewSettings } from '@/types/book';
 import {
   DEFAULT_BOOK_FONT,
-  DEFAULT_BOOK_LANGUAGE,
   DEFAULT_BOOK_LAYOUT,
   DEFAULT_BOOK_STYLE,
   DEFAULT_VIEW_CONFIG,
@@ -34,12 +33,10 @@ for (const theme of ['default-light', 'default-dark']) {
     document.documentElement.dataset['theme'] = theme;
     const settings = {
       ...DEFAULT_BOOK_FONT,
-      ...DEFAULT_BOOK_LANGUAGE,
       ...DEFAULT_BOOK_LAYOUT,
       ...DEFAULT_BOOK_STYLE,
       ...DEFAULT_VIEW_CONFIG,
       backgroundTextureId: 'paper',
-      isEink: true,
       overrideColor,
     } as ViewSettings;
     const html = `<html xmlns="http://www.w3.org/1999/xhtml"><head><style>body { background: black; color: white; }</style></head><body class="pbg"><p>Footnote with an authored body background.</p></body></html>`;

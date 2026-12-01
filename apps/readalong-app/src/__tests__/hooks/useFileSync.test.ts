@@ -4,7 +4,6 @@ import { act, cleanup, renderHook, waitFor as waitForWithOptions } from '@testin
 import type { Book, BookConfig, BookNote } from '@/types/book';
 import type { SystemSettings } from '@/types/settings';
 import type { FileSyncBackendKind } from '@/services/sync/file/providerRegistry';
-import { FileSyncError } from '@/services/sync/file/provider';
 import { eventDispatcher } from '@/utils/event';
 
 const waitFor = <T>(callback: () => T | Promise<T>) =>
@@ -179,7 +178,7 @@ const noteB: BookNote = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  routing.backends = ['webdav', 'gdrive'];
+  routing.backends = ['gdrive', 'gdrive'];
   settingsState.settings = {
     webdav: { enabled: true, serverUrl: 'https://dav.example', username: 'u', password: 'p' },
     googleDrive: { enabled: true },
@@ -279,15 +278,9 @@ describe('useFileSync review fixes', () => {
   // timers needed.
 
   test('a failed book-file upload releases the backend lock so a later attempt retries', async () => {
-    routing.backends = ['webdav'];
+    routing.backends = ['gdrive'];
     settingsState.settings = {
-      webdav: {
-        enabled: true,
-        serverUrl: 'https://dav.example',
-        username: 'u',
-        password: 'p',
-        syncBooks: true,
-      },
+      googleDrive: { enabled: true, syncBooks: true },
     } as unknown as SystemSettings;
     pullBookConfig.mockRejectedValue(new Error('remote unreachable'));
     pushBookFile.mockRejectedValueOnce(new Error('network blip'));
@@ -307,15 +300,9 @@ describe('useFileSync review fixes', () => {
   });
 
   test('a backend that uploaded its book file successfully is not re-uploaded on a later attempt', async () => {
-    routing.backends = ['webdav'];
+    routing.backends = ['gdrive'];
     settingsState.settings = {
-      webdav: {
-        enabled: true,
-        serverUrl: 'https://dav.example',
-        username: 'u',
-        password: 'p',
-        syncBooks: true,
-      },
+      googleDrive: { enabled: true, syncBooks: true },
     } as unknown as SystemSettings;
     pullBookConfig.mockRejectedValue(new Error('remote unreachable'));
     // Default mock resolves { uploaded: true } — the natural attempt succeeds.
@@ -340,7 +327,7 @@ describe('useFileSync review fixes', () => {
   });
 
   test('a failed cover upload releases the backend lock so a later attempt retries', async () => {
-    routing.backends = ['webdav'];
+    routing.backends = ['gdrive'];
     pullBookConfig.mockRejectedValue(new Error('remote unreachable'));
     pushBookCover.mockRejectedValueOnce(new Error('network blip'));
 
@@ -357,7 +344,7 @@ describe('useFileSync review fixes', () => {
   });
 
   test('a backend that uploaded its cover successfully is not re-uploaded on a later attempt', async () => {
-    routing.backends = ['webdav'];
+    routing.backends = ['gdrive'];
     pullBookConfig.mockRejectedValue(new Error('remote unreachable'));
     // Default mock resolves { uploaded: true } — the natural attempt succeeds.
 
@@ -376,97 +363,6 @@ describe('useFileSync review fixes', () => {
     });
     // Still 1 — the lock from the successful attempt stays set.
     expect(pushBookCover).toHaveBeenCalledTimes(1);
-  });
-
-  test('the expired-session hint fires once per backend across many push cycles while a sibling keeps succeeding', async () => {
-    routing.backends = ['webdav', 'gdrive'];
-    // Engines are built in `activeKinds` order (webdav, then gdrive), and
-    // every push cycle calls pushBookConfig once per engine in that fixed
-    // order — so odd calls are webdav (kept healthy) and even calls are
-    // gdrive (kept expired).
-    let callIndex = 0;
-    pushBookConfig.mockImplementation(async () => {
-      callIndex += 1;
-      if (callIndex % 2 === 0) {
-        throw new FileSyncError('Drive session expired', 'AUTH_FAILED');
-      }
-      return undefined;
-    });
-
-    const hints: string[] = [];
-    const onHint = (e: CustomEvent) => {
-      const detail = e.detail as { message?: string } | undefined;
-      if (detail?.message) hints.push(detail.message);
-    };
-    eventDispatcher.on('hint', onHint);
-
-    const { result } = renderHook(() => useFileSync('h1-view1'));
-
-    // Cycle 1: the natural book-open flow (default pull resolves
-    // `applied: false`, which falls through to an immediate push).
-    await waitFor(() => expect(pushBookConfig).toHaveBeenCalledTimes(2));
-
-    // Cycles 2 and 3, driven directly instead of waiting on the 15s debounce.
-    await act(async () => {
-      await result.current.pushNow();
-    });
-    await act(async () => {
-      await result.current.pushNow();
-    });
-
-    eventDispatcher.off('hint', onHint);
-
-    expect(pushBookConfig).toHaveBeenCalledTimes(6);
-    const expiredHints = hints.filter((m) => m === 'Google Drive session expired');
-    expect(expiredHints).toHaveLength(1);
-  });
-
-  test('a backend with syncNotes false does not contribute its remote notes even when a sibling wants notes', async () => {
-    routing.backends = ['webdav', 'gdrive'];
-    settingsState.settings = {
-      webdav: {
-        enabled: true,
-        serverUrl: 'https://dav.example',
-        username: 'u',
-        password: 'p',
-        syncNotes: false,
-      },
-      googleDrive: { enabled: true, syncNotes: true },
-    } as unknown as SystemSettings;
-
-    // webdav's remote contributes noteA; gdrive's mock mirrors the real
-    // engine's union-merge behaviour (it merges what it's handed with its own
-    // remote note), so if noteA had leaked past webdav's opt-out it would
-    // show up here too.
-    pullBookConfig
-      .mockImplementationOnce(
-        async () =>
-          ({
-            applied: true,
-            mergedConfig: { updatedAt: 2, location: 'local-loc', booknotes: [noteA] },
-            mergedNotes: [noteA],
-          }) as never,
-      )
-      .mockImplementationOnce(
-        async (_book: Book, config: BookConfig) =>
-          ({
-            applied: true,
-            mergedConfig: {
-              updatedAt: 3,
-              location: 'local-loc',
-              booknotes: [...(config.booknotes ?? []), noteB],
-            },
-            mergedNotes: [...(config.booknotes ?? []), noteB],
-          }) as never,
-      );
-
-    renderHook(() => useFileSync('h1-view1'));
-
-    await waitFor(() => expect(pullBookConfig).toHaveBeenCalledTimes(2));
-    expect(setConfigMock).toHaveBeenCalledWith(
-      'h1-view1',
-      expect.objectContaining({ booknotes: [noteB] }),
-    );
   });
 
   test('a push cycle across two backends stamps lastSyncedAt in a single settings save, not one per backend', async () => {

@@ -64,9 +64,7 @@ const dragId = (shelf: BookshelfDefinition, item: Book | BooksGroup) =>
   JSON.stringify([shelf.id, bookshelfItemId(item)]);
 const parentDropId = (shelf: BookshelfDefinition) => `parent:${shelf.id}`;
 const motionAllowed = (element: HTMLElement | null) =>
-  !!element &&
-  !element.closest('[data-eink="true"]') &&
-  !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  !!element && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DropContext = createContext<{
   intent: Intent | null;
   move: (shelf: BookshelfDefinition, item: Book | BooksGroup, step: number) => void;

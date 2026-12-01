@@ -52,7 +52,7 @@ const interceptDictLinks = (
       event.preventDefault();
       onNavigate?.(title);
     });
-    link.className = 'not-eink:text-primary underline cursor-pointer';
+    link.className = 'text-primary underline cursor-pointer';
   });
   return Array.from(wrapper.childNodes) as HTMLElement[];
 };
@@ -75,13 +75,13 @@ const renderChinese = async (
   if (entry.pinyin) {
     const pinyinEl = document.createElement('p');
     pinyinEl.textContent = entry.pinyin;
-    pinyinEl.className = 'text-base italic not-eink:opacity-85';
+    pinyinEl.className = 'text-base italic opacity-85';
     hgroup.append(pinyinEl);
   }
 
   const langEl = document.createElement('p');
   langEl.textContent = 'Chinese';
-  langEl.className = 'text-sm italic not-eink:opacity-75';
+  langEl.className = 'text-sm italic opacity-75';
   hgroup.append(langEl);
   container.append(hgroup);
 
@@ -136,7 +136,7 @@ const renderWiktionary = async (
   h1.className = 'text-lg font-bold';
   const p = document.createElement('p');
   p.textContent = results[0]!.language;
-  p.className = 'text-sm italic not-eink:opacity-75';
+  p.className = 'text-sm italic opacity-75';
   hgroup.append(h1, p);
   container.append(hgroup);
 
@@ -153,7 +153,7 @@ const renderWiktionary = async (
       li.append(...processed);
       if (examples) {
         const ul = document.createElement('ul');
-        ul.className = 'pl-8 list-disc text-sm italic not-eink:opacity-75';
+        ul.className = 'pl-8 list-disc text-sm italic opacity-75';
         examples.forEach((example) => {
           const exampleLi = document.createElement('li');
           exampleLi.innerHTML = example;
@@ -288,7 +288,7 @@ const renderNativeWiktionary = async (
       event.preventDefault();
       onNavigate?.(title);
     });
-    link.className = 'not-eink:text-primary underline cursor-pointer';
+    link.className = 'text-primary underline cursor-pointer';
   });
 
   const headword: string = json.parse.title ?? word;
@@ -298,7 +298,7 @@ const renderNativeWiktionary = async (
   h1.className = 'text-lg font-bold';
   const p = document.createElement('p');
   p.textContent = languageName.charAt(0).toLocaleUpperCase(lang) + languageName.slice(1);
-  p.className = 'text-sm italic not-eink:opacity-75';
+  p.className = 'text-sm italic opacity-75';
   hgroup.append(h1, p);
   container.append(hgroup, section);
 

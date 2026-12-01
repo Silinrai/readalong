@@ -40,7 +40,6 @@ const baseProps = {
   showDoubleBorder: false,
   isScrolled: false,
   isVertical: false,
-  isEink: false,
   horizontalGap: 5,
   contentInsets: { top: 89, right: 10, bottom: 0, left: 10 },
   gridInsets: { top: 45, right: 0, bottom: 0, left: 0 },

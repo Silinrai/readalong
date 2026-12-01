@@ -21,21 +21,16 @@ import {
 } from 'react-icons/md';
 import { RiForward30Line, RiReplay15Line, RiVoiceAiFill } from 'react-icons/ri';
 import { TbArrowBarToRight } from 'react-icons/tb';
-import { useAppRouter } from '@/hooks/useAppRouter';
 import { TTSVoice, TTSVoicesGroup } from '@/services/tts';
 import { MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
 import type { TTSLoopState } from '@/services/tts/TTSController';
 import { saveViewSettings } from '@/helpers/settings';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useBookData } from '@/store/bookDataStore';
 import { TranslationFunc, useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
-import { useQuotaStats } from '@/hooks/useQuotaStats';
-import { isTTSCacheAllowed } from '@/utils/access';
-import { navigateToLogin, navigateToProfile } from '@/utils/nav';
 import { formatPlaybackTime } from '@/utils/time';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
@@ -57,7 +52,6 @@ import ListeningProfilePanel from '@/readalong/playback/ListeningProfilePanel';
 import TTSChaptersView from './TTSChaptersView';
 import { TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
 import { activeTTSRate } from '@/readalong/narration/narrationRate';
-import { UPSTREAM_ONLINE } from '@/readalong/upstream';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 
 type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters';
@@ -180,27 +174,10 @@ const TTSPlayerSheet = ({
   activeSectionIndex,
 }: TTSPlayerSheetProps) => {
   const _ = useTranslation();
-  const router = useAppRouter();
   const { envConfig } = useEnv();
-  const { user } = useAuth();
   const { getViewSettings } = useReaderStore();
   const progress = useBookProgress(bookKey);
   const viewSettings = getViewSettings(bookKey);
-
-  // Offline audio (pre-downloading Read Aloud audio per chapter) is a premium
-  // feature: any paid plan can use it; free / signed-out users see the row with
-  // a Premium badge that routes to the upgrade page instead of the per-chapter
-  // download controls. Mirrors the cloud-sync paywall in IntegrationsPanel.
-  const { userProfilePlan, customizationPurchased } = useQuotaStats();
-  const isDownloadPremium = isTTSCacheAllowed(userProfilePlan ?? 'free', customizationPurchased);
-  // Only badge users who can't use it yet: signed out (known at once), or a
-  // resolved plan without the feature. Suppress it while a signed-in user's
-  // plan is still loading so it never flashes at an entitled user.
-  // Readalong: no plans to buy (readalong/upstream.ts), so no badge.
-  const premiumBadge =
-    UPSTREAM_ONLINE && (!user || (userProfilePlan !== undefined && !isDownloadPremium))
-      ? _('Premium')
-      : undefined;
 
   // A book can carry a coverImageUrl that no longer resolves (cover never
   // extracted, file pruned). A broken <img> still occupies its h-32 box, so
@@ -246,7 +223,6 @@ const TTSPlayerSheet = ({
     const chapterLabel = chapter?.label.trim();
     return chapterLabel || _('Section {{index}}', { index: activeSectionIndex + 1 });
   }, [_, activeSectionIndex, downloads.chapters, progress?.sectionLabel]);
-  const isEink = viewSettings?.isEink ?? false;
   const pauseAfterSentence = viewSettings?.ttsPauseAfterSentence ?? false;
   const coverImage = book?.coverImageUrl && !coverFailed ? book.coverImageUrl : null;
   const resize = usePlayerResize();
@@ -403,19 +379,8 @@ const TTSPlayerSheet = ({
     setView('main');
   };
 
-  // Entitled users drill into the per-chapter download view; everyone else is
-  // routed to the upgrade page (or sign-in), the sheet closing first so the
-  // navigation isn't hidden behind it.
-  // Signed in, to the plans on the user page; signed out, to sign in first.
-  const handleUpgrade = () => {
-    onClose();
-    if (user) navigateToProfile(router);
-    else navigateToLogin(router);
-  };
-
   const handleOpenDownloads = () => {
-    if (isDownloadPremium) setView('chapters');
-    else handleUpgrade();
+    setView('chapters');
   };
 
   const timeoutOptions = getTTSTimeoutOptions(_);
@@ -455,7 +420,7 @@ const TTSPlayerSheet = ({
   const modeButtonClass = (active: boolean) =>
     clsx(
       'flex h-9 min-w-9 items-center justify-center rounded-full px-1.5',
-      active ? 'bg-base-300 eink-bordered' : 'text-base-content/60',
+      active ? 'bg-base-300' : 'text-base-content/60',
     );
 
   const header =
@@ -547,7 +512,7 @@ const TTSPlayerSheet = ({
                 src={coverImage}
                 alt=''
                 className={clsx(
-                  'not-eink:shadow-lg eink-bordered w-auto shrink-0 rounded-xl object-cover',
+                  'shadow-lg w-auto shrink-0 rounded-xl object-cover',
                   showLyrics ? 'h-12' : 'h-32',
                 )}
                 onError={() => setCoverFailed(true)}
@@ -600,7 +565,6 @@ const TTSPlayerSheet = ({
               activeIndex={lyrics.activeIndex}
               loopRange={loopRange}
               buffering={buffering}
-              isEink={isEink}
               onGetLyricPage={onGetLyricPage}
               onPlayFrom={onPlayFromLyric}
             />
@@ -608,7 +572,6 @@ const TTSPlayerSheet = ({
           {hasTimeline ? (
             <TTSScrubber
               bookKey={bookKey}
-              isEink={isEink}
               onSeek={onSeek}
               onSeekPreview={onSeekPreview}
               onGetPlaybackInfo={onGetPlaybackInfo}
@@ -688,7 +651,7 @@ const TTSPlayerSheet = ({
                 )}
                 {/* Inside the button's edge, so it reads against the fill rather
                   than against whatever the sheet puts behind it. */}
-                {buffering && <BufferingRing size={50} isEink={isEink} />}
+                {buffering && <BufferingRing size={50} />}
               </button>
               <button
                 type='button'
@@ -738,7 +701,7 @@ const TTSPlayerSheet = ({
               type='button'
               aria-label={_('Speed')}
               onClick={() => setView('speed')}
-              className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+              className='bg-base-200 flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
             >
               <span className='text-sm font-semibold tabular-nums'>{formatRate(rate)}</span>
               <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
@@ -754,7 +717,7 @@ const TTSPlayerSheet = ({
                 setVoiceQuery('');
                 setView('voice');
               }}
-              className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+              className='bg-base-200 flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
             >
               <RiVoiceAiFill size={iconSize18} />
               <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
@@ -765,7 +728,7 @@ const TTSPlayerSheet = ({
               type='button'
               aria-label={_('Sleep Timer')}
               onClick={() => setView('timer')}
-              className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+              className='bg-base-200 flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
             >
               <MdAlarm size={iconSize18} />
               <span className='text-base-content/60 max-w-full truncate px-1 text-xs tabular-nums'>
@@ -778,35 +741,26 @@ const TTSPlayerSheet = ({
               type='button'
               aria-label={_('Offline Audio')}
               onClick={handleOpenDownloads}
-              className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
+              className='bg-base-200 flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
             >
               <MdOutlineFileDownload size={iconSize24} className='shrink-0' />
               <div className='flex min-w-0 flex-1 flex-col items-start'>
                 <span className='text-sm font-semibold'>{_('Offline Audio')}</span>
                 <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
-                  {premiumBadge
-                    ? _('Download chapters for offline playback')
-                    : _('{{done}} of {{total}} downloaded', {
-                        done: downloads.chapters.filter((c) => downloads.statusOf(c) === 'complete')
-                          .length,
-                        total: downloads.chapters.length,
-                      })}
+                  {_('{{done}} of {{total}} downloaded', {
+                    done: downloads.chapters.filter((c) => downloads.statusOf(c) === 'complete')
+                      .length,
+                    total: downloads.chapters.length,
+                  })}
                 </span>
               </div>
-              {premiumBadge && (
-                <span className='badge badge-sm badge-ghost shrink-0'>{premiumBadge}</span>
-              )}
               <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
             </button>
           )}
         </div>
       )}
       {view === 'chapters' && (
-        <TTSChaptersView
-          downloads={downloads}
-          activeSectionIndex={activeSectionIndex}
-          isEink={isEink}
-        />
+        <TTSChaptersView downloads={downloads} activeSectionIndex={activeSectionIndex} />
       )}
       {view === 'speed' && (
         <div className='flex w-full flex-col items-center pb-4 pt-2'>
@@ -833,7 +787,7 @@ const TTSPlayerSheet = ({
               />
             </SettingsRow>
           </BoxedList>
-          <div className='eink-bordered bg-base-100 focus-within:ring-base-content/15 eink:focus-within:ring-base-content flex h-9 w-full items-center rounded-lg focus-within:ring-2'>
+          <div className='bg-base-100 focus-within:ring-base-content/15 flex h-9 w-full items-center rounded-lg focus-within:ring-2'>
             <MdSearch className='text-base-content/50 ms-3 h-4 w-4 shrink-0' />
             <input
               type='text'
@@ -869,7 +823,6 @@ const TTSPlayerSheet = ({
             query={voiceQuery}
             selected={{ voiceId: selectedVoice }}
             onSelect={(_group, voice) => handleSelectVoice(voice.id, voice.lang)}
-            onUpgrade={handleUpgrade}
             preview={voicePreview}
           />
         </div>

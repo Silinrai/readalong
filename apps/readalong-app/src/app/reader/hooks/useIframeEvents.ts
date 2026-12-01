@@ -188,7 +188,6 @@ export const useTouchEvent = (bookKey: string) => {
       (turnStyle === 'slide' || turnStyle === 'curl' || turnStyle === 'push') &&
       viewSettings.animated &&
       !viewSettings.scrolled &&
-      !viewSettings.isEink &&
       !viewSettings.disableSwipe
     );
   };

@@ -144,7 +144,7 @@ describe('file-provider transfer log', () => {
     const { withTransferLog } = await import('@/services/sync/file/transferLog');
     const logged = withTransferLog(
       { ...provider, downloadStream: undefined, uploadStream: undefined },
-      's3',
+      'gdrive',
     );
     expect(logged.downloadStream).toBeUndefined();
     expect(logged.uploadStream).toBeUndefined();

@@ -12,7 +12,6 @@ const viewSettings = vi.hoisted(() => ({
   progressStyle: 'fraction',
   stablePageNumbers: false as boolean,
   scrolled: false,
-  isEink: false,
 }));
 vi.mock('@/store/readerStore', async () => {
   const { getBookProgress } = await import('@/store/readerProgressStore');

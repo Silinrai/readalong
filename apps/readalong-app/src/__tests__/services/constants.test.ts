@@ -24,9 +24,6 @@ import {
   BOOK_UNGROUPED_ID,
   SUPPORTED_IMAGE_EXTS,
   IMAGE_ACCEPT_FORMATS,
-  DEFAULT_KOSYNC_SETTINGS,
-  READWISE_API_BASE_URL,
-  DEFAULT_READWISE_SETTINGS,
   DEFAULT_SYSTEM_SETTINGS,
   DEFAULT_MOBILE_SYSTEM_SETTINGS,
   HIGHLIGHT_COLOR_HEX,
@@ -35,15 +32,12 @@ import {
   DEFAULT_MOBILE_READSETTINGS,
   DEFAULT_BOOK_FONT,
   DEFAULT_BOOK_LAYOUT,
-  DEFAULT_BOOK_LANGUAGE,
   DEFAULT_BOOK_STYLE,
   DEFAULT_MOBILE_VIEW_SETTINGS,
   DEFAULT_CJK_VIEW_SETTINGS,
   DEFAULT_FIXED_LAYOUT_VIEW_SETTINGS,
-  DEFAULT_EINK_VIEW_SETTINGS,
   DEFAULT_VIEW_CONFIG,
   DEFAULT_TTS_CONFIG,
-  DEFAULT_TRANSLATOR_CONFIG,
   DEFAULT_NOTE_EXPORT_CONFIG,
   DEFAULT_ANNOTATOR_CONFIG,
   DEFAULT_SCREEN_CONFIG,
@@ -65,13 +59,12 @@ import {
   CJK_EXCLUDE_PATTENS,
   CJK_FONTS_PATTENS,
   BOOK_IDS_SEPARATOR,
-  DOWNLOAD_READALONG_URL as DOWNLOAD_READALONG_URL,
-  READALONG_WEB_BASE_URL as READALONG_WEB_BASE_URL,
-  READALONG_NODE_BASE_URL as READALONG_NODE_BASE_URL,
-  READALONG_UPDATER_FILE as READALONG_UPDATER_FILE,
-  READALONG_CHANGELOG_FILE as READALONG_CHANGELOG_FILE,
-  READALONG_PUBLIC_STORAGE_BASE_URL as READALONG_PUBLIC_STORAGE_BASE_URL,
-  READALONG_OPDS_USER_AGENT as READALONG_OPDS_USER_AGENT,
+  DOWNLOAD_READALONG_URL,
+  READALONG_WEB_BASE_URL,
+  READALONG_UPDATER_FILE,
+  READALONG_CHANGELOG_FILE,
+  READALONG_PUBLIC_STORAGE_BASE_URL,
+  READALONG_OPDS_USER_AGENT,
   SYNC_PROGRESS_INTERVAL_SEC,
   SYNC_NOTES_INTERVAL_SEC,
   SYNC_BOOKS_INTERVAL_SEC,
@@ -80,8 +73,6 @@ import {
   MIN_ZOOM_LEVEL,
   ZOOM_STEP,
   SHOW_UNREAD_STATUS_BADGE,
-  DEFAULT_STORAGE_QUOTA,
-  DEFAULT_DAILY_TRANSLATION_QUOTA,
   DOUBLE_CLICK_INTERVAL_THRESHOLD_MS,
   DISABLE_DOUBLE_CLICK_ON_MOBILE,
   LONG_HOLD_THRESHOLD,
@@ -183,42 +174,10 @@ describe('services/constants', () => {
   // ---------------------------------------------------------------------------
   // KOSync settings
   // ---------------------------------------------------------------------------
-  describe('DEFAULT_KOSYNC_SETTINGS', () => {
-    it('is an object with required properties', () => {
-      expect(typeof DEFAULT_KOSYNC_SETTINGS).toBe('object');
-      expect(DEFAULT_KOSYNC_SETTINGS).not.toBeNull();
-    });
-
-    it('has expected keys with correct types', () => {
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.serverUrl).toBe('string');
-      expect(DEFAULT_KOSYNC_SETTINGS.serverUrl).toMatch(/^https?:\/\//);
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.username).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.userkey).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.deviceId).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.deviceName).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.checksumMethod).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.strategy).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.enabled).toBe('boolean');
-      expect(DEFAULT_KOSYNC_SETTINGS.enabled).toBe(false);
-    });
-  });
 
   // ---------------------------------------------------------------------------
   // Readwise settings
   // ---------------------------------------------------------------------------
-  describe('Readwise constants', () => {
-    it('READWISE_API_BASE_URL is a valid URL string', () => {
-      expect(typeof READWISE_API_BASE_URL).toBe('string');
-      expect(READWISE_API_BASE_URL).toMatch(/^https:\/\//);
-    });
-
-    it('DEFAULT_READWISE_SETTINGS has expected structure', () => {
-      expect(typeof DEFAULT_READWISE_SETTINGS).toBe('object');
-      expect(DEFAULT_READWISE_SETTINGS.enabled).toBe(false);
-      expect(typeof DEFAULT_READWISE_SETTINGS.accessToken).toBe('string');
-      expect(typeof DEFAULT_READWISE_SETTINGS.lastSyncedAt).toBe('number');
-    });
-  });
 
   // ---------------------------------------------------------------------------
   // System settings
@@ -229,45 +188,10 @@ describe('services/constants', () => {
       expect(DEFAULT_SYSTEM_SETTINGS).not.toBeNull();
     });
 
-    it('has boolean flags', () => {
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.keepLogin).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.alwaysOnTop).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.openBookInNewWindow).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.alwaysShowStatusBar).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.autoCheckUpdates).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.screenWakeLock).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.autohideCursor).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.openLastBooks).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.autoImportBooksOnOpen).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.telemetryEnabled).toBe('boolean');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.discordRichPresenceEnabled).toBe('boolean');
-    });
-
     it('has screen brightness in valid range', () => {
       expect(typeof DEFAULT_SYSTEM_SETTINGS.screenBrightness).toBe('number');
       expect(DEFAULT_SYSTEM_SETTINGS.screenBrightness!).toBeGreaterThanOrEqual(-1);
       expect(DEFAULT_SYSTEM_SETTINGS.screenBrightness!).toBeLessThanOrEqual(100);
-    });
-
-    it('seeds syncCategories with every SyncCategory key, all enabled', () => {
-      const cats = DEFAULT_SYSTEM_SETTINGS.syncCategories!;
-      expect(cats).toEqual({
-        book: true,
-        progress: true,
-        note: true,
-        dictionary: true,
-        font: true,
-        texture: true,
-        opds_catalog: true,
-        abs_server: true,
-        custom_translator: true,
-        custom_tts: true,
-        settings: true,
-      });
-    });
-
-    it('seeds lastSyncedAtReplicas as an empty record', () => {
-      expect(DEFAULT_SYSTEM_SETTINGS.lastSyncedAtReplicas).toEqual({});
     });
 
     it('has library settings', () => {
@@ -284,18 +208,6 @@ describe('services/constants', () => {
       expect(typeof DEFAULT_SYSTEM_SETTINGS.metadataSeriesCollapsed).toBe('boolean');
       expect(typeof DEFAULT_SYSTEM_SETTINGS.metadataOthersCollapsed).toBe('boolean');
       expect(typeof DEFAULT_SYSTEM_SETTINGS.metadataDescriptionCollapsed).toBe('boolean');
-    });
-
-    it('has nested settings objects', () => {
-      expect(DEFAULT_SYSTEM_SETTINGS.kosync).toBeDefined();
-      expect(DEFAULT_SYSTEM_SETTINGS.readwise).toBeDefined();
-      expect(DEFAULT_SYSTEM_SETTINGS.aiSettings).toBeDefined();
-    });
-
-    it('has sync timestamps', () => {
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.lastSyncedAtBooks).toBe('number');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.lastSyncedAtConfigs).toBe('number');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.lastSyncedAtNotes).toBe('number');
     });
 
     it('lastOpenBooks is an empty array', () => {
@@ -376,11 +288,6 @@ describe('services/constants', () => {
       expect(typeof DEFAULT_READSETTINGS.notebookWidth).toBe('string');
       expect(typeof DEFAULT_READSETTINGS.isNotebookPinned).toBe('boolean');
       expect(typeof DEFAULT_READSETTINGS.notebookActiveTab).toBe('string');
-    });
-
-    it('has translation settings', () => {
-      expect(typeof DEFAULT_READSETTINGS.translationProvider).toBe('string');
-      expect(typeof DEFAULT_READSETTINGS.translateTargetLang).toBe('string');
     });
 
     it('has highlight settings', () => {
@@ -490,12 +397,6 @@ describe('services/constants', () => {
   // ---------------------------------------------------------------------------
   // Book language
   // ---------------------------------------------------------------------------
-  describe('DEFAULT_BOOK_LANGUAGE', () => {
-    it('has expected properties', () => {
-      expect(typeof DEFAULT_BOOK_LANGUAGE.replaceQuotationMarks).toBe('boolean');
-      expect(typeof DEFAULT_BOOK_LANGUAGE.convertChineseVariant).toBe('string');
-    });
-  });
 
   // ---------------------------------------------------------------------------
   // Book style
@@ -584,13 +485,6 @@ describe('services/constants', () => {
       expect(typeof DEFAULT_FIXED_LAYOUT_VIEW_SETTINGS).toBe('object');
       expect(DEFAULT_FIXED_LAYOUT_VIEW_SETTINGS.overrideColor).toBe(false);
     });
-
-    it('DEFAULT_EINK_VIEW_SETTINGS has eink properties', () => {
-      expect(typeof DEFAULT_EINK_VIEW_SETTINGS).toBe('object');
-      expect(DEFAULT_EINK_VIEW_SETTINGS.isEink).toBe(true);
-      expect(DEFAULT_EINK_VIEW_SETTINGS.animated).toBe(false);
-      expect(DEFAULT_EINK_VIEW_SETTINGS.volumeKeysToFlip).toBe(true);
-    });
   });
 
   // ---------------------------------------------------------------------------
@@ -623,10 +517,8 @@ describe('services/constants', () => {
       expect(typeof DEFAULT_VIEW_CONFIG.progressStyle).toBe('string');
     });
 
-    it('has animation and eink flags', () => {
+    it('has animation flags', () => {
       expect(typeof DEFAULT_VIEW_CONFIG.animated).toBe('boolean');
-      expect(typeof DEFAULT_VIEW_CONFIG.isEink).toBe('boolean');
-      expect(typeof DEFAULT_VIEW_CONFIG.isColorEink).toBe('boolean');
     });
 
     it('has reading ruler settings', () => {
@@ -677,16 +569,6 @@ describe('services/constants', () => {
   // ---------------------------------------------------------------------------
   // Translator config
   // ---------------------------------------------------------------------------
-  describe('DEFAULT_TRANSLATOR_CONFIG', () => {
-    it('has expected properties', () => {
-      expect(typeof DEFAULT_TRANSLATOR_CONFIG).toBe('object');
-      expect(typeof DEFAULT_TRANSLATOR_CONFIG.translationEnabled).toBe('boolean');
-      expect(typeof DEFAULT_TRANSLATOR_CONFIG.translationProvider).toBe('string');
-      expect(typeof DEFAULT_TRANSLATOR_CONFIG.translateTargetLang).toBe('string');
-      expect(typeof DEFAULT_TRANSLATOR_CONFIG.showTranslateSource).toBe('boolean');
-      expect(typeof DEFAULT_TRANSLATOR_CONFIG.ttsReadAloudText).toBe('string');
-    });
-  });
 
   // ---------------------------------------------------------------------------
   // Note export config
@@ -896,10 +778,6 @@ describe('services/constants', () => {
       expect(READALONG_WEB_BASE_URL).toMatch(/^https:\/\//);
     });
 
-    it('READALONG_NODE_BASE_URL is a valid URL', () => {
-      expect(READALONG_NODE_BASE_URL).toMatch(/^https:\/\//);
-    });
-
     it('READALONG_UPDATER_FILE is a URL ending with .json', () => {
       expect(READALONG_UPDATER_FILE).toMatch(/^https:\/\//);
       expect(READALONG_UPDATER_FILE).toMatch(/\.json$/);
@@ -995,43 +873,6 @@ describe('services/constants', () => {
     it('SIZE_PER_TIME_UNIT is a positive number', () => {
       expect(typeof SIZE_PER_TIME_UNIT).toBe('number');
       expect(SIZE_PER_TIME_UNIT).toBeGreaterThan(0);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Quota constants
-  // ---------------------------------------------------------------------------
-  describe('quota constants', () => {
-    it('DEFAULT_STORAGE_QUOTA has all plan tiers', () => {
-      expect(typeof DEFAULT_STORAGE_QUOTA).toBe('object');
-      expect(typeof DEFAULT_STORAGE_QUOTA.free).toBe('number');
-      expect(typeof DEFAULT_STORAGE_QUOTA.plus).toBe('number');
-      expect(typeof DEFAULT_STORAGE_QUOTA.pro).toBe('number');
-      expect(typeof DEFAULT_STORAGE_QUOTA.purchase).toBe('number');
-    });
-
-    it('DEFAULT_STORAGE_QUOTA tiers are in ascending order (except purchase)', () => {
-      expect(DEFAULT_STORAGE_QUOTA.free).toBeGreaterThan(0);
-      expect(DEFAULT_STORAGE_QUOTA.plus).toBeGreaterThan(DEFAULT_STORAGE_QUOTA.free);
-      expect(DEFAULT_STORAGE_QUOTA.pro).toBeGreaterThan(DEFAULT_STORAGE_QUOTA.plus);
-    });
-
-    it('DEFAULT_DAILY_TRANSLATION_QUOTA has all plan tiers', () => {
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA).toBe('object');
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA.free).toBe('number');
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA.plus).toBe('number');
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA.pro).toBe('number');
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA.purchase).toBe('number');
-    });
-
-    it('DEFAULT_DAILY_TRANSLATION_QUOTA tiers are in ascending order (except purchase)', () => {
-      expect(DEFAULT_DAILY_TRANSLATION_QUOTA.free).toBeGreaterThan(0);
-      expect(DEFAULT_DAILY_TRANSLATION_QUOTA.plus).toBeGreaterThan(
-        DEFAULT_DAILY_TRANSLATION_QUOTA.free,
-      );
-      expect(DEFAULT_DAILY_TRANSLATION_QUOTA.pro).toBeGreaterThan(
-        DEFAULT_DAILY_TRANSLATION_QUOTA.plus,
-      );
     });
   });
 

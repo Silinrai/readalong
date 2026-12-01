@@ -1,42 +1,52 @@
 import type { RefObject } from 'react';
-import { useAuth } from '@/context/AuthContext';
-import { useAppRouter } from '@/hooks/useAppRouter';
+import { useEnv } from '@/context/EnvContext';
 import { useABSSync } from '@/hooks/useABSSync';
-import { useOPDSSubscriptions } from '@/hooks/useOPDSSubscriptions';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
-import { useSettingsStore } from '@/store/settingsStore';
-import { getActiveFileSyncBackends } from '@/services/sync/cloudSyncProvider';
-import { navigateToLogin } from '@/utils/nav';
+import { useTranslation } from '@/hooks/useTranslation';
+import { useLibraryStore } from '@/store/libraryStore';
+import { eventDispatcher } from '@/utils/event';
 
+// Readalong: pulling down looks for new and updated books and audiobooks.
+// It never asks to sign in (that's in Settings): it reloads the library from
+// this device, asks the PC queue for audiobooks that are ready, and runs the
+// syncs that are already connected. Each part runs on its own, so one that
+// fails (the PC is off, a server is unreachable) doesn't stop the others.
 export function useLibraryRefresh(
   scrollRef: RefObject<HTMLDivElement | null>,
-  pullLibrary: (fullRefresh?: boolean, verbose?: boolean) => Promise<void>,
+  syncWithDrive: () => Promise<void>,
 ) {
-  const { user } = useAuth();
-  const router = useAppRouter();
-  const { checkOPDSSubscriptions } = useOPDSSubscriptions();
+  const _ = useTranslation();
+  const { envConfig } = useEnv();
   const { checkABSServers } = useABSSync();
 
-  const refresh = async (fullRefresh: boolean) => {
-    const { settings } = useSettingsStore.getState();
-    const hasExternalSources =
-      getActiveFileSyncBackends(settings).length > 0 ||
-      settings.opdsCatalogs?.some((c) => !c.disabled && !c.deletedAt) ||
-      settings.absServers?.some((s) => !s.disabled && !s.deletedAt) ||
-      settings.kosync?.enabled ||
-      settings.bookorbit?.enabled;
-    if (!user && !hasExternalSources) {
-      navigateToLogin(router);
-      return;
+  const refresh = async () => {
+    const steps: Array<() => Promise<unknown>> = [
+      // Books on this device, as saved (a reader window or an import may
+      // have changed them since the library was drawn).
+      async () => {
+        const appService = await envConfig.getAppService();
+        useLibraryStore.getState().setLibrary(await appService.loadLibraryBooks());
+      },
+      // Audiobooks the PC has ready (useAudiobookAutoImport does the work).
+      () => eventDispatcher.dispatch('readalong-queue-import-now', {}),
+      // Connected syncs only (Google Drive, Audiobookshelf): each is a no-op
+      // when it isn't set up, and neither asks to sign in.
+      () => syncWithDrive(),
+      () => checkABSServers(),
+    ];
+    const results = await Promise.allSettled(steps.map((step) => step()));
+    const failed = results.filter((r) => r.status === 'rejected');
+    failed.forEach((r) =>
+      console.warn('[readalong] refresh step failed', (r as PromiseRejectedResult).reason),
+    );
+    if (failed.length) {
+      eventDispatcher.dispatch('toast', {
+        type: 'warning',
+        timeout: 4000,
+        message: _('Refreshed, but some sources could not be reached'),
+      });
     }
-    await pullLibrary(fullRefresh, true);
-    await checkOPDSSubscriptions(true);
-    await checkABSServers();
   };
 
-  usePullToRefresh(
-    scrollRef,
-    () => refresh(false),
-    () => refresh(true),
-  );
+  usePullToRefresh(scrollRef, refresh, refresh);
 }

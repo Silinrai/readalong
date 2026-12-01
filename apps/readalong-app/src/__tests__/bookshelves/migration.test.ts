@@ -29,7 +29,6 @@ vi.mock('@/services/persistence', () => ({
 const ctx: Context = {
   fs: { getPrefix: async () => '/books' } as unknown as FileSystem,
   isMobile: false,
-  isEink: false,
   isAppDataSandbox: false,
 };
 beforeEach(() => {
@@ -38,8 +37,6 @@ beforeEach(() => {
   disk.settings = {
     ...structuredClone(DEFAULT_SYSTEM_SETTINGS),
     replicaDeviceId: 'device',
-    kosync: { ...DEFAULT_SYSTEM_SETTINGS.kosync!, deviceId: 'kosync' },
-    bookorbit: { ...DEFAULT_SYSTEM_SETTINGS.bookorbit!, deviceId: 'bookorbit' },
   };
 });
 afterEach(() => localStorage.clear());

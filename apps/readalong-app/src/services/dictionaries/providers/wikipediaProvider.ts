@@ -90,7 +90,7 @@ export const wikipediaProvider: DictionaryProvider = {
       // handler routes the click through `openUrl` instead.
       if (!isTauri) link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.className = 'not-eink:text-primary underline';
+      link.className = 'text-primary underline';
       link.textContent = _('Read on Wikipedia →');
       linkWrapper.appendChild(link);
       ctx.container.append(linkWrapper);

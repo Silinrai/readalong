@@ -2,8 +2,6 @@ import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 
 import {
-  CJK_EXCLUDE_PATTENS,
-  CJK_FONTS_PATTENS,
   CJK_SANS_SERIF_FONTS,
   CJK_SERIF_FONTS,
   IOS_FONTS,
@@ -20,9 +18,8 @@ import { useReaderStore } from '@/store/readerStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomFontStore } from '@/store/customFontStore';
-import { getOSPlatform, isCJKEnv } from '@/utils/misc';
+import { getOSPlatform } from '@/utils/misc';
 import { getSysFontsList } from '@/utils/bridge';
-import { isCJKStr } from '@/utils/lang';
 import { isTauriAppPlatform } from '@/services/environment';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
 import { saveViewSettings } from '@/helpers/settings';
@@ -38,16 +35,8 @@ import {
 import NumberInput from './NumberInput';
 import FontDropdown from './FontDropDown';
 import CustomFonts from './CustomFonts';
-import { SHOW_TRANSLATION } from '@/readalong/features';
 import { getRelayoutQueue } from '@/readalong/useLiveRelayout';
 import { Toggle } from '../primitives/toggle';
-
-const genCJKFontsList = (sysFonts: string[]) => {
-  return Array.from(new Set([...sysFonts, ...CJK_SERIF_FONTS, ...CJK_SANS_SERIF_FONTS]))
-    .filter((font) => CJK_FONTS_PATTENS.test(font) || isCJKStr(font))
-    .filter((font) => !CJK_EXCLUDE_PATTENS.test(font))
-    .sort((a, b) => a.localeCompare(b));
-};
 
 const isSymbolicFontName = (font: string) =>
   /emoji|icons|symbol|dingbats|ornaments|webdings|wingdings|miuiex/i.test(font);
@@ -103,11 +92,10 @@ const FontFace = ({
 const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
-  const { getView, getViewSettings } = useReaderStore();
+  const { getViewSettings } = useReaderStore();
   const { settings, fontPanelView, setFontPanelView } = useSettingsStore();
   const { fonts: allCustomFonts, getFontFamilies } = useCustomFontStore();
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
-  const view = getView(bookKey);
 
   const fontFamilyOptions = [
     {
@@ -158,9 +146,6 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
   const [textStrokePx, setTextStrokePx] = useState(viewSettings.textStrokePx ?? 0);
 
   const [customFonts, setCustomFonts] = useState<string[]>(getFontFamilies());
-  const [CJKFonts, setCJKFonts] = useState<string[]>(() => {
-    return genCJKFontsList([...customFonts, ...sysFonts]);
-  });
 
   const resetToDefaults = useResetViewSettings();
 
@@ -193,13 +178,6 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     onRegisterReset(handleReset);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appService]);
-
-  useEffect(() => {
-    setCJKFonts((prev) => {
-      const newFonts = genCJKFontsList([...customFonts, ...sysFonts]);
-      return prev.length !== newFonts.length ? newFonts : prev;
-    });
-  }, [customFonts, sysFonts]);
 
   useEffect(() => {
     setCustomFonts(getFontFamilies());
@@ -487,19 +465,6 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
           {ignorePublisherFontsRow('monospace', _('Monospace Font'))}
         </div>
       </BoxedList>
-
-      {SHOW_TRANSLATION && (isCJKEnv() || view?.language.isCJK) && (
-        <BoxedList title={_('CJK Font')}>
-          <FontFace
-            family='serif'
-            label={_('CJK Font')}
-            options={CJKFonts}
-            selected={defaultCJKFont}
-            onSelect={setDefaultCJKFont}
-            data-setting-id='settings.font.cjkFont'
-          />
-        </BoxedList>
-      )}
 
       <BoxedList title={_('Custom Fonts')} data-setting-id='settings.font.fonts'>
         <NavigationRow title={_('Manage Fonts')} onClick={handleManageCustomFonts} />

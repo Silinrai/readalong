@@ -74,40 +74,6 @@ const openBooksPage = async () => {
 };
 
 describe('Statistics by Book', () => {
-  it('lists every book with its reading time and deletes one on this device when signed out', async () => {
-    const fake = fakeDb([entry('a', 'Dune', 12_000), entry('b', 'Dune (old copy)', 600)]);
-    await openBooksPage();
-    expect(await screen.findByText('Dune')).toBeTruthy();
-    expect(screen.getByText(/^3h 20m · /)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete statistics of Dune (old copy)' }));
-    const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(/removed from this device/)).toBeTruthy();
-    fireEvent.click(within(alert).getByRole('button', { name: 'Delete' }));
-
-    await waitFor(() => expect(screen.queryByText('Dune (old copy)')).toBeNull());
-    expect(sync.deleteBookStats).toHaveBeenCalledWith(fake, null, {
-      bookMd5: 'b',
-      title: 'Dune (old copy)',
-      authors: 'Author',
-    });
-    expect(screen.getByText('Dune')).toBeTruthy();
-    // the totals on the main page are read again
-    expect(fake.getReadingTotals.mock.calls.length).toBeGreaterThan(1);
-  });
-
-  it('deletes on every device through the sync server when stats sync is on', async () => {
-    sync.user = { id: 'u' };
-    fakeDb([entry('a', 'Dune', 600)]);
-    await openBooksPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete statistics of Dune' }));
-    const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(/removed from all your devices/)).toBeTruthy();
-    fireEvent.click(within(alert).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(sync.deleteBookStats).toHaveBeenCalled());
-    expect(sync.deleteBookStats.mock.calls[0]![1]?.constructor.name).toBe('SyncClient');
-  });
-
   it('keeps the book and says so when the deletion fails', async () => {
     fakeDb([entry('a', 'Dune', 600)]);
     sync.deleteBookStats.mockRejectedValue(new Error('offline'));
@@ -128,27 +94,6 @@ describe('Statistics by Book', () => {
     expect(screen.getByText('Dune')).toBeTruthy();
   });
 
-  it('adds the books the dialog’s pull brings in while the page is open', async () => {
-    sync.user = { id: 'u' };
-    const books = [entry('a', 'Dune', 600)];
-    fakeDb(books);
-    let finishPull = () => {};
-    sync.pullStats.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          finishPull = () => {
-            books.push(entry('b', 'Foundation', 300));
-            resolve();
-          };
-        }),
-    );
-    await openBooksPage();
-    expect(await screen.findByText('Dune')).toBeTruthy();
-    expect(screen.queryByText('Foundation')).toBeNull();
-    await act(async () => finishPull());
-    expect(await screen.findByText('Foundation')).toBeTruthy();
-  });
-
   it('says the list failed to load rather than that there are no statistics', async () => {
     const fake = fakeDb([entry('a', 'Dune', 600)]);
     fake.getBookStats.mockRejectedValue(new Error('locked'));
@@ -165,24 +110,6 @@ describe('Book Details: Reading Statistics', () => {
     const { default: BookStatsSection } = await import('@/components/stats/BookStatsSection');
     render(<BookStatsSection book={{ hash: 'a', title: 'Dune', author: 'Author' }} />);
   };
-
-  it('shows the book’s reading time and pages, and deletes them', async () => {
-    await renderSection([entry('a', 'Dune', 12_000), entry('b', 'Other', 60)]);
-    expect(await screen.findByText('3h 20m')).toBeTruthy();
-    expect(screen.getByText('12')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Statistics' }));
-    fireEvent.click(
-      within(await screen.findByRole('alert')).getByRole('button', { name: 'Delete' }),
-    );
-
-    expect(await screen.findByText('No reading statistics yet')).toBeTruthy();
-    expect(sync.deleteBookStats.mock.calls[0]![2]).toEqual({
-      bookMd5: 'a',
-      title: 'Dune',
-      authors: 'Author',
-    });
-  });
 
   it('offers nothing to delete for a book with no statistics', async () => {
     await renderSection([entry('b', 'Other', 60)]);

@@ -59,7 +59,6 @@ const renderList = (
       groups={groups}
       selected={selected}
       onSelect={onSelect}
-      onUpgrade={vi.fn()}
       preview={{ toggle: vi.fn(), statusOf: () => null }}
     />,
   );

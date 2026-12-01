@@ -746,7 +746,6 @@ describe('ProgressBar — contrast against the page (#4901)', () => {
   it('blends the progress and remaining text over a fixed-layout page in non-eink mode', () => {
     currentViewSettings = {
       ...baseSettings,
-      isEink: false,
       showRemainingPages: true,
       showRemainingTime: false,
     } as ViewSettings;
@@ -764,7 +763,6 @@ describe('ProgressBar — contrast against the page (#4901)', () => {
   it('uses themed base-content text for reflowable books in non-eink mode', () => {
     currentViewSettings = {
       ...baseSettings,
-      isEink: false,
       showRemainingPages: true,
       showRemainingTime: false,
     } as ViewSettings;
@@ -782,7 +780,6 @@ describe('ProgressBar — contrast against the page (#4901)', () => {
   it('does not blend in eink mode', () => {
     currentViewSettings = {
       ...baseSettings,
-      isEink: true,
       showRemainingPages: true,
       showRemainingTime: false,
     } as ViewSettings;
@@ -803,7 +800,6 @@ describe('ProgressBar — contrast against the page (#4901)', () => {
   it('drops the blend for a fixed-layout book when the pills provide the backdrop', () => {
     currentViewSettings = {
       ...baseSettings,
-      isEink: false,
       scrolled: true,
       showRemainingPages: true,
       showRemainingTime: false,
@@ -823,7 +819,6 @@ describe('ProgressBar — contrast against the page (#4901)', () => {
   it('keeps the blend for a fixed-layout book in scrolled mode when the sticky bar replaces the pills', () => {
     currentViewSettings = {
       ...baseSettings,
-      isEink: false,
       scrolled: true,
       showStickyProgressBar: true,
       showRemainingPages: true,
@@ -1084,19 +1079,13 @@ describe('ProgressBar — battery percentage follows a custom footer color (#679
   });
 
   it('lets the battery percentage inherit a custom footer text color', () => {
-    settings({ isEink: false, headerFooterTextColor: '#806000' });
+    settings({ headerFooterTextColor: '#806000' });
     renderProgressBar();
     expect(statusInfoProps?.['inheritTextColor']).toBe(true);
   });
 
   it('keeps the themed percentage when no custom color is set', () => {
-    settings({ isEink: false, headerFooterTextColor: '' });
-    renderProgressBar();
-    expect(statusInfoProps?.['inheritTextColor']).toBe(false);
-  });
-
-  it('keeps the eink percentage treatment even with a custom color', () => {
-    settings({ isEink: true, headerFooterTextColor: '#806000' });
+    settings({ headerFooterTextColor: '' });
     renderProgressBar();
     expect(statusInfoProps?.['inheritTextColor']).toBe(false);
   });

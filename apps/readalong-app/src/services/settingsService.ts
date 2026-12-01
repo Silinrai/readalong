@@ -8,7 +8,6 @@ import {
   DEFAULT_BOOK_LAYOUT,
   DEFAULT_BOOK_STYLE,
   DEFAULT_BOOK_FONT,
-  DEFAULT_BOOK_LANGUAGE,
   DEFAULT_VIEW_CONFIG,
   DEFAULT_READSETTINGS,
   SYSTEM_SETTINGS_VERSION,
@@ -18,16 +17,12 @@ import {
   DEFAULT_CJK_VIEW_SETTINGS,
   DEFAULT_MOBILE_READSETTINGS,
   DEFAULT_SCREEN_CONFIG,
-  DEFAULT_TRANSLATOR_CONFIG,
   SETTINGS_FILENAME,
   DEFAULT_MOBILE_SYSTEM_SETTINGS,
   DEFAULT_ANNOTATOR_CONFIG,
-  DEFAULT_WORD_LENS_CONFIG,
-  DEFAULT_EINK_VIEW_SETTINGS,
   DEFAULT_VIEW_SETTINGS_CONFIG,
 } from './constants';
-import { DEFAULT_AI_SETTINGS } from './ai/constants';
-import { getTargetLang, isCJKEnv } from '@/utils/misc';
+import { isCJKEnv } from '@/utils/misc';
 import { safeLoadJSON, safeSaveJSON } from './persistence';
 import { ensureDeviceIdentity } from './deviceIdentity';
 
@@ -35,7 +30,6 @@ export interface Context {
   fs: FileSystem;
   isMobile: boolean;
   isDesktopApp?: boolean;
-  isEink: boolean;
   isAppDataSandbox: boolean;
   isIOSApp?: boolean;
 }
@@ -45,18 +39,14 @@ export function getDefaultViewSettings(ctx: Context): ViewSettings {
     ...DEFAULT_BOOK_LAYOUT,
     ...DEFAULT_BOOK_STYLE,
     ...DEFAULT_BOOK_FONT,
-    ...DEFAULT_BOOK_LANGUAGE,
     ...DEFAULT_VIEW_CONFIG,
     ...DEFAULT_TTS_CONFIG,
     ...DEFAULT_SCREEN_CONFIG,
     ...DEFAULT_ANNOTATOR_CONFIG,
-    ...DEFAULT_WORD_LENS_CONFIG,
     ...DEFAULT_VIEW_SETTINGS_CONFIG,
     spreadMode: ctx.isDesktopApp ? 'auto' : 'none',
     ...(ctx.isMobile ? DEFAULT_MOBILE_VIEW_SETTINGS : {}),
-    ...(ctx.isEink ? DEFAULT_EINK_VIEW_SETTINGS : {}),
     ...(isCJKEnv() ? DEFAULT_CJK_VIEW_SETTINGS : {}),
-    ...{ ...DEFAULT_TRANSLATOR_CONFIG, translateTargetLang: getTargetLang() },
   };
 }
 
@@ -163,10 +153,6 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
     ...getDefaultViewSettings(ctx),
     ...settings.globalViewSettings,
   };
-  settings.aiSettings = {
-    ...DEFAULT_AI_SETTINGS,
-    ...settings.aiSettings,
-  };
 
   settings.localBooksDir = await ctx.fs.getPrefix('Books');
 
@@ -190,16 +176,6 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
   }
 
   if (settings.bookshelves) settings.bookshelves = mergeBookshelfStates(settings.bookshelves);
-
-  if (!settings.kosync.deviceId) {
-    settings.kosync.deviceId = uuidv4();
-    await saveSettings(ctx.fs, settings);
-  }
-
-  if (!settings.bookorbit.deviceId) {
-    settings.bookorbit.deviceId = uuidv4();
-    await saveSettings(ctx.fs, settings);
-  }
 
   if (!settings.replicaDeviceId) {
     settings.replicaDeviceId = uuidv4();

@@ -168,7 +168,7 @@ const Popup = ({
         <div
           className={clsx(
             'popup-triangle-outer text-base-content/20 absolute z-50',
-            triangleHidden ? 'invisible' : 'not-eink:drop-shadow-xl visible',
+            triangleHidden ? 'invisible' : 'drop-shadow-xl visible',
           )}
           style={outerTriangleStyles}
         />
@@ -179,10 +179,10 @@ const Popup = ({
         aria-hidden={!isOpen}
         data-capture-blocking-overlay={isOpen ? 'true' : undefined}
         // `[data-eink] .popup-container` in globals.css already forces the 1px
-        // base-content border and base-100 background, so no eink-bordered here.
+        // base-content border and base-100 background, so no here.
         className={clsx(
           'popup-container text-base-content absolute z-50 rounded-lg border font-sans',
-          'not-eink:border-base-content/20 not-eink:shadow-2xl',
+          'border-base-content/20 shadow-2xl',
           'bg-base-300 theme-dark:bg-base-100',
           className,
         )}

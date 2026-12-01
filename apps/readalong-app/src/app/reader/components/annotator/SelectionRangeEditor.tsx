@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HighlightColor } from '@/types/book';
 import { Point, TextSelection } from '@/utils/sel';
 import { useEnv } from '@/context/EnvContext';
-import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { getHandlePositionsFromRange, getHighlightColorHex } from '../../utils/annotatorUtil';
@@ -72,11 +71,8 @@ const SelectionRangeEditor: React.FC<SelectionRangeEditorProps> = ({
 }) => {
   const { appService } = useEnv();
   const { settings } = useSettingsStore();
-  const { isDarkMode } = useThemeStore();
   const { getViewSettings } = useReaderStore();
   const viewSettings = getViewSettings(bookKey);
-  const isEink = settings.globalViewSettings.isEink;
-  const einkFgColor = isDarkMode ? '#ffffff' : '#000000';
   const handleColorHex = getHighlightColorHex(settings, handleColor) ?? '#FFFF00';
 
   const draggingRef = useRef<'start' | 'end' | null>(null);
@@ -194,7 +190,7 @@ const SelectionRangeEditor: React.FC<SelectionRangeEditorProps> = ({
     return null;
   }
 
-  const showLoupe = appService?.isMobile && !viewSettings?.isEink && !viewSettings?.vertical;
+  const showLoupe = appService?.isMobile && !viewSettings?.vertical;
 
   return (
     // The handle layer sits BELOW the popup/sheet layer. Both used to be z-50
@@ -210,7 +206,7 @@ const SelectionRangeEditor: React.FC<SelectionRangeEditorProps> = ({
         position={currentStart}
         isVertical={isVertical}
         type='start'
-        color={isEink ? einkFgColor : handleColorHex}
+        color={handleColorHex}
         onDragStart={handleStartDragStart}
         onDrag={handleStartDrag}
         onDragEnd={handleDragEnd}
@@ -220,7 +216,7 @@ const SelectionRangeEditor: React.FC<SelectionRangeEditorProps> = ({
         position={currentEnd}
         isVertical={isVertical}
         type='end'
-        color={isEink ? einkFgColor : handleColorHex}
+        color={handleColorHex}
         onDragStart={handleEndDragStart}
         onDrag={handleEndDrag}
         onDragEnd={handleDragEnd}

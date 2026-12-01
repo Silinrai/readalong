@@ -53,7 +53,7 @@ interface ParagraphBarProps {
 
 // Same glyph button as the TTS mini player's transport, plus the disabled state
 // paragraph navigation needs while a section re-extracts.
-const BAR_BUTTON = 'shrink-0 rounded-full p-1 transition-colors not-eink:hover:bg-base-content/10';
+const BAR_BUTTON = 'shrink-0 rounded-full p-1 transition-colors hover:bg-base-content/10';
 
 const ParagraphBar: React.FC<ParagraphBarProps> = ({
   bookKey,
@@ -250,7 +250,7 @@ const ParagraphBar: React.FC<ParagraphBarProps> = ({
         <div
           className={clsx(
             'absolute bottom-full left-1/2 mb-2 -translate-x-1/2',
-            'not-eink:bg-base-300 eink-bordered rounded-2xl shadow-lg',
+            'bg-base-300 rounded-2xl shadow-lg',
             'text-base-content flex items-center gap-1 whitespace-nowrap px-4 py-2 text-sm',
           )}
         >
@@ -289,7 +289,7 @@ const ParagraphBar: React.FC<ParagraphBarProps> = ({
           soft shadow, 56px row. No backdrop blur, no hairline border. */}
       <div
         className={clsx(
-          'not-eink:bg-base-300 eink-bordered rounded-2xl shadow-lg',
+          'bg-base-300 rounded-2xl shadow-lg',
           'text-base-content flex h-14 items-center gap-1 px-2',
         )}
       >
@@ -334,14 +334,14 @@ const ParagraphBar: React.FC<ParagraphBarProps> = ({
         {onToggleTtsAudio && (
           // Audio (TTS) toggle — starts read-along from the focused paragraph,
           // or stops it when engaged (#3235). Active state uses a filled glyph +
-          // eink-bordered surface so it reads in e-ink without relying on color.
+          // surface so it reads in e-ink without relying on color.
           <button
             type='button'
             onClick={onToggleTtsAudio}
             disabled={isLoading}
             className={clsx(
               BAR_BUTTON,
-              ttsActive && 'text-primary eink-bordered not-eink:bg-base-200',
+              ttsActive && 'text-primary bg-base-200',
               isLoading && 'pointer-events-none opacity-50',
             )}
             title={ttsActive ? _('Pause audio') : _('Play audio')}
@@ -358,7 +358,7 @@ const ParagraphBar: React.FC<ParagraphBarProps> = ({
         <button
           type='button'
           onClick={toggleSettings}
-          className={clsx(BAR_BUTTON, showSettings && 'eink-bordered not-eink:bg-base-200')}
+          className={clsx(BAR_BUTTON, showSettings && 'bg-base-200')}
           title={_('Settings')}
           aria-label={_('Settings')}
         >

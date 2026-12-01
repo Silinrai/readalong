@@ -24,7 +24,6 @@ interface ReadingCalendarProps {
 
 const canAnimateMonth = (element: HTMLElement) =>
   typeof element.animate === 'function' &&
-  !element.closest("[data-eink='true']") &&
   !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const ReadingCalendar: React.FC<ReadingCalendarProps> = ({ db, daily }) => {
@@ -399,7 +398,7 @@ const ReadingCalendar: React.FC<ReadingCalendarProps> = ({ db, daily }) => {
                   disabled={key > today}
                   onClick={() => selectDate(key)}
                   className={clsx(
-                    'eink-bordered focus-visible:outline-base-content flex min-h-20 min-w-0 flex-col gap-1 rounded-sm border p-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40',
+                    'focus-visible:outline-base-content flex min-h-20 min-w-0 flex-col gap-1 rounded-sm border p-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40',
                     selected === key
                       ? 'border-base-content bg-base-200 outline-base-content outline outline-1'
                       : 'border-base-200 hover:bg-base-200',
@@ -410,7 +409,7 @@ const ReadingCalendar: React.FC<ReadingCalendarProps> = ({ db, daily }) => {
                       'self-center rounded-sm tabular-nums',
                       key === today && 'font-bold underline',
                       // E-ink drops the selected fill, so invert the day number instead.
-                      selected === key && 'eink:bg-base-content eink:text-base-100 eink:px-1',
+                      selected === key && '',
                     )}
                   >
                     {/* Not toLocaleDateString: CJK locales would add 日 to every cell. */}
@@ -436,7 +435,7 @@ const ReadingCalendar: React.FC<ReadingCalendarProps> = ({ db, daily }) => {
                     {books.length > 3 && (
                       <span
                         dir='ltr'
-                        className='eink-bordered bg-base-100 absolute bottom-0 end-0 rounded-sm border px-0.5 text-[10px]'
+                        className='bg-base-100 absolute bottom-0 end-0 rounded-sm border px-0.5 text-[10px]'
                       >
                         +{(books.length - 3).toLocaleString(locale)}
                       </span>

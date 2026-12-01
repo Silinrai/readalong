@@ -46,12 +46,12 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-2 px-3 pb-2'>
       {session.status === 'recovery-choice' && (
-        <div className='eink-bordered bg-base-100 rounded-lg border p-3 text-sm'>
+        <div className='bg-base-100 rounded-lg border p-3 text-sm'>
           <p>{_('Unsaved Notebook changes conflict with the latest saved version.')}</p>
           <div className='mt-2 flex justify-end gap-2' dir='ltr'>
             <button
               type='button'
-              className='eink-bordered btn btn-ghost h-8 min-h-8 px-3'
+              className='btn btn-ghost h-8 min-h-8 px-3'
               onClick={() => chooseRecovery(bookHash, 'latest')}
             >
               {_('Use latest saved')}
@@ -74,7 +74,7 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
           <ul className='max-h-48 overflow-y-auto'>
             {excerpts.map((excerpt) => (
               <li key={excerpt.id} className='mb-2'>
-                <details className='booknote-item eink-bordered border-base-300 bg-base-100 group rounded-lg border'>
+                <details className='booknote-item border-base-300 bg-base-100 group rounded-lg border'>
                   <summary className='focus-visible:ring-base-content/15 flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium focus-visible:outline-hidden focus-visible:ring-2'>
                     <span className='line-clamp-1 min-w-0 flex-1'>{excerpt.text}</span>
                     <PiCaretDown
@@ -89,7 +89,7 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
                         type='button'
                         aria-label={_('Delete')}
                         onClick={() => onDeleteExcerpt(excerpt)}
-                        className='eink-bordered btn btn-ghost h-8 min-h-8 px-2 text-xs font-normal max-sm:h-11 max-sm:min-h-11'
+                        className='btn btn-ghost h-8 min-h-8 px-2 text-xs font-normal max-sm:h-11 max-sm:min-h-11'
                       >
                         {_('Delete')}
                       </button>
@@ -101,7 +101,7 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
           </ul>
         </section>
       )}
-      <div className='eink-bordered bg-base-100 min-h-0 flex-1 rounded-lg border p-3'>
+      <div className='bg-base-100 min-h-0 flex-1 rounded-lg border p-3'>
         <TextEditor
           ref={editorRef}
           value={session.content}
@@ -130,7 +130,7 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
         <button
           type='button'
           onClick={handleOpenAnnotations}
-          className='eink-bordered btn btn-ghost h-8 min-h-8 gap-1 px-2 text-xs font-normal max-sm:h-11 max-sm:min-h-11'
+          className='btn btn-ghost h-8 min-h-8 gap-1 px-2 text-xs font-normal max-sm:h-11 max-sm:min-h-11'
         >
           <PiNotePencil size={16} />
           {_('All notes')}

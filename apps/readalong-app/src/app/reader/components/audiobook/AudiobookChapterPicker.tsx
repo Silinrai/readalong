@@ -42,11 +42,11 @@ const AudiobookChapterPicker = ({
   }, [chapters, query]);
 
   return (
-    <div className='eink-bordered border-base-300 bg-base-100 mt-3 overflow-hidden rounded-lg border'>
+    <div className='border-base-300 bg-base-100 mt-3 overflow-hidden rounded-lg border'>
       <div className='border-base-200 flex items-center gap-2 border-b p-2'>
         <input
           type='search'
-          className='input input-sm eink-bordered min-w-0 flex-1 border-transparent'
+          className='input input-sm min-w-0 flex-1 border-transparent'
           aria-label={_('Search audio chapters')}
           placeholder={_('Search audio chapters')}
           value={query}

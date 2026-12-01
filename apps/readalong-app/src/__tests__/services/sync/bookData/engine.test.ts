@@ -77,14 +77,14 @@ const makeDest = (id: string, remote: string[] = []) => {
 describe('pushBookData', () => {
   test('uploads a missing unit, main file before the one that completes it', async () => {
     const { kind } = makeKind({ 'a.mp3': 'mp3' });
-    const dest = makeDest('webdav');
+    const dest = makeDest('gdrive');
     expect(await pushBookData(kind, HASH, [dest])).toBe(1);
     expect(dest.writes).toEqual(['a.mp3', 'a.json']);
   });
 
   test('pushes to every destination', async () => {
     const { kind } = makeKind({ 'a.mp3': 'mp3' });
-    const a = makeDest('webdav');
+    const a = makeDest('gdrive');
     const b = makeDest('readalong');
     expect(await pushBookData(kind, HASH, [a, b])).toBe(2);
     expect(a.writes).toEqual(['a.mp3', 'a.json']);
@@ -93,7 +93,7 @@ describe('pushBookData', () => {
 
   test('skips a unit already complete remotely', async () => {
     const { kind } = makeKind({ 'a.mp3': 'mp3' });
-    const dest = makeDest('webdav', ['a.mp3', 'a.json']);
+    const dest = makeDest('gdrive', ['a.mp3', 'a.json']);
     expect(await pushBookData(kind, HASH, [dest])).toBe(0);
     expect(dest.writes).toEqual([]);
   });
@@ -109,7 +109,7 @@ describe('pushBookData', () => {
 
   test('a unit that cannot be read locally is skipped, not fatal', async () => {
     const { kind } = makeKind({ 'a.mp3': null, 'b.mp3': 'mp3' });
-    const dest = makeDest('webdav');
+    const dest = makeDest('gdrive');
     expect(await pushBookData(kind, HASH, [dest])).toBe(1);
     expect(dest.writes).toEqual(['b.mp3', 'b.json']);
   });
@@ -119,7 +119,7 @@ describe('pushBookData', () => {
     const a = makeDest('readalong');
     a.failWrites = true;
     const write = vi.spyOn(a, 'write');
-    const b = makeDest('webdav');
+    const b = makeDest('gdrive');
     expect(await pushBookData(kind, HASH, [a, b])).toBe(2);
     expect(write).toHaveBeenCalledTimes(1);
     expect(b.writes).toEqual(['a.mp3', 'a.json', 'b.mp3', 'b.json']);
@@ -127,7 +127,7 @@ describe('pushBookData', () => {
 
   test('a failing destination does not block the next', async () => {
     const { kind } = makeKind({ 'a.mp3': 'mp3' });
-    const a = makeDest('webdav');
+    const a = makeDest('gdrive');
     a.failList = true;
     const b = makeDest('gdrive');
     expect(await pushBookData(kind, HASH, [a, b])).toBe(1);
@@ -139,7 +139,7 @@ describe('pushBookData', () => {
     const { kind } = makeKind({ 'a.mp3': 'mp3' });
     const a = makeDest('readalong');
     a.declines = true;
-    const b = makeDest('webdav');
+    const b = makeDest('gdrive');
     expect(await pushBookData(kind, HASH, [a, b])).toBe(1);
     expect(a.writes).toEqual([]);
     expect(b.writes).toEqual(['a.mp3', 'a.json']);
@@ -147,7 +147,7 @@ describe('pushBookData', () => {
 
   test('nothing local means no remote traffic at all', async () => {
     const { kind } = makeKind({});
-    const dest = makeDest('webdav');
+    const dest = makeDest('gdrive');
     const list = vi.spyOn(dest, 'list');
     expect(await pushBookData(kind, HASH, [dest])).toBe(0);
     expect(list).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe('a sync session', () => {
   test('pushes against the listing it already has, adding what it uploads', async () => {
     // A chapter download finishes one section at a time, each starting a push
     // round: listing every destination each round doubled the requests.
-    const dest = makeDest('webdav', ['old.mp3', 'old.json']);
+    const dest = makeDest('gdrive', ['old.mp3', 'old.json']);
     const list = vi.spyOn(dest, 'list');
     const listings = new Map<string, Set<string> | null>();
     await pullBookData(makeKind({}).kind, HASH, [dest], listings);
@@ -187,14 +187,14 @@ describe('a sync session', () => {
 describe('pullBookData', () => {
   test('imports units the device does not have', async () => {
     const { kind, imported } = makeKind({}, ['a.mp3']);
-    const dest = makeDest('webdav', ['a.mp3', 'a.json', 'b.mp3', 'b.json']);
+    const dest = makeDest('gdrive', ['a.mp3', 'a.json', 'b.mp3', 'b.json']);
     expect(await pullBookData(kind, HASH, [dest])).toBe(1);
     expect(imported).toEqual(['b.mp3']);
   });
 
   test('imports a complete unit once across destinations', async () => {
     const { kind } = makeKind({});
-    const a = makeDest('webdav', ['a.mp3', 'a.json']);
+    const a = makeDest('gdrive', ['a.mp3', 'a.json']);
     const b = makeDest('readalong', ['a.mp3', 'a.json']);
     expect(await pullBookData(kind, HASH, [a, b])).toBe(1);
     expect(kind.importUnit).toHaveBeenCalledTimes(1);
@@ -203,7 +203,7 @@ describe('pullBookData', () => {
   test('takes a unit from the destination that holds all of it', async () => {
     const { kind } = makeKind({});
     const a = makeDest('readalong', ['a.json']);
-    const b = makeDest('webdav', ['a.mp3', 'a.json']);
+    const b = makeDest('gdrive', ['a.mp3', 'a.json']);
     expect(await pullBookData(kind, HASH, [a, b])).toBe(1);
     const read = vi.mocked(kind.importUnit).mock.calls[0]![1];
     expect(dec(await read('a.mp3'))).toBe('remote a.mp3');
@@ -211,14 +211,14 @@ describe('pullBookData', () => {
 
   test('skips a unit missing its main file', async () => {
     const { kind } = makeKind({});
-    const dest = makeDest('webdav', ['a.json']);
+    const dest = makeDest('gdrive', ['a.json']);
     expect(await pullBookData(kind, HASH, [dest])).toBe(0);
     expect(kind.importUnit).not.toHaveBeenCalled();
   });
 
   test('a listing failure is swallowed', async () => {
     const { kind } = makeKind({});
-    const dest = makeDest('webdav');
+    const dest = makeDest('gdrive');
     dest.failList = true;
     await expect(pullBookData(kind, HASH, [dest])).resolves.toBe(0);
   });
@@ -226,7 +226,7 @@ describe('pullBookData', () => {
   test('a failing import is swallowed and the next unit still lands', async () => {
     const { kind, imported } = makeKind({});
     vi.mocked(kind.importUnit).mockRejectedValueOnce(new Error('disk full'));
-    const dest = makeDest('webdav', ['a.mp3', 'a.json', 'b.mp3', 'b.json']);
+    const dest = makeDest('gdrive', ['a.mp3', 'a.json', 'b.mp3', 'b.json']);
     expect(await pullBookData(kind, HASH, [dest])).toBe(1);
     expect(imported).toEqual(['b.mp3']);
   });
@@ -293,7 +293,7 @@ describe('TTS book-data kind', () => {
     const provider = new FakeFileSyncProvider();
     const from = makeStore(['3-f.mp3']);
     await pushBookData(createTTSBookDataKind(asStore(from)), HASH, [
-      createFileSyncDestination('webdav', provider),
+      createFileSyncDestination('gdrive', provider),
     ]);
     expect([...provider.files.keys()]).toEqual([
       '/Readalong/books/bookhash1/tts/3-f.mp3',
@@ -302,7 +302,7 @@ describe('TTS book-data kind', () => {
     const to = makeStore([]);
     expect(
       await pullBookData(createTTSBookDataKind(asStore(to)), HASH, [
-        createFileSyncDestination('webdav', provider),
+        createFileSyncDestination('gdrive', provider),
       ]),
     ).toBe(1);
     const [bytes, sidecar] = vi.mocked(to.importPack).mock.calls[0]! as unknown as [

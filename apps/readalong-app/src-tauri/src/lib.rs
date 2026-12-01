@@ -6,12 +6,6 @@ extern crate cocoa;
 #[macro_use]
 extern crate objc;
 
-#[cfg(target_os = "windows")]
-mod windows;
-
-#[cfg(target_os = "android")]
-mod android;
-
 use tauri::utils::config::BackgroundThrottlingPolicy;
 #[cfg(target_os = "macos")]
 use tauri::TitleBarStyle;
@@ -33,19 +27,11 @@ use tauri_plugin_sign_in_with_apple as _;
 #[cfg(desktop)]
 use tauri::{Listener, Url};
 mod backup_zip;
-#[cfg(target_os = "macos")]
-mod browser_cookies_macos;
-mod browser_fetch;
 #[cfg(all(target_os = "linux", any(feature = "cef", test)))]
 mod cef_local_network;
-mod clip_url;
 mod comic_parser;
 mod cover_thumbnail;
 mod dir_scanner;
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-mod discord_rpc;
-#[cfg(any(target_os = "android", test))]
-mod eink_identity;
 mod epub_parser;
 #[cfg(desktop)]
 mod file_reveal;
@@ -53,20 +39,15 @@ mod file_reveal;
 mod linux_display;
 #[cfg(all(target_os = "linux", any(feature = "cef", test)))]
 mod linux_single_instance;
-mod localsend;
 #[cfg(target_os = "macos")]
 mod macos;
 mod media_proxy;
 mod mobi_parser;
-mod nightly_update;
 mod parser_common;
 mod pdf_parser;
 mod range_file;
 mod sentry_config;
-#[cfg(desktop)]
-mod spawn_fresh_browser;
 mod transfer_file;
-mod web_browser;
 #[cfg(desktop)]
 mod window_state;
 #[cfg(target_os = "windows")]
@@ -352,7 +333,6 @@ fn restore_main_window_state(window: &tauri::WebviewWindow) {
     use tauri_plugin_window_state::{StateFlags, WindowExt};
 
     if let Ok(hwnd) = window.hwnd() {
-        // Leading `::` because this crate has its own `mod windows`.
         use ::windows::Win32::Foundation::HWND;
         use ::windows::Win32::UI::WindowsAndMessaging::{
             SetWindowPos, SET_WINDOW_POS_FLAGS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
@@ -686,10 +666,6 @@ pub fn run() {
             is_updater_disabled,
             allow_paths_in_scopes,
             cover_thumbnail::optimize_cover_thumbnails,
-            #[cfg(target_os = "windows")]
-            windows::get_explorer_thumbnails_enabled,
-            #[cfg(target_os = "windows")]
-            windows::set_explorer_thumbnails_enabled,
             dir_scanner::read_dir,
             backup_zip::write_backup_zip,
             backup_zip::extract_backup_zip,
@@ -711,33 +687,8 @@ pub fn run() {
             macos::traffic_light::set_window_title,
             #[cfg(target_os = "macos")]
             macos::system_dictionary::show_lookup_popover,
-            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-            discord_rpc::update_book_presence,
-            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-            discord_rpc::clear_book_presence,
-            clip_url::clip_url,
-            web_browser::open_web_browser,
-            browser_fetch::fetch_web_browser_resource,
             media_proxy::get_media_proxy_base,
             media_proxy::get_media_file_url,
-            web_browser::set_web_browser_status,
-            web_browser::extract_web_browser_archive,
-            localsend::commands::localsend_start,
-            localsend::commands::localsend_stop,
-            localsend::commands::localsend_get_status,
-            localsend::commands::localsend_list_devices,
-            localsend::commands::localsend_announce,
-            localsend::commands::localsend_set_discoverable,
-            localsend::commands::localsend_is_alive,
-            localsend::commands::localsend_respond,
-            localsend::commands::localsend_cancel_receive,
-            localsend::commands::localsend_send_files,
-            localsend::commands::localsend_cancel_send,
-            #[cfg(desktop)]
-            spawn_fresh_browser::spawn_fresh_browser,
-            nightly_update::verify_update_signature,
-            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-            nightly_update::install_nightly_update,
         ])
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
@@ -788,13 +739,8 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(window_state::init());
 
-    // The in-app browser window gets a new `browser-N` label on every open;
-    // pool them under one state key so it reopens where it was last closed
-    // (see `web_browser::window_state_label`).
     #[cfg(desktop)]
     let window_state = tauri_plugin_window_state::Builder::default();
-    #[cfg(desktop)]
-    let window_state = window_state.map_label(web_browser::window_state_label);
     // The main window restores its saved geometry manually on Windows (see
     // `restore_main_window_state`): restoring into the freshly created hidden
     // window bakes the stale creation-time client area into the saved size,
@@ -840,13 +786,6 @@ pub fn run() {
                 use tauri::Manager;
                 app.add_capability(include_str!("../capabilities-extra/webdriver.json"))?;
             }
-            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-            {
-                use std::sync::{Arc, Mutex};
-                let discord_client = Arc::new(Mutex::new(discord_rpc::DiscordRpcClient::new()));
-                app.manage(discord_client);
-            }
-            app.manage(localsend::LocalSendState::default());
 
             #[cfg(desktop)]
             {
@@ -881,12 +820,6 @@ pub fn run() {
             {
                 app.handle().plugin(tauri_plugin_cli::init())?;
             }
-
-            // Check for e-ink device on Android before building the window
-            #[cfg(target_os = "android")]
-            let is_eink = android::is_eink_device();
-            #[cfg(not(target_os = "android"))]
-            let is_eink = false;
 
             #[cfg(desktop)]
             let cli_access = true;
@@ -930,7 +863,6 @@ pub fn run() {
             let init_script = format!(
                 r#"
                     window.__READALONG_APP_RUN_ID__ = "{app_run_id}";
-                    if ({is_eink}) window.__READALONG_IS_EINK = true;
                     if ({cli_access}) window.__READALONG_CLI_ACCESS = true;
                     if ({is_appimage}) window.__READALONG_IS_APPIMAGE = true;
                     if ({updater_disabled}) window.__READALONG_UPDATER_DISABLED = true;
@@ -956,7 +888,6 @@ pub fn run() {
                     }});
                 "#,
                 app_run_id = app_run_id,
-                is_eink = is_eink,
                 cli_access = cli_access,
                 is_appimage = is_appimage,
                 updater_disabled = updater_disabled
@@ -965,11 +896,7 @@ pub fn run() {
             let app_handle = app.handle().clone();
             let win_builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .background_throttling(BackgroundThrottlingPolicy::Disabled)
-                .background_color(if is_eink {
-                    tauri::window::Color(255, 255, 255, 255)
-                } else {
-                    tauri::window::Color(50, 49, 48, 255)
-                })
+                .background_color(tauri::window::Color(50, 49, 48, 255))
                 .initialization_script(&init_script)
                 .on_navigation(move |url| {
                     if url.scheme() == "alipays" || url.scheme() == "alipay" {

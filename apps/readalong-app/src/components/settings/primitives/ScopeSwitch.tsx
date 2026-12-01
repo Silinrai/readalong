@@ -14,8 +14,8 @@ interface ScopeSwitchProps {
  * The `Library | Reader` segmented control that marks a setting as having a
  * separate value per page — background image (#5306) and theme (#5945).
  *
- * Same anatomy as ThemeModeSelector (44px targets, eink-bordered track +
- * eink-inverted active thumb) but with text labels: the visible pair is what
+ * Same anatomy as ThemeModeSelector (44px targets, track +
+ * active thumb) but with text labels: the visible pair is what
  * tells users the two pages can differ at all.
  */
 const ScopeSwitch: React.FC<ScopeSwitchProps> = ({ label, scope, onScopeChange }) => {
@@ -25,7 +25,7 @@ const ScopeSwitch: React.FC<ScopeSwitchProps> = ({ label, scope, onScopeChange }
     <div
       role='radiogroup'
       aria-label={label}
-      className='bg-base-200 eink-bordered inline-flex items-center rounded-full p-0.5'
+      className='bg-base-200 inline-flex items-center rounded-full p-0.5'
     >
       {(
         [
@@ -47,7 +47,7 @@ const ScopeSwitch: React.FC<ScopeSwitchProps> = ({ label, scope, onScopeChange }
               'flex h-9 items-center justify-center rounded-full px-3 text-[0.85em] font-medium transition-colors',
               'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
               active
-                ? 'bg-base-300 text-base-content eink-inverted shadow-xs'
+                ? 'bg-base-300 text-base-content shadow-xs'
                 : 'text-base-content/60 hover:text-base-content',
             )}
           >

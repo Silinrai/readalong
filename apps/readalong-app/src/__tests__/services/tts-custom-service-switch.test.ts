@@ -10,7 +10,7 @@ import type { CustomTTSService } from '@/types/customTTS';
 // stored voice preferences; only the other engines and the network are fake.
 
 // The voices are typed into each service, so nothing is fetched.
-vi.mock('@/services/ai/utils/httpFetch', () => ({ getAIFetch: () => vi.fn() }));
+vi.mock('@/services/ai/utils/httpFetch', () => ({ getHttpFetch: () => vi.fn() }));
 vi.mock('@/utils/access', () => ({
   getAccessToken: async () => 'token',
   isCustomTTSAllowed: () => true,
@@ -93,7 +93,7 @@ const speechTarget = async () => {
 
 beforeEach(async () => {
   localStorage.clear();
-  controller = new TTSController(null, view, true);
+  controller = new TTSController(null, view);
   controller.setCustomTTSServices(() => services);
   await controller.init();
   await controller.setLang('en');

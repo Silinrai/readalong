@@ -76,7 +76,7 @@ const dragModifiers: Modifier[] = [restrictToVerticalAxis, restrictToParentEleme
 // a chip — a "Case sensitive: No · Only for TTS: No" ledger reads as noise and
 // leans on `/50`-opacity text that e-ink can't render (DESIGN.md §10.5).
 const RuleChip: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className='badge badge-sm badge-ghost eink-bordered shrink-0'>{children}</span>
+  <span className='badge badge-sm badge-ghost shrink-0'>{children}</span>
 );
 
 type RuleEditingData = {
@@ -131,7 +131,7 @@ const RuleItem: React.FC<{
           </SectionTitle>
           <input
             className={clsx(
-              'input settings-content eink-bordered h-11 w-full focus:outline-hidden',
+              'input settings-content h-11 w-full focus:outline-hidden',
               isSelection && 'bg-base-200 opacity-60',
             )}
             value={editingData.pattern}
@@ -146,7 +146,7 @@ const RuleItem: React.FC<{
             {_('Replace with')}
           </SectionTitle>
           <input
-            className='input settings-content eink-bordered h-11 w-full focus:outline-hidden'
+            className='input settings-content h-11 w-full focus:outline-hidden'
             value={editingData.replacement}
             spellCheck='false'
             onChange={(e) => onEditChange({ replacement: e.target.value })}
@@ -295,7 +295,7 @@ const SortableRuleItem: React.FC<React.ComponentProps<typeof RuleItem>> = (props
       ref={setNodeRef}
       style={style}
       className={clsx(
-        'card eink-bordered border-base-200 bg-base-100 border transition-colors',
+        'card border-base-200 bg-base-100 border transition-colors',
         isDragging ? 'z-10 shadow-md' : 'hover:border-base-300',
       )}
     >
@@ -560,7 +560,7 @@ export const ProofreadRulesManager: React.FC = () => {
     <div className='flex flex-col gap-2'>
       <SectionTitle>{title}</SectionTitle>
       {rules.length === 0 ? (
-        <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-6 text-center'>
+        <div className='border-base-300 bg-base-200/30 rounded-lg border border-dashed p-6 text-center'>
           <p className='text-base-content/65 text-[0.85em]'>{emptyMessage}</p>
         </div>
       ) : (

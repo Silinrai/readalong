@@ -24,7 +24,6 @@ type TTSLyricsViewProps = {
   // Lines inside the A-B repeat span.
   loopRange: { start: number; end: number } | null;
   buffering: boolean;
-  isEink: boolean;
   onGetLyricPage: (index: number) => Promise<PageInfo | null>;
   onPlayFrom: (index: number) => Promise<void>;
   // Take whatever height the sheet gives instead of the fixed desktop height:
@@ -46,7 +45,6 @@ const TTSLyricsView = ({
   activeIndex,
   loopRange,
   buffering,
-  isEink,
   onGetLyricPage,
   onPlayFrom,
 }: TTSLyricsViewProps) => {
@@ -142,9 +140,9 @@ const TTSLyricsView = ({
     // Already parked there — re-issuing the scroll would only re-arm an
     // animation over nothing.
     if (distance < 1) return;
-    const instant = opening || distance > el.clientHeight * 2 || isEink;
+    const instant = opening || distance > el.clientHeight * 2;
     el.scrollTo?.({ top, behavior: instant ? 'auto' : 'smooth' });
-  }, [activeIndex, seekIndex, pending, isEink, geometry, halfHeight, lines]);
+  }, [activeIndex, seekIndex, pending, geometry, halfHeight, lines]);
 
   const clearIdleTimer = () => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
@@ -241,7 +239,7 @@ const TTSLyricsView = ({
       <div
         ref={scrollerRef}
         className='no-scrollbar relative h-full overflow-y-auto overscroll-contain'
-        style={isEink ? undefined : { maskImage: fadeMask, WebkitMaskImage: fadeMask }}
+        style={{ maskImage: fadeMask, WebkitMaskImage: fadeMask }}
         onScroll={handleScroll}
         onTouchMove={handleGestureStart}
         onWheel={handleGestureStart}
@@ -269,7 +267,7 @@ const TTSLyricsView = ({
                 // page number and play button already flank it, and a box drawn
                 // round a five-row sentence reads as clutter.
                 index === activeIndex
-                  ? 'text-base-content not-eink:bg-base-200 eink-bordered font-semibold'
+                  ? 'text-base-content bg-base-200 font-semibold'
                   : index === rowIndex
                     ? 'text-base-content/70'
                     : 'text-base-content/40',
@@ -305,7 +303,7 @@ const TTSLyricsView = ({
             aria-label={_('Play')}
             onClick={handlePlayFrom}
             disabled={pending !== null}
-            className='not-eink:bg-base-300 eink-bordered pointer-events-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full'
+            className='bg-base-300 pointer-events-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full'
           >
             {pending !== null ? (
               <span className='loading loading-spinner loading-xs' />

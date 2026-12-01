@@ -150,7 +150,7 @@ export const VisualOptionsSheet = ({
         'footerbar-font-mobile absolute z-20 flex flex-col',
         // Two pages: over the right page, so the left one shows each change.
         twoPages ? 'end-0 w-1/2 max-w-none' : 'inset-x-0 mx-auto w-full max-w-2xl',
-        'not-eink:bg-base-200 eink:bg-base-100 eink:border-base-content eink:border-t',
+        'bg-base-200',
         'rounded-t-2xl shadow-[0_-8px_24px_rgba(0,0,0,0.25)] transition-all',
         !forceMobileLayout && 'sm:hidden',
         open

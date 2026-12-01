@@ -1,4 +1,4 @@
-import { recordFlow } from '@/services/sync/dataFlow/log';
+import { downloadFile } from '@/libs/download';
 import { ABSClient } from '@/services/audiobookshelf/client';
 import { createAbsClient } from '@/services/audiobookshelf/createClient';
 import {
@@ -6,7 +6,6 @@ import {
   readLocalLastPlayedAt,
 } from '@/services/audiobookshelf/progressSync';
 import type { EnvConfigType } from '@/services/environment';
-import { downloadFile } from '@/libs/storage';
 import type { ABSLibraryItem, ABSMediaProgress, ABSServer } from '@/types/audiobookshelf';
 import type { AppService } from '@/types/system';
 import type { Book } from '@/types/book';
@@ -210,7 +209,6 @@ const downloadAbsCover = async (
     await downloadFile({
       appService,
       dst: tmpPath,
-      cfp: '',
       url: client.buildCoverUrl(itemId),
       headers: { Accept: 'image/*' },
       singleThreaded: true,
@@ -278,9 +276,6 @@ export const backfillAbsCovers = async (appService: AppService): Promise<void> =
   await appService.saveLibraryBooks(newLibrary);
 };
 
-/** Orchestrates: fetch, reconcile, apply to the library store, download missing covers. */
-const LIBRARY_PULL = { connector: 'audiobookshelf', direction: 'pull', kind: 'books' } as const;
-
 export const syncAbsServer = async (appService: AppService, server: ABSServer): Promise<void> => {
   const client = createAbsClient(appService, server);
 
@@ -341,8 +336,6 @@ export const syncAbsServer = async (appService: AppService, server: ABSServer): 
 
   useABSServerStore.getState().updateServer(server.id, { lastSyncedAt: now });
   await useABSServerStore.getState().saveABSServers(toEnvConfig(appService));
-  // These are streaming stubs: only an offline download moves a file.
-  recordFlow({ ...LIBRARY_PULL, count: 0 });
 };
 
 export const syncAllAbsServers = async (appService: AppService): Promise<void> => {
@@ -360,7 +353,6 @@ export const syncAllAbsServers = async (appService: AppService): Promise<void> =
     }
   }
   // Last, so one server's success doesn't hide another's failure.
-  for (const error of failures) recordFlow({ ...LIBRARY_PULL, error });
 };
 
 /** Tombstone all books belonging to a removed server. */

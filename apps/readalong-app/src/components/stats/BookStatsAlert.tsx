@@ -1,9 +1,7 @@
 import React from 'react';
 import Alert from '@/components/Alert';
 import ModalPortal from '@/components/ModalPortal';
-import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import type { StatisticsDb } from '@/services/statistics/statisticsDb';
 import type { StatBook } from '@/types/statistics';
 import { eventDispatcher } from '@/utils/event';
@@ -20,29 +18,17 @@ interface BookStatsAlertProps {
   onDone: () => void;
 }
 
-/**
- * Confirms, then deletes a book's reading statistics or merges one entry into
- * another: on every device when stats sync is on, otherwise on this one.
- */
+/** Confirms, then deletes a book's reading statistics or merges one entry into another. */
 const BookStatsAlert: React.FC<BookStatsAlertProps> = ({ db, action, onClose, onDone }) => {
   const _ = useTranslation();
-  const { user } = useAuth();
-  const synced = !!user && isSyncCategoryEnabled('stats');
   const merge = action.type === 'merge';
 
   const handleConfirm = async () => {
     try {
-      // Loaded here so the menus that import the stats dialog don't pull the
-      // sync client (and its API base URL) into their module graph.
-      const [{ SyncClient }, sync] = await Promise.all([
-        import('@/libs/sync'),
-        import('@/services/statistics/statsSync'),
-      ]);
-      const client = synced ? new SyncClient() : null;
       if (action.type === 'merge') {
-        await sync.mergeBookStats(db, client, action.source, action.target);
+        await db.mergeBook(action.source.bookMd5, action.target);
       } else {
-        await sync.deleteBookStats(db, client, action.book);
+        await db.deleteBook(action.book.bookMd5);
       }
       onDone();
     } catch (err) {
@@ -65,13 +51,9 @@ const BookStatsAlert: React.FC<BookStatsAlertProps> = ({ db, action, onClose, on
             source: action.source.title,
             target: action.target.title,
           })}
-          message={
-            synced
-              ? _(
-                  'Its reading time moves to the other book on all your devices. This can’t be undone.',
-                )
-              : _('Its reading time moves to the other book on this device. This can’t be undone.')
-          }
+          message={_(
+            'Its reading time moves to the other book on this device. This can’t be undone.',
+          )}
           confirmLabel={_('Merge')}
           confirmButtonClassName='btn-contrast'
           onCancel={onClose}
@@ -80,11 +62,7 @@ const BookStatsAlert: React.FC<BookStatsAlertProps> = ({ db, action, onClose, on
       ) : (
         <Alert
           title={_('Delete the reading statistics of “{{title}}”?', { title: action.book.title })}
-          message={
-            synced
-              ? _('Its reading time is removed from all your devices. This can’t be undone.')
-              : _('Its reading time is removed from this device. This can’t be undone.')
-          }
+          message={_('Its reading time is removed from this device. This can’t be undone.')}
           confirmLabel={_('Delete')}
           confirmButtonClassName='btn-error'
           onCancel={onClose}

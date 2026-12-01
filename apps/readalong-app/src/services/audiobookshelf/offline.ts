@@ -8,9 +8,9 @@
 // half-written file is never mistaken for a finished one, and a retry after a
 // failure or cancel skips every file that already landed.
 
+import { downloadFile } from '@/libs/download';
 import { rename } from '@tauri-apps/plugin-fs';
 import { createAbsClient } from '@/services/audiobookshelf/createClient';
-import { downloadFile } from '@/libs/storage';
 import { findABSServerById } from '@/store/absServerStore';
 import { getAbsOfflineDir, isAbsEbook, parseAbsFilePath } from '@/utils/audiobook';
 import { getLocalBookFilename } from '@/utils/book';
@@ -102,7 +102,6 @@ export const downloadAbsForOffline = async (
         downloadFile({
           appService,
           dst: `${dst}.part`,
-          cfp: '',
           url: `${liveServer().url}${file.contentPath}`,
           headers: { Authorization: `Bearer ${liveServer().accessToken ?? ''}` },
           // Self-hosted servers often use self-signed certificates; follow the

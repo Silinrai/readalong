@@ -1,9 +1,7 @@
 import { resolveLocalBookshelf } from './journal';
-import { bookshelfReplicaSchema, mergeBookshelfRows } from './replica';
 import type { BookshelfDefinition, BookshelfState, BookshelfReplicaRow } from '@/types/bookshelf';
 import type { LibraryCoverFitType, SystemSettings } from '@/types/settings';
 import type { Hlc, ReplicaRow } from '@/types/replica';
-import { hlcPack } from '@/libs/crdt';
 import {
   bookshelfSchema,
   persistedBookshelfDefinition,
@@ -16,6 +14,8 @@ import {
 } from './definitions';
 import { stubTranslation as _ } from '@/utils/misc';
 import { readBookshelfItemOrders, readBookshelfOrderModes } from './orderRecords';
+import { hlcPack } from '@/libs/crdt';
+import { bookshelfReplicaSchema, mergeBookshelfRows } from './replica';
 
 export { mergeBookshelfRows } from './replica';
 export const mergeBookshelfStates = (a?: BookshelfState, b?: BookshelfState): BookshelfState => {

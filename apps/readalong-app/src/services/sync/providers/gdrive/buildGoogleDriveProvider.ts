@@ -10,43 +10,37 @@
  * half-built provider that would fail on first use.
  */
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
+import { type as osType } from '@tauri-apps/plugin-os';
 import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import type { FileSyncProvider } from '@/services/sync/file/provider';
 import { createGoogleDriveProvider, type FetchFn } from './GoogleDriveProvider';
 import { createGoogleDriveAuth } from './googleDriveAuth';
 import { WebDriveAuth } from './WebDriveAuth';
+import { AndroidDriveAuth } from './AndroidDriveAuth';
 import { createDriveTokenPersistence } from './driveTokenStore';
 
 /**
- * The official Readalong Google OAuth client id (iOS application type, no secret),
- * baked into the build so Drive sync works for every user out of the box. The
- * only runtime client — there is no BYO, because the redirect scheme is derived
- * from this id and registered in the platform manifests at build time (the
- * `com.googleusercontent.apps.<id>` schemes in `tauri.conf.json`). A forker
- * overrides it via `NEXT_PUBLIC_GOOGLE_CLIENT_ID` at build (and must regenerate
- * the manifest schemes to match). The client id is NOT a secret — it ships
- * inside the app binary.
+ * Google OAuth client ids for the browser and desktop sign-ins, set at build
+ * time (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`, iOS-type; `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`,
+ * Web-type). Not secrets: they ship inside the app. The Android app needs
+ * neither: it signs in through Google Play services, which recognise the app
+ * by its package name and signing key (see AndroidDriveAuth).
  */
-const OFFICIAL_GOOGLE_CLIENT_ID =
-  '209390247301-ctpmep68ppfa56r1b8tr35e4qi4p60kq.apps.googleusercontent.com';
-
 export const getGoogleClientId = (): string | undefined =>
-  process.env['NEXT_PUBLIC_GOOGLE_CLIENT_ID'] || OFFICIAL_GOOGLE_CLIENT_ID;
-
-/**
- * The official Readalong **Web-type** Google OAuth client id used by the browser
- * GIS flow (its authorized JavaScript origins are `web.readalong.invalid` + the
- * localhost dev origin). Separate from the iOS-type
- * {@link OFFICIAL_GOOGLE_CLIENT_ID}, which can't drive a browser token client.
- * Not a secret — it ships in the web bundle. A forker overrides it via
- * `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID` and must register their own deploy origin
- * on that client.
- */
-const OFFICIAL_GOOGLE_WEB_CLIENT_ID =
-  '209390247301-585tc3dohg4c02588uvah5d32hg6dneq.apps.googleusercontent.com';
+  process.env['NEXT_PUBLIC_GOOGLE_CLIENT_ID'] || undefined;
 
 export const getGoogleWebClientId = (): string | undefined =>
-  process.env['NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID'] || OFFICIAL_GOOGLE_WEB_CLIENT_ID;
+  process.env['NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID'] || undefined;
+
+/** True in the Android app (Drive signs in through Play services there). */
+export const isAndroidApp = (): boolean => {
+  if (!isTauriAppPlatform()) return false;
+  try {
+    return osType() === 'android';
+  } catch {
+    return false;
+  }
+};
 
 /** Native `fetch` bypasses the WebView CSP for the googleapis.com hosts. */
 const resolveFetch = (): FetchFn =>
@@ -63,6 +57,11 @@ export const buildGoogleDriveProvider = async (): Promise<FileSyncProvider | nul
     // window.fetch with the wrong receiver ("Illegal invocation").
     const fetchFn = globalThis.fetch.bind(globalThis) as unknown as FetchFn;
     return createGoogleDriveProvider(new WebDriveAuth(fetchFn), fetchFn);
+  }
+
+  if (isAndroidApp()) {
+    const fetchFn = resolveFetch();
+    return createGoogleDriveProvider(new AndroidDriveAuth(fetchFn), fetchFn);
   }
 
   const clientId = getGoogleClientId();

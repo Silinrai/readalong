@@ -20,7 +20,6 @@ interface DownloadBadgeProps {
   failed: boolean;
   // 0..1 while active; drives the ring. Ignored otherwise.
   progress: number;
-  isEink: boolean;
   chapterLabel: string;
   disabled?: boolean;
   onDownload: () => void;
@@ -39,7 +38,6 @@ const DownloadBadge: React.FC<DownloadBadgeProps> = ({
   queued,
   failed,
   progress,
-  isEink,
   chapterLabel,
   disabled = false,
   onDownload,
@@ -78,7 +76,7 @@ const DownloadBadge: React.FC<DownloadBadgeProps> = ({
             fill='none'
             strokeWidth={2}
             strokeLinecap='round'
-            className={isEink ? 'stroke-base-content' : 'stroke-primary'}
+            className={'stroke-primary'}
             strokeDasharray={circumference}
             strokeDashoffset={circumference * (1 - Math.max(0, Math.min(1, progress)))}
           />
@@ -106,7 +104,7 @@ const DownloadBadge: React.FC<DownloadBadgeProps> = ({
 
   const [Icon, label, tone, onClick] =
     status === 'complete'
-      ? [MdOfflinePin, _('Downloaded'), isEink ? 'text-base-content' : 'text-primary', null]
+      ? [MdOfflinePin, _('Downloaded'), 'text-primary', null]
       : failed || status === 'partial'
         ? [MdDownloadForOffline, _('Resume download'), 'text-base-content/70', onDownload]
         : [MdOutlineFileDownload, _('Download chapter'), 'text-base-content/70', onDownload];
@@ -119,7 +117,7 @@ const DownloadBadge: React.FC<DownloadBadgeProps> = ({
       onClick={onClick ?? undefined}
       className={clsx(
         'touch-target flex shrink-0 items-center justify-center rounded-full',
-        status !== 'complete' && 'not-eink:hover:bg-base-200',
+        status !== 'complete' && 'hover:bg-base-200',
       )}
       style={{ width: size, height: size }}
     >

@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useQuotaStats } from '@/hooks/useQuotaStats';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { debounce } from '@/utils/debounce';
@@ -38,9 +37,7 @@ export const useLibraryFileSync = () => {
   const customFonts = useSettingsStore((s) => s.settings?.customFonts);
   const library = useLibraryStore((s) => s.library);
   const libraryLoaded = useLibraryStore((s) => s.libraryLoaded);
-  const { userProfilePlan } = useQuotaStats();
-
-  const hasBackends = getActiveFileSyncBackends(settings, userProfilePlan ?? 'free').length > 0;
+  const hasBackends = getActiveFileSyncBackends(settings).length > 0;
 
   // Keep one stable debounced trigger that always calls the latest pass (via
   // ref), so it isn't recreated — and lost — on every settings change.
@@ -60,4 +57,10 @@ export const useLibraryFileSync = () => {
     if (!hasBackends || !libraryLoaded) return;
     debouncedSync();
   }, [library, customFonts, libraryLoaded, hasBackends, debouncedSync]);
+
+  // Pull to refresh and Settings run a pass now (a no-op without Drive).
+  const syncNow = useCallback(async () => {
+    if (hasBackends) await runFileLibrarySyncPass(envConfig, _);
+  }, [hasBackends, envConfig, _]);
+  return { syncNow };
 };

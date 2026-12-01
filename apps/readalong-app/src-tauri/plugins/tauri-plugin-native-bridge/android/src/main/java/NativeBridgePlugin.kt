@@ -31,7 +31,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.hardware.input.InputManager
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
@@ -56,6 +55,12 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import app.tauri.annotation.Command
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Scope
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
 import app.tauri.annotation.PermissionCallback
@@ -70,6 +75,17 @@ import java.io.*
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.*
+
+@InvokeArg
+class GoogleAuthorizeArgs {
+    var scopes: Array<String> = arrayOf()
+    var interactive: Boolean = false
+}
+
+@InvokeArg
+class GoogleClearTokenArgs {
+    var token: String? = null
+}
 
 @InvokeArg
 class AuthRequestArgs {
@@ -87,11 +103,6 @@ class CopyURIRequestArgs {
 class RenderPdfCoverArgs {
     var filePath: String? = null
     var maxLongEdge: Int = 512
-}
-
-@InvokeArg
-class MulticastLockArgs {
-    var acquire: Boolean = false
 }
 
 @InvokeArg
@@ -277,7 +288,6 @@ class UpdateReadingWidgetRequestArgs {
     var stats: List<String> = emptyList()
     var headerText: String = ""
     var emptyTitle: String = ""
-    var isEink: Boolean = false
     // Null when the caller sends no tts object.
     var tts: UpdateBookshelfWidgetTtsArgs? = null
 }
@@ -329,14 +339,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     private var pageCoverToken = 0
     private val pageCovers = mutableMapOf<Int, Pair<PopupWindow, Bitmap>>()
 
-    // Held while the LocalSend service runs so multicast discovery
-    // announcements are delivered; most Android devices filter multicast
-    // packets without it. Released in onDestroy.
-    private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
-
-    // The in-app browser presented by `open_web_browser` (#5775); null when closed.
-    private var activeWebBrowser: WebBrowserController? = null
-
     private var sensorManager: SensorManager? = null
     private var ambientLightListening = false
     private var lastEmittedLux: Float = Float.NaN
@@ -359,34 +361,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         }
     }
 
-    // Chromium's Web Gamepad API starts a native polling thread as soon as a
-    // page observes it (#5693). InputManager is event-driven, so use it only to
-    // tell JS when the browser API should be enabled or disabled.
-    private var inputManager: InputManager? = null
-    private var gamepadConnected = false
-    private val gamepadInputListener = object : InputManager.InputDeviceListener {
-        override fun onInputDeviceAdded(deviceId: Int) = emitGamepadConnection()
-        override fun onInputDeviceRemoved(deviceId: Int) = emitGamepadConnection()
-        override fun onInputDeviceChanged(deviceId: Int) = emitGamepadConnection()
-    }
-
-    private fun hasConnectedGamepad(): Boolean {
-        val inputManager = inputManager ?: return false
-        return hasGamepadDevice(inputManager.inputDeviceIds) { deviceId ->
-            inputManager.getInputDevice(deviceId)?.sources
-        }
-    }
-
-    private fun emitGamepadConnection(force: Boolean = false) {
-        val connected = hasConnectedGamepad()
-        if (!force && connected == gamepadConnected) return
-        gamepadConnected = connected
-        if (!hasListener(GAMEPAD_CONNECTION_EVENT)) return
-
-        val payload = JSObject().apply { put("connected", connected) }
-        triggerEvent(GAMEPAD_CONNECTION_EVENT, payload)
-    }
-
     override fun onDestroy() {
         nativePaper?.dispose(); nativePaper = null
         pageCovers.values.forEach { (popup, bitmap) ->
@@ -395,24 +369,18 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         }
         pageCovers.clear()
         stopAmbientLightUpdatesInternal()
-        inputManager?.unregisterInputDeviceListener(gamepadInputListener)
-        inputManager = null
-        try {
-            multicastLock?.takeIf { it.isHeld }?.release()
-        } catch (_: Exception) {
-            // Releasing an unheld lock throws on some OEM builds; ignore.
-        }
-        multicastLock = null
         pluginScope.cancel()
         activity.application.unregisterActivityLifecycleCallbacks(lifecycleCallbacks)
         instance = null
     }
 
     companion object {
-        private const val GAMEPAD_CONNECTION_EVENT = "gamepad-connection"
         private const val REQUEST_MANAGE_STORAGE = 1001
         private const val FOLDER_PICKER_REQUEST_CODE = 1002
         private const val FILE_PICKER_REQUEST_CODE = 1003
+        private const val GOOGLE_AUTH_REQUEST_CODE = 1004
+        // The google_authorize call waiting on Google's account / consent sheet.
+        private var pendingGoogleAuthInvoke: Invoke? = null
         var pendingInvoke: Invoke? = null
         private var pendingAuthCallbackTarget: OAuthCallbackTarget? = null
         var pendingFolderPickerInvoke: Invoke? = null
@@ -445,9 +413,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         webViewRef = webView
         webView.setOnTouchListener { _, event -> nativePaper?.touch(event); false }
         super.load(webView)
-        inputManager = activity.getSystemService(Context.INPUT_SERVICE) as? InputManager
-        gamepadConnected = hasConnectedGamepad()
-        inputManager?.registerInputDeviceListener(gamepadInputListener, null)
         activity.application.registerActivityLifecycleCallbacks(lifecycleCallbacks)
         handleIntent(activity.intent)
         pendingFilePickerData?.let { data ->
@@ -632,12 +597,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                 triggerEvent(event, payload)
             }
         }
-        if (hasListener(GAMEPAD_CONNECTION_EVENT)) {
-            // registerListener can race both initial app hydration and device
-            // changes. Re-query instead of trusting the cached value so an
-            // already-connected controller is always reported immediately.
-            emitGamepadConnection(force = true)
-        }
     }
 
     @Command
@@ -657,28 +616,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         pendingInvoke = invoke
         pendingAuthCallbackTarget = callbackTarget
         customTabsIntent.launchUrl(activity, uri)
-    }
-
-    @Command
-    fun set_multicast_lock(invoke: Invoke) {
-        val args = invoke.parseArgs(MulticastLockArgs::class.java)
-        try {
-            if (args.acquire) {
-                if (multicastLock == null) {
-                    val wifi = activity.applicationContext
-                        .getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
-                    multicastLock = wifi.createMulticastLock("readalong-localsend").apply {
-                        setReferenceCounted(false)
-                    }
-                }
-                multicastLock?.acquire()
-            } else {
-                multicastLock?.release()
-            }
-            invoke.resolve()
-        } catch (e: Exception) {
-            invoke.reject(e.message ?: "multicast lock failed")
-        }
     }
 
     @Command
@@ -1184,6 +1121,89 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         invoke.resolve(ret)
     }
 
+    // Google Drive sign-in through Google Play services (Identity
+    // AuthorizationClient). Google does not allow browser sign-in with a
+    // custom link back into an Android app, so this uses the system account
+    // sheet instead. Google matches the app to its OAuth client by package
+    // name and signing-key fingerprint; no client id is passed. Play services
+    // caches the token and hands back a fresh one on each call, so there is
+    // no refresh token to keep.
+    @Command
+    fun google_authorize(invoke: Invoke) {
+        val args = invoke.parseArgs(GoogleAuthorizeArgs::class.java)
+        if (args.scopes.isEmpty()) {
+            invoke.reject("No scopes requested")
+            return
+        }
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(args.scopes.map { Scope(it) })
+            .build()
+        try {
+            Identity.getAuthorizationClient(activity).authorize(request)
+                .addOnSuccessListener { result ->
+                    val pending = result.pendingIntent
+                    if (result.hasResolution() && pending != null) {
+                        if (!args.interactive) {
+                            invoke.resolve(JSObject().apply { put("needsConsent", true) })
+                            return@addOnSuccessListener
+                        }
+                        pendingGoogleAuthInvoke?.resolve(JSObject().apply { put("cancelled", true) })
+                        pendingGoogleAuthInvoke = invoke
+                        try {
+                            activity.startIntentSenderForResult(
+                                pending.intentSender, GOOGLE_AUTH_REQUEST_CODE, null, 0, 0, 0,
+                            )
+                        } catch (e: Exception) {
+                            pendingGoogleAuthInvoke = null
+                            invoke.reject("Could not open Google sign-in: ${e.message}")
+                        }
+                    } else {
+                        resolveGoogleAuthorization(invoke, result)
+                    }
+                }
+                .addOnFailureListener { e ->
+                    val code = (e as? ApiException)?.statusCode
+                    invoke.reject("Google sign-in failed${code?.let { " ($it)" } ?: ""}: ${e.message}")
+                }
+        } catch (e: Exception) {
+            invoke.reject("Google sign-in is unavailable: ${e.message}")
+        }
+    }
+
+    private fun resolveGoogleAuthorization(invoke: Invoke, result: AuthorizationResult) {
+        val token = result.accessToken
+        if (token.isNullOrEmpty()) {
+            invoke.reject("Google returned no access token")
+            return
+        }
+        val scopes = JSArray()
+        result.grantedScopes.forEach { scopes.put(it) }
+        invoke.resolve(JSObject().apply {
+            put("accessToken", token)
+            put("grantedScopes", scopes)
+        })
+    }
+
+    // Drop a token from Play services' cache (after a 401, or on disconnect),
+    // so the next google_authorize returns a new one.
+    @Command
+    fun google_clear_token(invoke: Invoke) {
+        val token = invoke.parseArgs(GoogleClearTokenArgs::class.java).token
+        if (token.isNullOrEmpty()) {
+            invoke.resolve()
+            return
+        }
+        // GoogleAuthUtil.clearToken blocks on Play services: keep it off the UI thread.
+        Thread {
+            try {
+                GoogleAuthUtil.clearToken(activity, token)
+                invoke.resolve()
+            } catch (e: Exception) {
+                invoke.reject("Could not clear the Google token: ${e.message}")
+            }
+        }.start()
+    }
+
     @Command
     fun has_ambient_light_sensor(invoke: Invoke) {
         val ret = JSObject()
@@ -1504,6 +1524,22 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     }
 
     fun handleActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == GOOGLE_AUTH_REQUEST_CODE) {
+            val invoke = pendingGoogleAuthInvoke ?: return
+            pendingGoogleAuthInvoke = null
+            if (resultCode != Activity.RESULT_OK || data == null) {
+                invoke.resolve(JSObject().apply { put("cancelled", true) })
+                return
+            }
+            try {
+                val result = Identity.getAuthorizationClient(activity)
+                    .getAuthorizationResultFromIntent(data)
+                resolveGoogleAuthorization(invoke, result)
+            } catch (e: ApiException) {
+                invoke.reject("Google sign-in failed (${e.statusCode}): ${e.message}")
+            }
+            return
+        }
         if (requestCode == FOLDER_PICKER_REQUEST_CODE) {
             val invoke = pendingFolderPickerInvoke
             if (invoke != null) {
@@ -1715,7 +1751,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                 val snapshot = org.json.JSONObject()
                     .put("emptyTitle", args.emptyTitle)
                     .put("headerText", args.headerText)
-                    .put("isEink", args.isEink)
                 var failedCover = 0
                 if (args.hash.isNotEmpty()) {
                     snapshot.put("hash", args.hash)
@@ -2284,170 +2319,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     }
 
     /**
-     * Open a full-screen `WebView` at the supplied URL, capture
-     * `document.documentElement.outerHTML` once the page settles, and
-     * resolve with `{ html }`. Implements the Android half of the
-     * `clip_url` command — see `clip_url.rs` for the desktop half and
-     * `ClipUrlController.kt` for the actual lifecycle.
-     */
-    @Command
-    fun clip_url(invoke: Invoke) {
-        val args = try {
-            invoke.parseArgs(ClipUrlArgs::class.java)
-        } catch (e: Exception) {
-            invoke.reject(e.message ?: "Invalid clip_url args")
-            return
-        }
-        val controller = ClipUrlController(activity, args) { result ->
-            when (result) {
-                is ClipUrlResult.Success -> {
-                    val ret = JSObject()
-                    ret.put("html", result.html)
-                    invoke.resolve(ret)
-                }
-                is ClipUrlResult.Failure -> invoke.reject(result.message)
-            }
-        }
-        controller.show()
-    }
-
-    /**
-     * Present the in-app browser (#5775). Resolves `{ openBookHash? }` when
-     * the user closes it; downloads are emitted as `web-browser-download`
-     * plugin events while it is open (queued if JS has not registered yet).
-     */
-    @Command
-    fun open_web_browser(invoke: Invoke) {
-        val args = try {
-            invoke.parseArgs(WebBrowserArgs::class.java)
-        } catch (e: Exception) {
-            invoke.reject(e.message ?: "Invalid open_web_browser args")
-            return
-        }
-        val controller = WebBrowserController(
-            activity,
-            args,
-            onDownload = { event ->
-                val payload = JSObject()
-                payload.put("url", event.url)
-                payload.put("path", event.path)
-                payload.put("filename", event.filename)
-                payload.put("success", event.success)
-                event.error?.let { payload.put("error", it) }
-                emitOrQueue("web-browser-download", payload)
-            },
-            completion = { hash, page, image ->
-                activeWebBrowser = null
-                val ret = JSObject()
-                if (hash != null) ret.put("openBookHash", hash)
-                if (page != null) {
-                    val captured = JSObject()
-                    captured.put("url", page.url)
-                    captured.put("html", page.html)
-                    ret.put("page", captured)
-                }
-                if (image != null) {
-                    val selected = JSObject()
-                    selected.put("url", image.url)
-                    selected.put("pageUrl", image.pageUrl)
-                    ret.put("image", selected)
-                }
-                invoke.resolve(ret)
-            },
-        )
-        activeWebBrowser = controller
-        controller.show()
-    }
-
-    /** Called only from Rust. The WebView owns cookie scoping, HttpOnly and persistence. */
-    @Command
-    fun web_browser_cookies(invoke: Invoke) {
-        val args = invoke.parseArgs(WebBrowserCookiesArgs::class.java)
-        activity.runOnUiThread {
-            val manager = android.webkit.CookieManager.getInstance()
-            val updates = args.setCookies ?: emptyArray()
-            fun resolve() {
-                val result = JSObject()
-                result.put("cookies", manager.getCookie(args.url) ?: "")
-                invoke.resolve(result)
-            }
-            if (updates.isEmpty()) resolve()
-            else {
-                var pending = updates.size
-                updates.forEach { cookie ->
-                    manager.setCookie(args.url, cookie) {
-                        pending--
-                        if (pending == 0) resolve()
-                    }
-                }
-            }
-        }
-    }
-
-    /** Push an import status into the open browser's banner. */
-    @Command
-    fun set_web_browser_status(invoke: Invoke) {
-        val args = try {
-            invoke.parseArgs(WebBrowserStatusArgs::class.java)
-        } catch (e: Exception) {
-            invoke.reject(e.message ?: "Invalid set_web_browser_status args")
-            return
-        }
-        activity.runOnUiThread {
-            activeWebBrowser?.setStatus(args.state ?: "", args.filename ?: "", args.bookHash)
-        }
-        invoke.resolve()
-    }
-
-    /**
-     * Trigger a deep e-ink full screen refresh (GC16 waveform) to clear
-     * ghosting. Driven by the page-turner "Refresh Page" action on e-ink
-     * Android devices. Runs on the UI thread against the window's decor view;
-     * [EinkRefreshController] probes each vendor mechanism and resolves
-     * `success: false` (not an error) when none is available.
-     */
-    @Command
-    fun refresh_eink_screen(invoke: Invoke) {
-        activity.runOnUiThread {
-            val ret = JSObject()
-            try {
-                val view = activity.window?.decorView
-                val ok = view != null && EinkRefreshController.refresh(view)
-                ret.put("success", ok)
-            } catch (e: Exception) {
-                Log.e("NativeBridgePlugin", "refresh_eink_screen failed", e)
-                ret.put("success", false)
-                ret.put("error", e.message ?: "unknown")
-            }
-            invoke.resolve(ret)
-        }
-    }
-
-    /**
-     * Whether this device exposes a deep e-ink full-refresh mechanism we can
-     * drive. A read-only capability probe against [EinkRefreshController] (class
-     * reflection plus a system-service lookup) — it never drives the panel — so
-     * it is safe to call once at startup to decide whether to offer the "Refresh
-     * Page" / "Auto Full Refresh" options.
-     */
-    @Command
-    fun is_eink_refresh_supported(invoke: Invoke) {
-        // A confirmed-absent vendor hook resolves `supported:false` — JS caches
-        // that as authoritative and keeps the option hidden. An inconclusive read
-        // (a hook the reflection layer could not definitively rule out) is not a
-        // negative: reject so the JS probe drops its cache and retries on the
-        // next mount rather than latching a wrong 'unsupported' for the session.
-        val ret = JSObject()
-        try {
-            ret.put("supported", EinkRefreshController.isSupported(activity.applicationContext))
-            invoke.resolve(ret)
-        } catch (t: Throwable) {
-            Log.e("NativeBridgePlugin", "is_eink_refresh_supported inconclusive", t)
-            invoke.reject("eink capability probe inconclusive")
-        }
-    }
-
-    /**
      * Snapshot a region of the webview for the mesh page-curl texture
      * (readalong#555). The rect arrives in CSS pixels of the JS viewport;
      * scaling by the display density (devicePixelRatio) maps it to window
@@ -2756,10 +2627,4 @@ class SecureItemSetArgs {
 @app.tauri.annotation.InvokeArg
 class SecureItemGetArgs {
     lateinit var key: String
-}
-
-@InvokeArg
-class WebBrowserCookiesArgs {
-    lateinit var url: String
-    var setCookies: Array<String>? = null
 }

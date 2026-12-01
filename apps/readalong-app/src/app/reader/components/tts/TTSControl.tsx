@@ -43,7 +43,6 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
   const activeSectionIndex = tts.ttsSectionIndex;
 
   const viewSettings = getViewSettings(bookKey);
-  const isEink = viewSettings?.isEink ?? false;
   const playerStyle = viewSettings?.ttsPlayerStyle ?? 'full';
   const hasTimeline = tts.ttsClientsInited && tts.handleSupportsPlaybackInfo();
   const audioTransport = tts.ttsClientsInited && tts.audioTransport;
@@ -103,7 +102,7 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
           <button
             onClick={tts.handleBackToCurrentTTSLocation}
             className={clsx(
-              'not-eink:bg-base-300 eink-bordered whitespace-nowrap rounded-full px-4 py-2 font-sans text-sm shadow-lg',
+              'bg-base-300 whitespace-nowrap rounded-full px-4 py-2 font-sans text-sm shadow-lg',
               safeAreaInsets?.top ? 'h-11' : 'h-9',
             )}
           >
@@ -129,7 +128,6 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
           isPlaying={tts.isPlaying}
           narrating={tts.voiceId === MEDIA_OVERLAY_VOICE_ID}
           buffering={buffering}
-          isEink={isEink}
           visible={miniPlayerVisible}
           hasTimeline={hasTimeline}
           audioTransport={audioTransport}

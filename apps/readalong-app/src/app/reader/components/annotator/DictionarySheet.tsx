@@ -11,16 +11,12 @@ import {
   type UseDictionaryResultsArgs,
   type VocabularyCapture,
 } from './DictionaryResultsView';
-import type { DictionarySelectionContext } from '@/services/dictionaries/types';
 
 interface DictionarySheetProps {
   word: string;
   lang?: string;
-  selection?: DictionarySelectionContext;
   /** Save this lookup to the vocabulary builder and show the Learning / Mastered chips. */
   capture?: VocabularyCapture;
-  /** Ask the AI context dictionary alone (the Context Dictionary tool, #7497). */
-  contextOnly?: boolean;
   onDismiss: () => void;
   onManage?: () => void;
   /** Move the lookup into the Notebook's Dictionary tab; omit to hide the pin. */
@@ -30,16 +26,13 @@ interface DictionarySheetProps {
 const DictionarySheet: React.FC<DictionarySheetProps> = ({
   word,
   lang,
-  selection,
   capture,
-  contextOnly,
   onDismiss,
   onManage,
   onPin,
 }) => {
-  const state = useDictionaryResults({ word, lang, selection, capture, contextOnly });
-  const handlePin = () =>
-    onPin?.(lookupToPin({ word, lang, selection, capture, contextOnly }, state));
+  const state = useDictionaryResults({ word, lang, capture });
+  const handlePin = () => onPin?.(lookupToPin({ word, lang, capture }, state));
   return (
     <Dialog
       isOpen

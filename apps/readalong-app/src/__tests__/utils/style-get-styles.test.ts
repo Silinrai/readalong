@@ -20,11 +20,9 @@ import { ViewSettings } from '@/types/book';
 import {
   DEFAULT_BOOK_FONT,
   DEFAULT_BOOK_LAYOUT,
-  DEFAULT_BOOK_LANGUAGE,
   DEFAULT_BOOK_STYLE,
   DEFAULT_VIEW_CONFIG,
   DEFAULT_TTS_CONFIG,
-  DEFAULT_TRANSLATOR_CONFIG,
   DEFAULT_ANNOTATOR_CONFIG,
   DEFAULT_SCREEN_CONFIG,
 } from '@/services/constants';
@@ -34,11 +32,9 @@ function makeViewSettings(overrides: Partial<ViewSettings> = {}): ViewSettings {
   return {
     ...DEFAULT_BOOK_FONT,
     ...DEFAULT_BOOK_LAYOUT,
-    ...DEFAULT_BOOK_LANGUAGE,
     ...DEFAULT_BOOK_STYLE,
     ...DEFAULT_VIEW_CONFIG,
     ...DEFAULT_TTS_CONFIG,
-    ...DEFAULT_TRANSLATOR_CONFIG,
     ...DEFAULT_ANNOTATOR_CONFIG,
     ...DEFAULT_SCREEN_CONFIG,
     ...overrides,
@@ -451,10 +447,9 @@ describe('getLayoutStyles branches (via getStyles)', () => {
     expect(css).toContain('--margin-right:');
     expect(css).toContain('--margin-bottom:');
     expect(css).toContain('--margin-left:');
-    // font/color/translation sections must still be present
+    // font/color sections must still be present
     expect(css).toContain('--serif:');
     expect(css).toContain('--theme-bg-color');
-    expect(css).toContain('.translation-source');
   });
 
   it('includes paragraph layout rules when useBookLayout is false', () => {
@@ -670,17 +665,8 @@ describe('getColorStyles branches (via getStyles)', () => {
     expect(css).toContain('--bg-texture-id: none');
   });
 
-  it('includes eink selection styles when isEink is true', () => {
-    const vs = makeViewSettings({ isEink: true });
-    const theme = makeThemeCode();
-    const css = getStyles(vs, theme);
-    expect(css).toContain('::selection');
-    expect(css).toContain('::-moz-selection');
-    expect(css).toContain('background: var(--theme-fg-color)');
-  });
-
-  it('does not include eink selection styles when isEink is false', () => {
-    const vs = makeViewSettings({ isEink: false });
+  it('does not include selection styles in light mode', () => {
+    const vs = makeViewSettings();
     const theme = makeThemeCode();
     const css = getStyles(vs, theme);
     expect(css).not.toContain('::selection');
@@ -690,7 +676,7 @@ describe('getColorStyles branches (via getStyles)', () => {
   // Chromium's default selection paints near-black text, unreadable on a dark
   // page (#6503). A background-only rule keeps each element's own text color.
   it('gives dark mode a theme selection background without forcing a text color', () => {
-    const vs = makeViewSettings({ isEink: false });
+    const vs = makeViewSettings();
     const theme = makeThemeCode({ isDarkMode: true, bg: '#222222', fg: '#e0e0e0' });
     const css = getStyles(vs, theme);
     const rule = css.match(/::selection\s*{([^}]*)}/);
@@ -698,25 +684,11 @@ describe('getColorStyles branches (via getStyles)', () => {
     expect(rule?.[1]).not.toMatch(/(^|[\s;])color:/);
   });
 
-  it('sets text-decoration to underline for links when isEink is true', () => {
-    const vs = makeViewSettings({ isEink: true });
-    const theme = makeThemeCode();
-    const css = getStyles(vs, theme);
-    expect(css).toContain('text-decoration: underline');
-  });
-
-  it('sets text-decoration to none for links when isEink is false', () => {
-    const vs = makeViewSettings({ isEink: false });
+  it('sets text-decoration to none for links', () => {
+    const vs = makeViewSettings();
     const theme = makeThemeCode();
     const css = getStyles(vs, theme);
     expect(css).toContain('text-decoration: none');
-  });
-
-  it('forces eink background on body when isEink is true', () => {
-    const vs = makeViewSettings({ isEink: true });
-    const theme = makeThemeCode({ bg: '#ffffff' });
-    const css = getStyles(vs, theme);
-    expect(css).toContain('background-color: #ffffff !important');
   });
 
   it('sets body.pbg background in dark mode', () => {
@@ -890,108 +862,6 @@ describe('getColorStyles branches (via getStyles)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// getTranslationStyles branches
-// ---------------------------------------------------------------------------
-describe('getTranslationStyles branches (via getStyles)', () => {
-  const theme = makeThemeCode();
-
-  it('adds margin to translation-target-block when showTranslateSource is true', () => {
-    const vs = makeViewSettings({ showTranslateSource: true });
-    const css = getStyles(vs, theme);
-    expect(css).toContain('margin: 0.5em 0 !important');
-  });
-
-  it('does not add margin to translation-target-block when showTranslateSource is false', () => {
-    const vs = makeViewSettings({ showTranslateSource: false });
-    const css = getStyles(vs, theme);
-    expect(css).not.toContain('margin: 0.5em 0 !important');
-  });
-
-  it('always includes translation-source and translation-target classes', () => {
-    const vs = makeViewSettings({ showTranslateSource: false });
-    const css = getStyles(vs, theme);
-    expect(css).toContain('.translation-source');
-    expect(css).toContain('.translation-target');
-    expect(css).toContain('.translation-target.hidden');
-    expect(css).toContain('.translation-target-block');
-    expect(css).toContain('.translation-target-toc');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Translated text style (font, style, size, color)
-// ---------------------------------------------------------------------------
-describe('translated text style (via getStyles)', () => {
-  const theme = makeThemeCode();
-  const block = (css: string) => css.match(/\.translation-target-block\s*\{([^}]*)\}/)?.[1] ?? '';
-
-  it('leaves the translation looking like the book by default', () => {
-    const rules = block(getStyles(makeViewSettings(), theme));
-    expect(rules).not.toMatch(/font-size|color|font-family|font-style|font-weight/);
-  });
-
-  it('applies a configured font, style, size and color', () => {
-    const rules = block(
-      getStyles(
-        makeViewSettings({
-          translationFont: 'serif',
-          translationFontStyle: 'bold-italic',
-          translationFontSize: 0.85,
-          translationColor: '#ff0000',
-        }),
-        theme,
-      ),
-    );
-    expect(rules).toMatch(/font-family:\s*var\(--serif\)\s*!important/);
-    expect(rules).toMatch(/font-style:\s*italic\s*!important/);
-    expect(rules).toMatch(/font-weight:\s*bold\s*!important/);
-    expect(rules).toMatch(/font-size:\s*0\.85em\s*!important/);
-    expect(rules).toMatch(/color:\s*#ff0000\s*!important/);
-  });
-
-  it('applies italic without bold, and bold without italic', () => {
-    const italic = block(getStyles(makeViewSettings({ translationFontStyle: 'italic' }), theme));
-    expect(italic).toMatch(/font-style:\s*italic/);
-    expect(italic).not.toMatch(/font-weight/);
-    const bold = block(getStyles(makeViewSettings({ translationFontStyle: 'bold' }), theme));
-    expect(bold).toMatch(/font-weight:\s*bold/);
-    expect(bold).not.toMatch(/font-style/);
-  });
-
-  it('does not style translated TOC entries', () => {
-    const css = getStyles(makeViewSettings({ translationColor: '#ff0000' }), theme);
-    const toc = css.match(/\.translation-target-toc\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(toc).not.toContain('#ff0000');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getRubyStyles branches (Word Lens gloss <rt> size + color)
-// ---------------------------------------------------------------------------
-describe('getRubyStyles branches (via getStyles)', () => {
-  const theme = makeThemeCode();
-  const rtBlock = (css: string) => css.match(/ruby\.wl-gloss\s*>\s*rt\s*\{([^}]*)\}/)?.[1] ?? '';
-
-  it('defaults the gloss to 0.5em and muted (opacity 0.7, no color override)', () => {
-    const block = rtBlock(getStyles(makeViewSettings(), theme));
-    expect(block).toMatch(/font-size:\s*0\.5em/);
-    expect(block).toMatch(/opacity:\s*0\.7/);
-    expect(block).not.toContain('color:');
-  });
-
-  it('applies a configured gloss font size', () => {
-    const block = rtBlock(getStyles(makeViewSettings({ wordLensGlossFontSize: 0.8 }), theme));
-    expect(block).toMatch(/font-size:\s*0\.8em/);
-  });
-
-  it('applies a configured gloss color at full opacity', () => {
-    const block = rtBlock(getStyles(makeViewSettings({ wordLensGlossColor: '#ff0000' }), theme));
-    expect(block).toMatch(/color:\s*#ff0000/);
-    expect(block).toMatch(/opacity:\s*1\b/);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // getStyles integration: userStylesheet appended
 // ---------------------------------------------------------------------------
 describe('getStyles integration', () => {
@@ -1015,8 +885,6 @@ describe('getStyles integration', () => {
     expect(css).toContain('--serif:');
     // color styles
     expect(css).toContain('--theme-bg-color');
-    // translation styles
-    expect(css).toContain('.translation-source');
   });
 
   it('uses default themeCode (via getThemeCode) when none is provided', () => {

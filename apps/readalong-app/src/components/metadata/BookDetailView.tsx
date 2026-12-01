@@ -1,4 +1,3 @@
-import { UPSTREAM_ONLINE } from '@/readalong/upstream';
 import clsx from 'clsx';
 import React, { useState } from 'react';
 import {
@@ -33,7 +32,6 @@ import {
   getContributorNames,
   getSeriesIndex,
 } from '@/utils/book';
-import { isFeedBook } from '@/services/rss/feedBookUrl';
 import { saveSysSettings } from '@/helpers/settings';
 import BookCover from '@/components/BookCover';
 import BookCoverViewer, { useBookCoverViewer } from '@/components/BookCoverViewer';
@@ -45,20 +43,16 @@ interface BookDetailViewProps {
   book: Book;
   metadata: BookMetadata | null;
   fileSize: number | null;
-  shareEnabled?: boolean;
   onEdit?: () => void;
   onRefreshMetadata?: () => void;
   onDelete?: () => void;
-  onDeleteCloudBackup?: () => void;
   onDeleteLocalCopy?: () => void;
   onDownload?: () => void;
   onUpload?: () => void;
-  onShare?: () => void;
   onExport?: () => void;
   /** Download an Audiobookshelf book for offline use (#6256). */
   onDownloadOffline?: () => void;
   /** Set when the offline download needs an upgrade; shown as a badge. */
-  offlinePremiumLabel?: string;
   onMetadataValueClick?: (type: 'tag' | 'subject', value: string) => void;
 }
 
@@ -66,18 +60,14 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   book,
   metadata,
   fileSize,
-  shareEnabled,
   onEdit,
   onRefreshMetadata,
   onDelete,
-  onDeleteCloudBackup,
   onDeleteLocalCopy,
   onDownload,
   onUpload,
-  onShare,
   onExport,
   onDownloadOffline,
-  offlinePremiumLabel,
   onMetadataValueClick,
 }) => {
   const _ = useTranslation();
@@ -164,7 +154,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
               </button>
             )}
             {/* A feed book is fileless — there is nothing to push (#5307). */}
-            {book.downloadedAt && !isFeedBook(book) && onUpload && (
+            {book.downloadedAt && onUpload && (
               <button onClick={onUpload} title={_('Upload to Cloud')}>
                 <MdOutlineCloudUpload className='fill-base-content' />
               </button>
@@ -177,9 +167,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                 className='flex items-center gap-1'
               >
                 <MdOutlineDownloadForOffline className='fill-base-content' />
-                {offlinePremiumLabel && (
-                  <span className='badge badge-sm badge-ghost'>{offlinePremiumLabel}</span>
-                )}
               </button>
             )}
             {onDelete && (
@@ -201,18 +188,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                     label={_('Remove from Cloud & Device')}
                     onClick={onDelete}
                   />
-                  {/* Offered only where a cloud-only removal means something: a
-                      third-party provider mirrors the library, so it would just
-                      re-upload the still-local book on its next sync (#5084). */}
-                  {onDeleteCloudBackup && (
-                    <MenuItem
-                      noIcon
-                      transient
-                      label={_('Remove from Cloud Only')}
-                      onClick={onDeleteCloudBackup}
-                      disabled={!book.uploadedAt}
-                    />
-                  )}
                   <MenuItem
                     noIcon
                     transient
@@ -250,20 +225,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                     label={_('Refresh Metadata')}
                     disabled={!hasLocalFile}
                     onClick={onRefreshMetadata}
-                  />
-                )}
-                {UPSTREAM_ONLINE && onShare && (
-                  <MenuItem
-                    noIcon
-                    transient
-                    label={_('Share Book')}
-                    disabled={!shareEnabled}
-                    tooltip={
-                      shareEnabled
-                        ? undefined
-                        : _('Sign in and make the book available to share it')
-                    }
-                    onClick={onShare}
                   />
                 )}
                 {onExport && (

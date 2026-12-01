@@ -44,6 +44,18 @@ export const sha256Hex = async (data: ArrayBuffer): Promise<string> => {
     .join('');
 };
 
+/** A download fails after this long with nothing arriving (not in total). */
+export const DOWNLOAD_STALL_MS = 60_000;
+
+const downloadError = (e: unknown, stalled: boolean, signal?: AbortSignal) =>
+  signal?.aborted
+    ? new QueueError('Download cancelled')
+    : stalled
+      ? new QueueError('The PC stopped sending the audiobook; it will be tried again')
+      : new QueueError(
+          `The connection dropped during the download (${(e as Error)?.message || e})`,
+        );
+
 export class QueueClient {
   constructor(
     readonly baseUrl: string,
@@ -147,6 +159,12 @@ export class QueueClient {
 
   cancel = (id: string) => this.post<QueueStatus>(`/api/jobs/${id}/cancel`);
   retry = (id: string, force = false) => this.post<QueueStatus>(`/api/jobs/${id}/retry`, { force });
+  /** Voice a book the PC already has in another voice (nothing re-sent). */
+  revoice = (id: string, profile: string, priority = 0) =>
+    this.post<QueueStatus & { job: QueueJob; created: boolean }>(`/api/jobs/${id}/revoice`, {
+      profile,
+      priority,
+    });
   setPriority = (id: string, priority: number) =>
     this.post<QueueStatus>(`/api/jobs/${id}/priority`, { priority });
   move = (id: string, to: 'top' | 'up' | 'down' | 'bottom') =>
@@ -174,12 +192,74 @@ export class QueueClient {
     return `${this.baseUrl}/api/jobs/${id}/download?token=${encodeURIComponent(this.token)}`;
   }
 
-  /** The narrated EPUB of a finished job, in memory (web build only). */
-  async download(id: string): Promise<ArrayBuffer> {
-    const response = await this.fetcher(`${this.baseUrl}/api/jobs/${id}/download`, {
-      headers: { Authorization: `Bearer ${this.token}` },
-    });
-    if (!response.ok) throw new QueueError(`Download failed (${response.status})`, response.status);
-    return response.arrayBuffer();
+  /** The narrated EPUB of a job, in memory (web build only; the app
+   *  downloads to disk with downloadUrl). No limit on the total time, which
+   *  a big audiobook needs; it fails when nothing arrives for `stallMs`,
+   *  and stops when `signal` aborts. */
+  async download(
+    id: string,
+    { signal, stallMs = DOWNLOAD_STALL_MS }: { signal?: AbortSignal; stallMs?: number } = {},
+  ): Promise<ArrayBuffer> {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort);
+    let stalled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        stalled = true;
+        controller.abort();
+      }, stallMs);
+    };
+    try {
+      arm();
+      let response: Response;
+      try {
+        response = await this.fetcher(`${this.baseUrl}/api/jobs/${id}/download`, {
+          headers: { Authorization: `Bearer ${this.token}` },
+          signal: controller.signal,
+        });
+      } catch (e) {
+        throw downloadError(e, stalled, signal);
+      }
+      if (!response.ok) {
+        throw new QueueError(
+          response.status === 401
+            ? 'Download refused: the pairing code was rejected'
+            : `Download failed (${response.status})`,
+          response.status,
+        );
+      }
+      const expected = Number(response.headers.get('Content-Length') || 0);
+      const reader = response.body?.getReader();
+      if (!reader) return await response.arrayBuffer();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        for (;;) {
+          arm();
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          size += value.byteLength;
+        }
+      } catch (e) {
+        throw downloadError(e, stalled, signal);
+      }
+      if (expected && size !== expected) {
+        throw new QueueError('The download was cut off; it will be tried again');
+      }
+      const out = new Uint8Array(size);
+      let at = 0;
+      for (const chunk of chunks) {
+        out.set(chunk, at);
+        at += chunk.byteLength;
+      }
+      return out.buffer;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    }
   }
 }

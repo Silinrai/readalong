@@ -178,7 +178,7 @@ const QuoteCardDialog: React.FC<QuoteCardDialogProps> = ({
         <div className='bg-base-200 flex flex-col items-center gap-2 rounded-lg p-3 sm:flex-1'>
           <canvas
             ref={canvasRef}
-            className='eink-bordered h-auto max-h-[40vh] w-auto max-w-full rounded shadow-md sm:max-h-[65vh]'
+            className='h-auto max-h-[40vh] w-auto max-w-full rounded shadow-md sm:max-h-[65vh]'
           />
           {truncated && (
             <p className='text-base-content/70 text-center text-xs'>
@@ -218,7 +218,7 @@ const QuoteCardDialog: React.FC<QuoteCardDialogProps> = ({
                     aria-pressed={colorsId === id}
                     onClick={() => setColorsId(id)}
                     className={clsx(
-                      'eink-bordered flex h-10 w-10 items-center justify-center rounded-full border font-serif text-sm',
+                      'flex h-10 w-10 items-center justify-center rounded-full border font-serif text-sm',
                       colorsId === id
                         ? 'border-base-content ring-base-content ring-2 ring-offset-2 ring-offset-base-100'
                         : 'border-base-content/20',
@@ -291,7 +291,7 @@ const QuoteCardDialog: React.FC<QuoteCardDialogProps> = ({
             )}
             <button
               type='button'
-              className={clsx('btn btn-sm', canShare ? 'btn-ghost eink-bordered' : 'btn-contrast')}
+              className={clsx('btn btn-sm', canShare ? 'btn-ghost' : 'btn-contrast')}
               disabled={busy}
               onClick={handleSave}
             >

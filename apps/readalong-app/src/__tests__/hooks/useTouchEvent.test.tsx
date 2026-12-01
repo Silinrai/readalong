@@ -332,7 +332,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle,
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -365,7 +364,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle,
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -405,7 +403,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle,
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -431,7 +428,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle: 'slide',
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -504,7 +500,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle: 'curl',
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -531,7 +526,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle: 'push',
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -560,7 +554,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle: 'curl',
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -638,7 +631,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle,
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -668,7 +660,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle,
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -694,7 +685,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle: 'slide',
       animated: true,
-      isEink: false,
       disableSwipe: false,
     });
     mocks.getView.mockReturnValue({
@@ -713,7 +703,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
   test.each([
     ['scrolled', { scrolled: true }],
     ['animations disabled', { animated: false }],
-    ['E-ink', { isEink: true }],
     ['swipe disabled', { disableSwipe: true }],
   ] as const)('uses generic toolbar hiding when a layered style is not active: %s', (_label, override) => {
     mocks.hoveredBookKey = 'book-1';
@@ -724,7 +713,6 @@ describe('useTouchEvent pinch vs two-finger scroll', () => {
       vertical: false,
       pageTurnStyle: 'slide',
       animated: true,
-      isEink: false,
       disableSwipe: false,
       ...override,
     });

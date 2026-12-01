@@ -31,9 +31,7 @@ const Chip: React.FC<{ selected: boolean; onClick: () => void; children: React.R
     className={clsx(
       'min-h-9 rounded-full border px-3 text-xs',
       'focus-visible:ring-primary outline-none focus-visible:ring-2',
-      selected
-        ? 'border-primary bg-primary/15 eink:bg-base-content eink:text-base-100'
-        : 'border-base-content/20 text-base-content/80',
+      selected ? 'border-primary bg-primary/15' : 'border-base-content/20 text-base-content/80',
     )}
   >
     {children}

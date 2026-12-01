@@ -4,7 +4,6 @@ import type { BookDoc } from '@/libs/document';
 import type { ViewSettings } from '@/types/book';
 import {
   DEFAULT_BOOK_FONT,
-  DEFAULT_BOOK_LANGUAGE,
   DEFAULT_BOOK_LAYOUT,
   DEFAULT_BOOK_STYLE,
   DEFAULT_VIEW_CONFIG,
@@ -12,7 +11,6 @@ import {
 import FootnotePopup from '@/app/reader/components/FootnotePopup';
 import { mountBackgroundTexture, unmountBackgroundTexture } from '@/styles/textures';
 import { eventDispatcher } from '@/utils/event';
-import { getStyles } from '@/utils/style';
 import '@/styles/globals.css';
 
 const h = vi.hoisted(() => ({
@@ -70,7 +68,6 @@ let anchor: HTMLAnchorElement;
 beforeEach(() => {
   h.viewSettings = {
     ...DEFAULT_BOOK_FONT,
-    ...DEFAULT_BOOK_LANGUAGE,
     ...DEFAULT_BOOK_LAYOUT,
     ...DEFAULT_BOOK_STYLE,
     ...DEFAULT_VIEW_CONFIG,
@@ -195,14 +192,12 @@ describe('footnote popup background texture (#6841)', () => {
   };
 
   test.each([
-    { theme: 'light', eink: false, direction: 'ltr', useBookLayout: false, vertical: false },
-    { theme: 'dark', eink: false, direction: 'rtl', useBookLayout: true, vertical: false },
-    { theme: 'light', eink: true, direction: 'rtl', useBookLayout: false, vertical: true },
-    { theme: 'dark', eink: true, direction: 'ltr', useBookLayout: true, vertical: true },
+    { theme: 'light', direction: 'ltr', useBookLayout: false, vertical: false },
+    { theme: 'dark', direction: 'rtl', useBookLayout: true, vertical: false },
+    { theme: 'light', direction: 'rtl', useBookLayout: false, vertical: true },
+    { theme: 'dark', direction: 'ltr', useBookLayout: true, vertical: true },
   ] as const)('keeps authored backgrounds above the texture: %j', (mode) => {
     document.documentElement.dataset['theme'] = `default-${mode.theme}`;
-    document.documentElement.dataset['eink'] = `${mode.eink}`;
-    h.viewSettings.isEink = mode.eink;
     h.viewSettings.backgroundTextureId = 'paper';
     h.viewSettings.useBookLayout = mode.useBookLayout;
     h.viewSettings.vertical = mode.vertical;
@@ -219,21 +214,11 @@ describe('footnote popup background texture (#6841)', () => {
     expect(authored.backgroundImage).toBe('linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))');
   });
 
-  test('preserves an authored body background in a textured e-ink footnote', () => {
-    h.viewSettings.isEink = true;
-    h.viewSettings.backgroundTextureId = 'paper';
-    h.viewSettings.overrideColor = false;
-    mountTexture();
-    const doc = openFootnote('ltr', 'rgb(12, 34, 56)');
-    expect(doc.defaultView!.getComputedStyle(doc.body).backgroundColor).toBe('rgb(12, 34, 56)');
-  });
-
   test.each([
     false,
     true,
   ])('keeps authored body colors readable with Override Book Color %s', (overrideColor) => {
     document.documentElement.dataset['theme'] = 'default-light';
-    h.viewSettings.isEink = true;
     h.viewSettings.backgroundTextureId = 'paper';
     h.viewSettings.overrideColor = overrideColor;
     mountTexture();
@@ -249,20 +234,6 @@ describe('footnote popup background texture (#6841)', () => {
         : 'rgb(255, 255, 255)',
     );
     expect(doc.defaultView!.getComputedStyle(doc.getElementById('left')!).color).toBe(body.color);
-  });
-
-  test('retains the e-ink fill without a texture and in the main reader', () => {
-    h.viewSettings.isEink = true;
-    h.viewSettings.backgroundTextureId = 'none';
-    const doc = openFootnote();
-    expect(doc.defaultView!.getComputedStyle(doc.body).backgroundColor).toBe(
-      getComputedStyle(document.querySelector('#popup-container')!).backgroundColor,
-    );
-    h.viewSettings.backgroundTextureId = 'paper';
-    const style = doc.createElement('style');
-    style.textContent = getStyles(h.viewSettings);
-    doc.head.replaceChildren(style);
-    expect(doc.defaultView!.getComputedStyle(doc.body).backgroundColor).toBe('rgb(255, 255, 255)');
   });
 
   test('scrolls long synthesized notes without scrolling the texture surface', () => {

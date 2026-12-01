@@ -118,10 +118,7 @@ describe('daisyUI 5 theme tokens', () => {
         <span data-testid='spinner' className='loading loading-spinner' />
         <span data-testid='infinity' className='loading loading-infinity' />
         <span data-testid='plain' className='loading' />
-        <span
-          data-testid='variant'
-          className='loading loading-lg not-eink:loading-dots eink:loading-spinner'
-        />
+        <span data-testid='variant' className='loading loading-lg loading-dots' />
       </>,
     );
     const durations = (id: string) =>
@@ -130,7 +127,7 @@ describe('daisyUI 5 theme tokens', () => {
     expect(durations('infinity')).toEqual(['2s']);
     expect(durations('spinner')).toEqual(['2s', '1.5s', '1.5s']);
     expect(durations('plain')).toEqual(['2s', '1.5s', '1.5s']);
-    // `Spinner` reaches the dots through the `not-eink:` variant, which Tailwind
+    // `Spinner` reaches the dots through the `` variant, which Tailwind
     // emits as a second, separately ordered copy of the same pair.
     expect(durations('variant')).toEqual(['1.05s', '1.05s', '1.05s']);
     // Restoring it must not leak past the variant: e-ink still swaps in the

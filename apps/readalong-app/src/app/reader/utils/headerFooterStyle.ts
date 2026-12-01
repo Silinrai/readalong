@@ -18,19 +18,18 @@ const getBackground = (viewSettings: ViewSettings): string =>
  * its chrome used to hard-code `text-sm` where every other mode used
  * `text-xs`.
  */
-export const getChromeFontSize = (viewSettings: ViewSettings, isEink: boolean): number =>
-  viewSettings.headerFooterFontSize || (isEink ? 14 : 12);
+export const getChromeFontSize = (viewSettings: ViewSettings): number =>
+  viewSettings.headerFooterFontSize || 12;
 
 /**
  * Backdrop resolved for one piece of reader chrome, or `null` for none.
  *  - `theme`: the built-in `bg-base-100/85` pill (a utility class, so it
- *    tracks the theme and picks up `eink-bordered`)
+ *    tracks the theme and picks up ``)
  *  - `custom`: an inline `#rrggbbaa` from the reader's own choice
  */
 export type ChromeChip = { kind: 'theme' } | { kind: 'custom'; color: string };
 
 export interface ChromeChipContext {
-  isEink: boolean;
   isScrolled: boolean;
   isVertical: boolean;
   /**
@@ -60,11 +59,8 @@ export const isChromeStyled = (viewSettings: ViewSettings): boolean =>
  * `text-base-content` class in charge. E-ink renders an arbitrary hue as mud,
  * so it always keeps the themed color.
  */
-export const getChromeTextColor = (
-  viewSettings: ViewSettings,
-  isEink: boolean,
-): string | undefined => {
-  if (isEink || !isHexColor(viewSettings.headerFooterTextColor)) return undefined;
+export const getChromeTextColor = (viewSettings: ViewSettings): string | undefined => {
+  if (!isHexColor(viewSettings.headerFooterTextColor)) return undefined;
   return viewSettings.headerFooterTextColor;
 };
 
@@ -85,7 +81,7 @@ export const getChromeTextColor = (
 export const getChromeChip = (
   viewSettings: ViewSettings,
   element: 'header' | 'footer',
-  { isEink, isScrolled, isVertical, bandReserved }: ChromeChipContext,
+  { isScrolled, isVertical, bandReserved }: ChromeChipContext,
 ): ChromeChip | null => {
   const background = getBackground(viewSettings);
   if (isVertical || background === 'none') return null;
@@ -94,9 +90,6 @@ export const getChromeChip = (
     return element === 'footer' && floatsOverText ? { kind: 'theme' } : null;
   }
   if (!isHexColor(background)) return null;
-  // E-ink keeps the opaque themed pill: the hue would render as an
-  // indistinguishable gray, and the theme chip carries `eink-bordered`.
-  if (isEink) return { kind: 'theme' };
   const opacity = viewSettings.headerFooterBgOpacity ?? 0.85;
   return { kind: 'custom', color: withOpacity(background, opacity) };
 };

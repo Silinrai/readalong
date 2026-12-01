@@ -139,14 +139,14 @@ function BookshelfTab({
     <div
       ref={setNodeRef}
       data-bookshelf-control
-      className={`eink-bordered flex h-11 max-w-full shrink-0 items-center rounded-lg sm:max-w-64 ${selected ? 'bg-base-200' : ''}`}
+      className={`flex h-11 max-w-full shrink-0 items-center rounded-lg sm:max-w-64 ${selected ? 'bg-base-200' : ''}`}
       style={{ transform: CSS.Translate.toString(transform), zIndex: isDragging ? 1 : undefined }}
     >
       {editing ? (
         <input
           ref={inputRef}
           aria-label={_('Bookshelf name')}
-          className='input eink-bordered h-11 w-52 min-w-0 text-sm font-semibold'
+          className='input h-11 w-52 min-w-0 text-sm font-semibold'
           maxLength={120}
           value={editName}
           onChange={(e) => setEditName(e.target.value)}
@@ -175,7 +175,7 @@ function BookshelfTab({
                 ? _('{{name}} · Drag to reorder', { name })
                 : _('{{name}} (disabled) · Drag to reorder', { name })
             }
-            className={`btn btn-ghost h-11 min-h-11 min-w-0 cursor-grab touch-pan-x select-none focus-visible:ring-2 focus-visible:ring-base-content/15 active:cursor-grabbing flex-1 px-3 ${selected ? 'eink:underline eink:underline-offset-4 max-sm:w-11 max-sm:flex-none max-sm:px-0' : 'group-data-[collapsed=true]/bookshelf-tabs:w-11 group-data-[collapsed=true]/bookshelf-tabs:flex-none group-data-[collapsed=true]/bookshelf-tabs:px-0'}`}
+            className={`btn btn-ghost h-11 min-h-11 min-w-0 cursor-grab touch-pan-x select-none focus-visible:ring-2 focus-visible:ring-base-content/15 active:cursor-grabbing flex-1 px-3 ${selected ? 'max-sm:w-11 max-sm:flex-none max-sm:px-0' : 'group-data-[collapsed=true]/bookshelf-tabs:w-11 group-data-[collapsed=true]/bookshelf-tabs:flex-none group-data-[collapsed=true]/bookshelf-tabs:px-0'}`}
             onClick={onSelect}
             onDoubleClick={rename}
             onTouchStartCapture={(e) => {
@@ -192,10 +192,7 @@ function BookshelfTab({
               e.stopPropagation();
             }}
           >
-            <Icon
-              aria-hidden
-              className={`h-5 w-5 shrink-0 ${shelf.enabled ? '' : 'opacity-50 eink:opacity-100'}`}
-            />
+            <Icon aria-hidden className={`h-5 w-5 shrink-0 ${shelf.enabled ? '' : 'opacity-50'}`} />
             <span
               className={
                 selected
@@ -611,7 +608,7 @@ export function BookshelvesEditor({
         data-bookshelf-control
         aria-label={_('Add bookshelf')}
         title={_('Add bookshelf')}
-        className='btn btn-ghost eink-bordered border-base-200 h-11 min-h-11 w-11 shrink-0 rounded-full border px-0 focus-visible:ring-2 focus-visible:ring-base-content/15'
+        className='btn btn-ghost border-base-200 h-11 min-h-11 w-11 shrink-0 rounded-full border px-0 focus-visible:ring-2 focus-visible:ring-base-content/15'
         onClick={() => {
           let number = 1;
           while (draft.some((s) => s.name === _('New bookshelf {{number}}', { number }))) number++;
@@ -637,7 +634,7 @@ export function BookshelvesEditor({
         {error && (
           <button
             type='button'
-            className='btn btn-ghost eink-bordered h-11 min-h-11'
+            className='btn btn-ghost h-11 min-h-11'
             onClick={() => void flush()}
           >
             {_('Retry')}
@@ -748,7 +745,7 @@ export function BookshelvesEditor({
               fields={fields}
               onChange={(filters) => update({ filters })}
             />
-            <fieldset className='eink-bordered border-base-200 min-w-0 rounded-lg border ps-4'>
+            <fieldset className='border-base-200 min-w-0 rounded-lg border ps-4'>
               <legend className='-ms-1 px-1 text-sm'>{_('Grouping')}</legend>
               <div className='divide-base-200 divide-y'>
                 <SettingsSwitchRow
@@ -772,7 +769,7 @@ export function BookshelvesEditor({
                 </SettingsRow>
               </div>
             </fieldset>
-            <fieldset className='eink-bordered border-base-200 min-w-0 rounded-lg border ps-4'>
+            <fieldset className='border-base-200 min-w-0 rounded-lg border ps-4'>
               <legend className='-ms-1 px-1 text-sm'>{_('Sorting')}</legend>
               <div className='divide-base-200 divide-y'>
                 <SettingsSwitchRow
@@ -889,7 +886,7 @@ export function BookshelvesEditor({
         </OverlayScrollbarsComponent>
         <section
           aria-label={_('Bookshelf preview')}
-          className='eink-bordered border-base-200 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border'
+          className='border-base-200 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border'
           onTouchStart={(e) => e.stopPropagation()}
         >
           <div className='shrink-0 space-y-1 px-4 pt-4'>
@@ -939,7 +936,7 @@ export function BookshelvesEditor({
           <div className='mt-6 flex justify-end gap-2 pb-2'>
             <button
               type='button'
-              className='btn btn-ghost eink-bordered min-h-11'
+              className='btn btn-ghost min-h-11'
               autoFocus
               onClick={() => cancelConfirmation()}
             >
@@ -947,7 +944,7 @@ export function BookshelvesEditor({
             </button>
             <button
               type='button'
-              className={`btn min-h-11 ${confirmation.action === 'reset' ? 'btn-contrast' : 'btn-error eink-contrast'}`}
+              className={`btn min-h-11 ${confirmation.action === 'reset' ? 'btn-contrast' : 'btn-error'}`}
               onClick={() => {
                 const { shelf, action } = confirmation;
                 let nextFocus: HTMLElement | null = null;

@@ -188,7 +188,7 @@ export const CacheManagerWindow = () => {
 
   const primaryBtn = 'btn btn-contrast h-11 min-h-0 rounded-xl text-sm font-medium';
   const ghostBtn = clsx(
-    'eink-bordered flex h-11 items-center justify-center rounded-xl border border-transparent',
+    'flex h-11 items-center justify-center rounded-xl border border-transparent',
     'text-base-content hover:bg-base-200 text-sm font-medium transition-colors',
     'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
     'disabled:opacity-40',
@@ -227,7 +227,7 @@ export const CacheManagerWindow = () => {
           {/* Hero stat */}
           <div className='flex flex-col items-center gap-3 text-center'>
             <div
-              className='eink-bordered bg-base-200 text-base-content/80 flex h-16 w-16 items-center justify-center rounded-full'
+              className='bg-base-200 text-base-content/80 flex h-16 w-16 items-center justify-center rounded-full'
               aria-hidden='true'
             >
               {heroIcon}

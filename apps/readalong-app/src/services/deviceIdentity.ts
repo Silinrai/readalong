@@ -13,8 +13,6 @@ const DEVICE_ANCHOR_KEY = 'readalong.device-anchor';
 
 interface DeviceIdentity {
   anchor: string;
-  kosyncDeviceId: string;
-  bookorbitDeviceId: string;
   replicaDeviceId: string;
 }
 
@@ -36,16 +34,12 @@ async function checkDeviceIdentity(settings: SystemSettings): Promise<DeviceIden
   if (!settings.deviceAnchor) {
     return {
       anchor,
-      kosyncDeviceId: settings.kosync.deviceId,
-      bookorbitDeviceId: settings.bookorbit.deviceId,
       replicaDeviceId: settings.replicaDeviceId!,
     };
   }
   // settings.json carries another device's anchor: it was migrated here.
   return {
     anchor,
-    kosyncDeviceId: uuidv4(),
-    bookorbitDeviceId: uuidv4(),
     replicaDeviceId: uuidv4(),
   };
 }
@@ -64,8 +58,6 @@ export async function ensureDeviceIdentity(settings: SystemSettings): Promise<bo
   const identity = await identityCheck;
   if (!identity || settings.deviceAnchor === identity.anchor) return false;
   settings.deviceAnchor = identity.anchor;
-  settings.kosync.deviceId = identity.kosyncDeviceId;
-  settings.bookorbit.deviceId = identity.bookorbitDeviceId;
   settings.replicaDeviceId = identity.replicaDeviceId;
   return true;
 }

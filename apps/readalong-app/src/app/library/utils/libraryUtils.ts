@@ -22,7 +22,6 @@ import { md5Fingerprint } from '@/utils/md5';
 import type { TranslationFunc } from '@/hooks/useTranslation';
 import { stubTranslation as _ } from '@/utils/misc';
 import { SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
-import { isFeedBook } from '@/services/rss/feedBookUrl';
 import { isAbsOfflineCapable, isAudiobook } from '@/utils/audiobook';
 
 /** Valid sort types for the library */
@@ -222,12 +221,7 @@ export const selectDownloadableBooks = (
 ): Book[] => {
   const hashes = new Set(expandBookshelfSelection(ids, items));
   return books.filter(
-    (book) =>
-      hashes.has(book.hash) &&
-      !book.deletedAt &&
-      !isFeedBook(book) &&
-      !!book.uploadedAt &&
-      !book.downloadedAt,
+    (book) => hashes.has(book.hash) && !book.deletedAt && !!book.uploadedAt && !book.downloadedAt,
   );
 };
 
@@ -1219,8 +1213,6 @@ export type BookContextMenuItemId =
   | 'searchGoodreads'
   | 'download'
   | 'upload'
-  | 'share'
-  | 'sendNearby'
   | 'offlineDownload'
   | 'offlineRemove'
   | 'delete';
@@ -1336,7 +1328,7 @@ export const pickFresherMetadata = (
  */
 export const getBookContextMenuItemIds = (
   book: Book,
-  opts?: { localSend?: boolean; absOffline?: boolean },
+  opts?: { absOffline?: boolean },
 ): BookContextMenuItemId[] => {
   const ids: BookContextMenuItemId[] = ['select', 'group'];
   ids.push(book.readingStatus === 'finished' ? 'markUnread' : 'markFinished');
@@ -1350,17 +1342,8 @@ export const getBookContextMenuItemIds = (
     ids.push('clearStatus');
   }
   ids.push('showDetails', 'showInFinder', 'searchGoodreads');
-  // A feed book has no file to move: every transfer action would fail, and the
-  // share dialog uploads before it can hand out a link (issue #5307).
-  if (!isFeedBook(book)) {
-    if (book.uploadedAt && !book.downloadedAt) ids.push('download');
-    if (!book.uploadedAt && book.downloadedAt) ids.push('upload');
-    // Share is offered for any local-or-uploaded book; the dialog uploads first
-    // if the book hasn't been pushed yet.
-    if (book.downloadedAt || book.uploadedAt) ids.push('share');
-    // LocalSend needs the file on this device; cloud-only books are excluded.
-    if (opts?.localSend && (book.downloadedAt || book.filePath)) ids.push('sendNearby');
-  }
+  if (book.uploadedAt && !book.downloadedAt) ids.push('download');
+  if (!book.uploadedAt && book.downloadedAt) ids.push('upload');
   // Keep an Audiobookshelf book's media on the device (#6256); needs a native
   // filesystem, so the caller enables it on Tauri only.
   if (opts?.absOffline && isAbsOfflineCapable(book)) {

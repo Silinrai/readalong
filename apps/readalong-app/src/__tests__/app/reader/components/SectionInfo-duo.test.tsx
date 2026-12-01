@@ -42,7 +42,6 @@ const bandStyle = (isIPhoneDuo: boolean) => {
       showDoubleBorder={false}
       isScrolled={false}
       isVertical={false}
-      isEink={false}
       horizontalGap={5}
       contentInsets={{ top: 45, right: 100, bottom: 0, left: 16 }}
       gridInsets={{ top: 45, right: 84, bottom: 0, left: 0 }}

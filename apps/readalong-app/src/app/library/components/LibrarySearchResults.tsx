@@ -86,7 +86,7 @@ const Excerpt = ({ excerpt }: { excerpt: SearchExcerpt }) => (
 const ResultCover = ({ book }: { book: Book }) => (
   <span
     aria-hidden='true'
-    className='bg-base-200 eink-bordered relative flex h-10 w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm'
+    className='bg-base-200 relative flex h-10 w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm'
   >
     <span className='text-base-content/50 text-[10px] font-semibold'>
       {(book.title ?? '').trim().charAt(0)}
@@ -129,9 +129,9 @@ const ResultGroupMatches = memo(
               key={`${match.locator.section}:${match.locator.start}:${match.locator.end}`}
               type='button'
               className={clsx(
-                'not-eink:transition-colors mx-1.5 block w-[calc(100%-0.75rem)] rounded-lg px-2.5 py-2 text-start duration-150',
+                'transition-colors mx-1.5 block w-[calc(100%-0.75rem)] rounded-lg px-2.5 py-2 text-start duration-150',
                 'hover:bg-base-200/60 focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset',
-                'eink:border-base-content/25 eink:border-t eink:first:border-t-0 eink:rounded-none',
+                '',
               )}
               onClick={() => onSelectResult(book, match)}
             >
@@ -383,7 +383,7 @@ const LibrarySearchResults = ({
               </span>
               <button
                 type='button'
-                className='hover:text-base-content not-eink:transition-colors shrink-0 font-medium duration-150'
+                className='hover:text-base-content transition-colors shrink-0 font-medium duration-150'
                 onClick={cancel}
               >
                 {_('Cancel')}
@@ -409,7 +409,7 @@ const LibrarySearchResults = ({
         }}
       >
         {displayedQueryIssue && (
-          <div className='bg-base-200/50 text-base-content/80 eink-bordered mb-3 rounded-lg px-4 py-3 text-sm'>
+          <div className='bg-base-200/50 text-base-content/80 mb-3 rounded-lg px-4 py-3 text-sm'>
             {displayedQueryIssue}
           </div>
         )}
@@ -422,10 +422,10 @@ const LibrarySearchResults = ({
                     backdrop (bg-base-200, bg-base-100 in eink, matching the
                     library page), so content scrolling beneath cannot show
                     through the rounded corner notches of the card frame inside. */}
-                <header className='eink:bg-base-100 bg-base-200 sticky top-0 z-[1]'>
+                <header className='bg-base-200 sticky top-0 z-[1]'>
                   <div
                     className={clsx(
-                      'border-base-200 eink:border-base-content bg-base-100 rounded-t-xl border',
+                      'border-base-200 bg-base-100 rounded-t-xl border',
                       isExpanded ? 'border-b-0' : 'rounded-b-xl',
                     )}
                   >
@@ -437,7 +437,7 @@ const LibrarySearchResults = ({
                         count: group.matchCount,
                       })}
                       className={clsx(
-                        'not-eink:transition-colors flex min-h-14 w-full items-center gap-3 rounded-t-xl px-3 py-2 text-start duration-150',
+                        'transition-colors flex min-h-14 w-full items-center gap-3 rounded-t-xl px-3 py-2 text-start duration-150',
                         'hover:bg-base-200/60 focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset',
                         !isExpanded && 'rounded-b-xl',
                       )}
@@ -452,7 +452,7 @@ const LibrarySearchResults = ({
                           {group.book.author}
                         </span>
                       </span>
-                      <span className='bg-base-200 text-base-content/60 eink-bordered shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums'>
+                      <span className='bg-base-200 text-base-content/60 shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums'>
                         {group.matchCount}
                         {group.truncated && '+'}
                       </span>
@@ -462,7 +462,7 @@ const LibrarySearchResults = ({
                         height='6'
                         aria-hidden='true'
                         className={clsx(
-                          'text-base-content/40 not-eink:transition-transform shrink-0 duration-150',
+                          'text-base-content/40 transition-transform shrink-0 duration-150',
                           isExpanded ? 'rotate-180' : 'rotate-0',
                         )}
                         fill='none'
@@ -477,7 +477,7 @@ const LibrarySearchResults = ({
                   </div>
                 </header>
                 {isExpanded && (
-                  <div className='border-base-200 eink:border-base-content bg-base-100 rounded-b-xl border border-t-0'>
+                  <div className='border-base-200 bg-base-100 rounded-b-xl border border-t-0'>
                     <ResultGroupMatches
                       book={group.book}
                       sections={group.sections}

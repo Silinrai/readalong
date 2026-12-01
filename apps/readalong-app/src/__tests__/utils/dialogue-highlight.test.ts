@@ -14,13 +14,11 @@ import type { FoliateView } from '@/types/view';
 import {
   DEFAULT_BOOK_FONT,
   DEFAULT_BOOK_LAYOUT,
-  DEFAULT_BOOK_LANGUAGE,
   DEFAULT_BOOK_STYLE,
   DEFAULT_VIEW_CONFIG,
   DEFAULT_TTS_CONFIG,
   DEFAULT_ANNOTATOR_CONFIG,
   DEFAULT_SCREEN_CONFIG,
-  DEFAULT_WORD_LENS_CONFIG,
   DEFAULT_VIEW_SETTINGS_CONFIG,
 } from '@/services/constants';
 
@@ -28,13 +26,11 @@ const makeViewSettings = (overrides: Partial<ViewSettings> = {}): ViewSettings =
   ({
     ...DEFAULT_BOOK_FONT,
     ...DEFAULT_BOOK_LAYOUT,
-    ...DEFAULT_BOOK_LANGUAGE,
     ...DEFAULT_BOOK_STYLE,
     ...DEFAULT_VIEW_CONFIG,
     ...DEFAULT_TTS_CONFIG,
     ...DEFAULT_SCREEN_CONFIG,
     ...DEFAULT_ANNOTATOR_CONFIG,
-    ...DEFAULT_WORD_LENS_CONFIG,
     ...DEFAULT_VIEW_SETTINGS_CONFIG,
     ...overrides,
   }) as ViewSettings;

@@ -4,8 +4,8 @@ import * as CFI from 'foliate-js/epubcfi.js';
 import type { BookDoc } from '@/libs/document';
 import type { BooknoteGroup, BookNote } from '@/types/book';
 import {
-  READALONG_ANNOTATION_FORMAT as READALONG_ANNOTATION_FORMAT,
-  type ReadalongAnnotationExport as ReadalongAnnotationExport,
+  READALONG_ANNOTATION_FORMAT,
+  ReadalongAnnotationExport,
   buildAnnotationExport,
   convertAnnotationExportToBookNotes,
   parseAnnotationExport,

@@ -178,14 +178,6 @@ export function sanitizeSettingsForBackup(
     for (const path of BACKUP_SETTINGS_CREDENTIAL_FIELDS) {
       deletePath(clone, path);
     }
-    if (clone.notion) clone.notion.enabled = false;
-    if (Array.isArray(clone.opdsCatalogs)) {
-      clone.opdsCatalogs = clone.opdsCatalogs.map((catalog) => {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { username: _username, password: _password, ...rest } = catalog;
-        return rest;
-      });
-    }
     if (Array.isArray(clone.absServers)) {
       clone.absServers = clone.absServers.map((server) => {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -196,13 +188,6 @@ export function sanitizeSettingsForBackup(
           refreshToken: _refreshToken,
           ...rest
         } = server;
-        return rest;
-      });
-    }
-    if (Array.isArray(clone.customTranslators)) {
-      clone.customTranslators = clone.customTranslators.map((translator) => {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { apiKey: _apiKey, ...rest } = translator;
         return rest;
       });
     }

@@ -669,9 +669,6 @@ class NativeBridgePlugin: Plugin {
   private var webViewLifecycleManager: WebViewLifecycleManager?
   private var pencilGestureHandler: PencilGestureHandler?
   private var traitChangeRegistered = false
-  // The in-app browser currently presented by `open_web_browser` (#5775);
-  // `set_web_browser_status` pushes import results into its banner.
-  private weak var activeWebBrowser: WebBrowserController?
 
   // Screen-brightness management. `UIScreen.main.brightness` is a *global*
   // device setting, not a per-window one: once the app writes to it, iOS
@@ -1912,154 +1909,6 @@ class NativeBridgePlugin: Plugin {
     }
   }
 
-  /// Open a hidden-but-visible WKWebView at `url`, capture
-  /// `document.documentElement.outerHTML` after the page settles, and
-  /// resolve with `{ html }`. Implements the mobile half of the
-  /// `clip_url` command — see `clip_url.rs` for the desktop half and
-  /// `ClipUrlController.swift` for the actual lifecycle.
-  @objc public func clip_url(_ invoke: Invoke) {
-    let args: ClipUrlArgs
-    do {
-      args = try invoke.parseArgs(ClipUrlArgs.self)
-    } catch {
-      invoke.reject(error.localizedDescription)
-      return
-    }
-    DispatchQueue.main.async {
-      // Find the topmost view controller to present from. The Tauri
-      // root WKWebView lives in the app's key window — present over
-      // whatever's currently on top of it (e.g., the library page,
-      // a settings sheet) so the user keeps their place after the
-      // controller dismisses.
-      guard let presenter = topmostViewController() else {
-        invoke.reject("Could not find a view controller to present from")
-        return
-      }
-
-      let controller = ClipUrlController(args: args) { result in
-        switch result {
-        case .success(let html):
-          invoke.resolve(["html": html])
-        case .failure(let err):
-          invoke.reject(err.message)
-        }
-      }
-      if args.backgroundCapture == true && args.interactive != true {
-        presenter.addChild(controller)
-        controller.view.frame = presenter.view.bounds
-        controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        controller.view.isUserInteractionEnabled = false
-        controller.view.accessibilityElementsHidden = true
-        presenter.view.insertSubview(controller.view, at: 0)
-        controller.didMove(toParent: presenter)
-      } else {
-        presenter.present(controller, animated: true)
-      }
-    }
-  }
-
-  /// Present the in-app browser (#5775). Resolves `{ openBookHash? }` when
-  /// the user closes it; downloads are forwarded as `web-browser-download`
-  /// plugin events while it is open. See `WebBrowserController.swift`.
-  @objc public func open_web_browser(_ invoke: Invoke) {
-    let args: WebBrowserArgs
-    do {
-      args = try invoke.parseArgs(WebBrowserArgs.self)
-    } catch {
-      invoke.reject(error.localizedDescription)
-      return
-    }
-    guard let url = URL(string: args.url), let scheme = url.scheme?.lowercased(),
-      scheme == "http" || scheme == "https"
-    else {
-      invoke.reject("Invalid URL")
-      return
-    }
-    DispatchQueue.main.async {
-      guard let presenter = topmostViewController() else {
-        invoke.reject("Could not find a view controller to present from")
-        return
-      }
-      let controller = WebBrowserController(args: args)
-      controller.onDownload = { [weak self] event in
-        var data: JSObject = [
-          "url": event.url, "path": event.path, "filename": event.filename,
-          "success": event.success,
-        ]
-        if let error = event.error { data["error"] = error }
-        self?.trigger("web-browser-download", data: data)
-      }
-      controller.onFinish = { [weak self] hash, page, image in
-        self?.activeWebBrowser = nil
-        var ret = JSObject()
-        if let hash = hash { ret["openBookHash"] = hash }
-        if let page = page { ret["page"] = ["url": page.url, "html": page.html] }
-        if let image = image { ret["image"] = ["url": image.url, "pageUrl": image.pageUrl] }
-        invoke.resolve(ret)
-      }
-      self.activeWebBrowser = controller
-      presenter.present(controller, animated: true)
-    }
-  }
-
-  /// Native-only exchange; session cookies never reach the frontend.
-  @objc public func web_browser_cookies(_ invoke: Invoke) {
-    struct Args: Decodable { let url: String; let setCookies: [String] }
-    let args: Args
-    do { args = try invoke.parseArgs(Args.self) }
-    catch { invoke.reject(error.localizedDescription); return }
-    guard let url = URL(string: args.url), let host = url.host,
-      url.scheme == "https" || url.scheme == "http" else { invoke.reject("Invalid URL"); return }
-    func matchesDomain(_ domain: String) -> Bool {
-      if domain.hasPrefix(".") {
-        return host == String(domain.dropFirst()) || host.hasSuffix(domain)
-      }
-      return domain == host
-    }
-    DispatchQueue.main.async {
-      let store = WKWebsiteDataStore.default().httpCookieStore
-      let group = DispatchGroup()
-      for header in args.setCookies {
-        for cookie in HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": header], for: url) where matchesDomain(cookie.domain) {
-          group.enter()
-          store.setCookie(cookie) { group.leave() }
-        }
-      }
-      group.notify(queue: .main) {
-        store.getAllCookies { cookies in
-          let matching = cookies.filter { cookie in
-            let path = cookie.path
-            let requestPath = url.path.isEmpty ? "/" : url.path
-            return matchesDomain(cookie.domain) && (!cookie.isSecure || url.scheme == "https")
-              && (cookie.expiresDate == nil || cookie.expiresDate! > Date())
-              && (requestPath == path || (requestPath.hasPrefix(path) && (path.hasSuffix("/") || requestPath.dropFirst(path.count).hasPrefix("/"))))
-          }.sorted { $0.path.count > $1.path.count }
-          invoke.resolve(["cookies": matching.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")])
-        }
-      }
-    }
-  }
-
-  /// Push an import status (importing / added / failed / unsupported) into
-  /// the open browser's banner. No-op when no browser is presented.
-  @objc public func set_web_browser_status(_ invoke: Invoke) {
-    let args: WebBrowserStatusArgs
-    do {
-      args = try invoke.parseArgs(WebBrowserStatusArgs.self)
-    } catch {
-      invoke.reject(error.localizedDescription)
-      return
-    }
-    DispatchQueue.main.async {
-      self.activeWebBrowser?.setStatus(
-        state: args.state, filename: args.filename, bookHash: args.bookHash)
-    }
-    // Acknowledge off the main queue, as `NativeBridgePlugin.kt` does. Resolving
-    // from inside the hop deadlocks any caller that is itself on the main thread
-    // (`run_mobile_plugin` blocks it), which the iOS watchdog kills after 10s.
-    invoke.resolve()
-  }
-
   /// Read + delete a file the Share Extension wrote to App Group
   /// `SharedClips/`: page HTML captured from the user's signed-in Safari
   /// tab, or shared text. Resolves `{ html }` with the file's text, or `{}`
@@ -2216,18 +2065,6 @@ class NativeBridgePlugin: Plugin {
 
       presenter.present(picker, animated: true)
     }
-  }
-
-  // iOS devices have no e-ink panel; the "Refresh Page" page-turner action is
-  // gated to e-ink Android in the UI, so this is only ever reached defensively.
-  // Resolve as a soft no-op rather than rejecting.
-  @objc public func refresh_eink_screen(_ invoke: Invoke) {
-    invoke.resolve(["success": false])
-  }
-
-  // iOS has no e-ink panel to drive, so the deep refresh is never supported.
-  @objc public func is_eink_refresh_supported(_ invoke: Invoke) {
-    invoke.resolve(["supported": false])
   }
 
   @objc public func update_bookshelf_widget(_ invoke: Invoke) {

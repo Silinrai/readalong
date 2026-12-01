@@ -1,7 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
-import { useThemeStore } from '@/store/themeStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { getEnabledCustomTTSServices } from '@/store/customTTSStore';
@@ -11,12 +9,7 @@ import { useProofreadStore } from '@/store/proofreadStore';
 import { TransformContext } from '@/services/transformers/types';
 import { proofreadTransformer } from '@/services/transformers/proofread';
 import { useTranslation } from '@/hooks/useTranslation';
-import {
-  ensureSharedAudioContext,
-  TTSController,
-  TTSHighlightOptions,
-  TTSVoicesGroup,
-} from '@/services/tts';
+import { ensureSharedAudioContext, TTSController, TTSVoicesGroup } from '@/services/tts';
 import { DEFAULT_SENTENCE_GAP_SEC } from '@/services/tts/EdgeTTSClient';
 import { DEFAULT_PARAGRAPH_GAP_SEC, TTSLoopState } from '@/services/tts/TTSController';
 import { scaleGapForRate } from '@/services/tts/gap';
@@ -39,7 +32,6 @@ import {
   ttsSessionManager,
   TTS_STOP_AT_CHAPTER_END,
 } from '@/services/tts/TTSSessionManager';
-import { getAnnotationOverlayColor } from '../utils/annotatorUtil';
 import { useNarrationFollow } from '@/readalong/narration/useNarrationFollow';
 import { useNarrationGestures } from '@/readalong/narration/useNarrationGestures';
 import { exposeForDevTools } from '@/readalong/devtools';
@@ -83,8 +75,6 @@ const isRendered = (range: Range) =>
 export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProps) => {
   const _ = useTranslation();
   const { appService, envConfig } = useEnv();
-  const { user } = useAuth();
-  const { isDarkMode } = useThemeStore();
   const getBookData = useBookDataStore((s) => s.getBookData);
   const getView = useReaderStore((s) => s.getView);
   const getProgress = useReaderStore((s) => s.getProgress);
@@ -855,29 +845,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     return estimateTTSTime(progress, rate);
   }, [progress, viewSettings?.ttsRate]);
 
-  const getTTSTargetLang = useCallback((): string | null => {
-    const vs = getViewSettings(bookKey);
-    const ttsReadAloudText = vs?.ttsReadAloudText;
-    if (vs?.translationEnabled && ttsReadAloudText === 'translated') {
-      return vs?.translateTargetLang || getLocale();
-    } else if (vs?.translationEnabled && ttsReadAloudText === 'source') {
-      return bookData?.book?.primaryLanguage || '';
-    }
-    return null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    bookKey,
-    getBookData,
-    getViewSettings,
-    viewSettings?.translationEnabled,
-    viewSettings?.ttsReadAloudText,
-    viewSettings?.translateTargetLang,
-  ]);
-
-  useEffect(() => {
-    ttsControllerRef.current?.setTargetLang(getTTSTargetLang() || '');
-  }, [getTTSTargetLang]);
-
   // SSML preprocessing
   const transformCtx: TransformContext = useMemo(
     () => ({
@@ -930,36 +897,12 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     [bookKey, getView],
   );
 
-  // TTS highlight options
-  const getTTSHighlightOptions = useCallback(
-    (ttsHighlightOptions: TTSHighlightOptions, isBwEink: boolean) => ({
-      ...ttsHighlightOptions,
-      color: getAnnotationOverlayColor(ttsHighlightOptions.style, ttsHighlightOptions.color, {
-        isBwEink,
-        isDarkMode,
-      }),
-    }),
-    [isDarkMode],
-  );
-
   useEffect(() => {
     const ttsHighlightOptions = viewSettings?.ttsHighlightOptions;
     if (ttsControllerRef.current && ttsHighlightOptions) {
-      ttsControllerRef.current.sentenceTint = !viewSettings!.isEink;
-      ttsControllerRef.current.updateHighlightOptions(
-        getTTSHighlightOptions(
-          ttsHighlightOptions,
-          viewSettings!.isEink && !viewSettings!.isColorEink,
-        ),
-      );
+      ttsControllerRef.current.updateHighlightOptions(ttsHighlightOptions);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    viewSettings?.ttsHighlightOptions,
-    viewSettings?.isEink,
-    viewSettings?.isColorEink,
-    getTTSHighlightOptions,
-  ]);
+  }, [viewSettings?.ttsHighlightOptions]);
 
   useEffect(() => {
     if (ttsControllerRef.current && viewSettings?.ttsHighlightGranularity) {
@@ -1105,7 +1048,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         const ttsController = new TTSController(
           appService,
           view,
-          !!user?.id,
           preprocessSSMLForTTS,
           handleSectionChange,
         );
@@ -1191,13 +1133,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
                 speechSection?.doc.body?.textContent || '',
               )
             : bookData.book.primaryLanguage;
-        ttsController.sentenceTint = !viewSettings.isEink;
-        ttsController.updateHighlightOptions(
-          getTTSHighlightOptions(
-            viewSettings.ttsHighlightOptions,
-            viewSettings.isEink && !viewSettings.isColorEink,
-          ),
-        );
+        ttsController.updateHighlightOptions(viewSettings.ttsHighlightOptions);
         ttsController.setHighlightGranularity(viewSettings.ttsHighlightGranularity ?? 'word');
         // A recording has no audio for arbitrary text: it only exists as the
         // clips the publisher timed. Reading a selection aloud from one
@@ -1234,7 +1170,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           // so it must not be treated as a one-shot utterance that stops the
           // session the moment the first clip ends.
           ttsController.speak(ssml, oneTime && !narrateSelection, () => handleStop(bookKey));
-          ttsController.setTargetLang(getTTSTargetLang() || '');
         } else {
           // Nothing to speak: roll back the optimistic playing state.
           setIsPlaying(false);

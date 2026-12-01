@@ -8,7 +8,6 @@ import { TTSPlaybackInfo, usePlaybackInfo } from './usePlaybackInfo';
 
 type TTSScrubberProps = {
   bookKey: string;
-  isEink: boolean;
   onSeek: (seconds: number) => Promise<void>;
   onSeekPreview?: (seconds: number) => void;
   onGetPlaybackInfo: () => TTSPlaybackInfo | null;
@@ -18,15 +17,9 @@ type TTSScrubberProps = {
 // inline three-stop gradient — played (solid), buffered/prefetched (mid), rest
 // (faint) — YouTube-style; `.tts-scrubber` in globals.css blanks the native
 // track so the gradient IS the track.
-const TTSScrubber = ({
-  bookKey,
-  isEink,
-  onSeek,
-  onSeekPreview,
-  onGetPlaybackInfo,
-}: TTSScrubberProps) => {
+const TTSScrubber = ({ bookKey, onSeek, onSeekPreview, onGetPlaybackInfo }: TTSScrubberProps) => {
   const _ = useTranslation();
-  const playback = usePlaybackInfo({ bookKey, isEink, onGetPlaybackInfo });
+  const playback = usePlaybackInfo({ bookKey, onGetPlaybackInfo });
   const [dragValue, setDragValue] = useState<number | null>(null);
   const dragValueRef = useRef<number | null>(null);
   const keyboardCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);

@@ -72,14 +72,6 @@ pub struct UseBackgroundAudioRequest {
     pub enabled: bool,
 }
 
-/// Acquire/release the Android WifiManager MulticastLock so LocalSend
-/// discovery announcements are delivered while the service runs.
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MulticastLockRequest {
-    pub acquire: bool,
-}
-
 /// Which piece of the OS selection UI to gate: "gesture" suppresses the
 /// long-press text-selection gesture (iOS, instant highlight), "menu"
 /// suppresses the floating selection toolbar (Android, #5427).
@@ -301,6 +293,31 @@ pub struct SetScreenBrightnessResponse {
     pub error: Option<String>,
 }
 
+/// Ask Google Play services for a Drive access token (Android only).
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleAuthorizeRequest {
+    pub scopes: Vec<String>,
+    /// Show Google's account picker / consent sheet when it is needed.
+    pub interactive: bool,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleAuthorizeResponse {
+    pub access_token: Option<String>,
+    pub granted_scopes: Option<Vec<String>>,
+    /// True when the user must pick an account or consent first.
+    pub needs_consent: Option<bool>,
+    pub cancelled: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleClearTokenRequest {
+    pub token: String,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HasAmbientLightSensorResponse {
@@ -443,121 +460,6 @@ pub struct GetSyncPassphraseResponse {
     /// means "no entry on this device" — caller should prompt.
     pub passphrase: Option<String>,
     pub error: Option<String>,
-}
-
-/// Args for the mobile URL-clip flow. Mirrors the public `ClipOptions`
-/// struct in `clip_url.rs` so the JS caller can pass the same payload
-/// to both desktop and mobile without branching. The native side honors
-/// `background`/`foreground` for the overlay backdrop and `windowTitle`/
-/// `overlayTitle`/`loadingStatus`/`capturingStatus`/`savedTitle` for the
-/// chrome and progress labels.
-#[derive(Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ClipUrlRequest {
-    pub url: String,
-    #[serde(default)]
-    pub window_title: Option<String>,
-    #[serde(default)]
-    pub overlay_title: Option<String>,
-    #[serde(default)]
-    pub loading_status: Option<String>,
-    #[serde(default)]
-    pub capturing_status: Option<String>,
-    #[serde(default)]
-    pub saved_title: Option<String>,
-    #[serde(default)]
-    pub background: Option<String>,
-    #[serde(default)]
-    pub foreground: Option<String>,
-    /// Interactive mode: show the page with a Cancel/Capture bar instead
-    /// of the opaque overlay so the user can sign in before capturing.
-    #[serde(default)]
-    pub interactive: Option<bool>,
-    #[serde(default)]
-    pub background_capture: Option<bool>,
-    #[serde(default)]
-    pub sign_in_hint: Option<String>,
-    #[serde(default)]
-    pub capture_label: Option<String>,
-    #[serde(default)]
-    pub cancel_label: Option<String>,
-}
-
-#[derive(Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ClipUrlResponse {
-    /// Rendered `document.documentElement.outerHTML` captured from the
-    /// hidden WKWebView / WebView once load+settle completed.
-    pub html: String,
-}
-
-/// Args for the in-app web browser (#5775). Mirrors `WebBrowserOptions`
-/// in `web_browser.rs` plus the absolute `download_dir` Rust resolved from
-/// `app_cache_dir()` so native downloads land inside the fs scope.
-#[derive(Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WebBrowserRequest {
-    pub url: String,
-    pub download_dir: String,
-    pub capture_script: String,
-    #[serde(default)]
-    pub select_image: Option<bool>,
-    #[serde(default)]
-    pub image_selection_script: String,
-    #[serde(default)]
-    pub background: Option<String>,
-    #[serde(default)]
-    pub foreground: Option<String>,
-    #[serde(default)]
-    pub is_eink: Option<bool>,
-    #[serde(default)]
-    pub labels: HashMap<String, String>,
-}
-
-#[derive(Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WebBrowserResponse {
-    /// Set when the user tapped [Open] on an imported book in the chrome.
-    #[serde(default)]
-    pub open_book_hash: Option<String>,
-    #[serde(default)]
-    pub page: Option<WebBrowserPage>,
-    #[serde(default)]
-    pub image: Option<WebBrowserImage>,
-}
-
-#[derive(Debug, Deserialize, Serialize, Clone, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct WebBrowserImage {
-    pub url: String,
-    pub page_url: String,
-}
-
-impl WebBrowserImage {
-    /// Selection never transfers page-local data/blob URLs or native schemes.
-    pub fn is_valid(&self) -> bool {
-        [&self.url, &self.page_url].iter().all(|value| {
-            tauri::Url::parse(value).is_ok_and(|url| {
-                matches!(url.scheme(), "http" | "https") && url.host_str().is_some()
-            })
-        })
-    }
-}
-
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct WebBrowserPage {
-    pub url: String,
-    pub html: String,
-}
-
-#[derive(Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WebBrowserStatusRequest {
-    /// `importing` | `added` | `failed` | `unsupported`
-    pub state: String,
-    pub filename: String,
-    #[serde(default)]
-    pub book_hash: Option<String>,
 }
 
 /// Read (and delete) a page-HTML file the iOS Share Extension captured
@@ -924,18 +826,6 @@ pub struct ICloudEnsureDownloadedRequest {
 pub struct ICloudEnsureDownloadedResponse {
     /// "ready" | "notFound" | "timeout"
     pub status: String,
-}
-
-/// Native-only cookie exchange for Android, whose Tauri cookie API is unsupported.
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WebBrowserCookiesRequest {
-    pub url: String,
-    pub set_cookies: Vec<String>,
-}
-#[derive(Debug, Deserialize)]
-pub struct WebBrowserCookiesResponse {
-    pub cookies: String,
 }
 
 /// Android: whether AnkiDroid is installed and Readalong may use its provider (#789).

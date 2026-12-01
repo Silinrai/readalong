@@ -24,8 +24,7 @@ const TOOLS: { tool: InkTool; label: string; Icon: IconType }[] = [
   { tool: 'marker', label: 'Marker', Icon: RiMarkPenLine },
 ];
 
-const BAR =
-  'eink-bordered bg-base-100 border-base-300/50 absolute inset-x-0 z-30 flex items-center';
+const BAR = 'bg-base-100 border-base-300/50 absolute inset-x-0 z-30 flex items-center';
 
 interface HandwritingDockProps {
   erasing: boolean;
@@ -81,7 +80,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
       style={{ paddingBottom: bottomInset }}
     >
       {optionsOpen && (
-        <div className='eink-bordered bg-base-100 border-base-300/50 not-eink:shadow-md absolute bottom-full start-3 mb-2 rounded-2xl border px-3 py-2'>
+        <div className='bg-base-100 border-base-300/50 shadow-md absolute bottom-full start-3 mb-2 rounded-2xl border px-3 py-2'>
           <HandwritingOptions
             tool={tool}
             color={penColor}
@@ -111,7 +110,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
               }}
               className={clsx(
                 'relative flex h-8 min-h-8 w-8 items-center justify-center rounded-md p-0',
-                active ? 'bg-base-300 eink:border' : 'not-eink:hover:bg-base-200',
+                active ? 'bg-base-300' : 'hover:bg-base-200',
               )}
             >
               <Icon />
@@ -125,7 +124,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
             </button>
           );
         })}
-        <div className={clsx('rounded-md', erasing && 'bg-base-300 eink:border')}>
+        <div className={clsx('rounded-md', erasing && 'bg-base-300')}>
           <AnnotationToolButton
             showTooltip
             tooltipText={_('Eraser')}

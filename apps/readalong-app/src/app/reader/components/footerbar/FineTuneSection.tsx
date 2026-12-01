@@ -89,7 +89,7 @@ export const FineTuneSection: React.FC<FineTuneSectionProps> = ({
     const view = getView(bookKey);
     const fresh = getViewSettings(bookKey);
     if (!view || !fresh) return;
-    view.renderer.toggleAttribute('animated', fresh.animated && !fresh.isEink);
+    view.renderer.toggleAttribute('animated', fresh.animated);
     const isFixedLayout = !!useBookDataStore.getState().getBookData(bookKey)?.isFixedLayout;
     applyPageTurnAttributes(view, fresh, isFixedLayout);
   };

@@ -27,9 +27,6 @@ export const useTheme = ({
 }: UseThemeProps = {}) => {
   const { appService } = useEnv();
   const { settings } = useSettingsStore();
-  const isEink = settings?.globalViewSettings?.isEink;
-  const isColorEink = settings?.globalViewSettings?.isColorEink;
-  const isBwEink = isEink && !isColorEink;
   const highlightOpacity = settings?.globalViewSettings?.highlightOpacity ?? 0.4;
   const {
     themeColor,
@@ -162,22 +159,22 @@ export const useTheme = ({
     const colorScheme = isDarkMode ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', `${themeColor}-${colorScheme}`);
     document.documentElement.style.setProperty('color-scheme', colorScheme);
-    document.documentElement.style.setProperty('--scroll-bg-opacity', isBwEink ? '1.0' : '0.5');
+    document.documentElement.style.setProperty('--scroll-bg-opacity', '0.5');
     document.documentElement.style.setProperty(
       '--overlayer-highlight-opacity',
-      isBwEink ? '1.0' : String(highlightOpacity),
+      String(highlightOpacity),
     );
     // The global default assumes a page painted in the theme colors. Books that
     // keep their own page (PDFs, comics) override it per view in FoliateViewer.
     document.documentElement.style.setProperty(
       '--overlayer-highlight-blend-mode',
-      getOverlayerBlendMode({ isDarkMode, isBwEink: !!isBwEink }),
+      getOverlayerBlendMode({ isDarkMode }),
     );
     document.documentElement.style.setProperty(
       '--bg-texture-blend-mode',
       isDarkMode ? 'lighten' : 'multiply',
     );
-  }, [themeColor, isDarkMode, isBwEink, highlightOpacity]);
+  }, [themeColor, isDarkMode, highlightOpacity]);
 
   return { onUpdateInsets };
 };

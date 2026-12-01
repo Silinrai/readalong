@@ -147,10 +147,7 @@ export const NarrationGestureTips = ({ bookKey, scrolled, customZones = false }:
           {!customZones && (
             // Where the default tap zones are, in miniature. Physical left and
             // right on purpose: tap zones are screen positions, RTL too.
-            <div
-              aria-hidden='true'
-              className='text-base-content/70 eink:text-base-content flex h-12 gap-1 text-xs'
-            >
+            <div aria-hidden='true' className='text-base-content/70 flex h-12 gap-1 text-xs'>
               {[
                 { width: SIDE_ZONE, content: <MdChevronLeft size={20} /> },
                 { width: MIDDLE_ZONE, content: _('Menu') },
@@ -161,7 +158,7 @@ export const NarrationGestureTips = ({ bookKey, scrolled, customZones = false }:
                   style={{ width: zone.width }}
                   className={clsx(
                     'flex items-center justify-center rounded-lg border-2 border-dashed',
-                    'border-base-content/30 eink:border-base-content',
+                    'border-base-content/30',
                   )}
                 >
                   {zone.content}
@@ -183,7 +180,7 @@ export const NarrationGestureTips = ({ bookKey, scrolled, customZones = false }:
             ref={buttonRef}
             type='button'
             onClick={dismiss}
-            className='btn btn-primary btn-sm eink-bordered mt-1 min-h-10 self-start rounded-full px-5'
+            className='btn btn-primary btn-sm mt-1 min-h-10 self-start rounded-full px-5'
           >
             {_('Got it')}
           </button>

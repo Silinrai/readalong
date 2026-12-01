@@ -7,7 +7,6 @@ import { useDefaultIconSize } from '@/hooks/useResponsiveSize';
 import { DEFAULT_NEARBY_WORDS, modeToWholeWords } from '@/utils/searchConfig';
 
 interface SearchOptionsProps {
-  isEink: boolean;
   searchConfig: BookSearchConfig;
   menuClassName?: string;
   onSearchConfigChanged: (searchConfig: BookSearchConfig) => void;
@@ -44,7 +43,6 @@ const Option: React.FC<OptionProps> = ({ label, isActive, onClick, disabled, cap
 const NEARBY_WORDS_PRESETS = [5, 10, 20, 50];
 
 const SearchOptions: React.FC<SearchOptionsProps> = ({
-  isEink,
   searchConfig,
   menuClassName,
   onSearchConfigChanged,
@@ -78,7 +76,7 @@ const SearchOptions: React.FC<SearchOptionsProps> = ({
         // line. `.dropdown-content` sizes the box to its content and caps it at
         // the viewport; the max-height keeps a tall menu scrollable in landscape.
         'max-h-[calc(100vh-96px)] overflow-y-auto',
-        isEink ? 'bordercolor-content border-base-content bg-base-100! border' : '',
+        '',
         menuClassName,
       )}
     >

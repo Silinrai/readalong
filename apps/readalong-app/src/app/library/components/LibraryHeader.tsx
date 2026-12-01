@@ -36,12 +36,7 @@ interface LibraryHeaderProps {
   isSelectAll: boolean;
   onPullLibrary: () => void;
   onImportBooksFromFiles: () => void;
-  onImportPastedText?: () => void;
   onImportBooksFromDirectory?: () => void;
-  onImportFromWebBrowser?: () => void;
-  onImportBookFromNovelUrl?: () => void;
-  onOpenCatalogManager: () => void;
-  onOpenFeeds: () => void;
   onToggleSelectMode: () => void;
   onSelectAll: () => void;
   onDeselectAll: () => void;
@@ -59,12 +54,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   isSelectAll,
   onPullLibrary,
   onImportBooksFromFiles,
-  onImportPastedText,
   onImportBooksFromDirectory,
-  onImportFromWebBrowser,
-  onImportBookFromNovelUrl,
-  onOpenCatalogManager,
-  onOpenFeeds,
   onToggleSelectMode,
   onSelectAll,
   onDeselectAll,
@@ -185,7 +175,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 title={searchTarget === 'text' ? _('Full Text Search') : _('Search Books')}
                 className={clsx(
                   'text-base-content/55 hover:text-base-content',
-                  'not-eink:transition-colors ms-1.5 flex h-7 min-h-7 items-center justify-center',
+                  'transition-colors ms-1.5 flex h-7 min-h-7 items-center justify-center',
                   'touch-target w-8 rounded-full bg-transparent duration-150',
                   'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
                 )}
@@ -250,7 +240,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             {searchTarget === 'text' && (
               <div
                 className={clsx(
-                  'not-eink:bg-base-300/70 not-eink:hover:bg-base-300 not-eink:transition-colors',
+                  'bg-base-300/70 hover:bg-base-300 transition-colors',
                   'absolute end-0 flex h-full w-9 items-center justify-center rounded-e-full duration-150',
                 )}
               >
@@ -309,12 +299,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 >
                   <ImportMenu
                     onImportBooksFromFiles={onImportBooksFromFiles}
-                    onImportPastedText={onImportPastedText}
                     onImportBooksFromDirectory={onImportBooksFromDirectory}
-                    onImportFromWebBrowser={onImportFromWebBrowser}
-                    onImportBookFromNovelUrl={onImportBookFromNovelUrl}
-                    onOpenCatalogManager={onOpenCatalogManager}
-                    onOpenFeeds={onOpenFeeds}
                   />
                 </Dropdown>
                 <button

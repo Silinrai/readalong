@@ -82,9 +82,9 @@ const ToolChip: React.FC<ToolChipProps> = ({ type, label, variant, onActivate })
         'flex cursor-grab touch-none select-none items-center active:cursor-grabbing',
         isToolbar
           ? // Mirror the live toolbar's AnnotationToolButton: icon-only 32×32.
-            'h-8 min-h-8 w-8 justify-center rounded-md p-0 not-eink:hover:bg-base-200 eink:hover:border'
+            'h-8 min-h-8 w-8 justify-center rounded-md p-0 hover:bg-base-200'
           : // Available tools are labeled so they're identifiable off the bar.
-            'eink-bordered border-base-300 bg-base-100 gap-1.5 rounded-md border px-2.5 py-1.5 text-sm',
+            'border-base-300 bg-base-100 gap-1.5 rounded-md border px-2.5 py-1.5 text-sm',
         isDragging && 'shadow-lg',
       )}
       aria-label={label}
@@ -117,10 +117,10 @@ const Zone: React.FC<{
               // with the Available row below it. Off e-ink it mirrors Popup.tsx's
               // `.popup-container` chrome. That chrome earns its e-ink treatment
               // from `[data-eink] .popup-container` in globals.css, which this
-              // plain div doesn't match — so `eink-bordered` supplies the same
+              // plain div doesn't match — so `` supplies the same
               // thing here (base-100 surface, 1px base-content border) and keeps
               // the row from painting as a solid black bar (#4839).
-              'selection-popup eink-bordered text-base-content w-fit max-w-full border font-sans not-eink:border-base-content/20 not-eink:shadow-2xl bg-base-300 theme-dark:bg-base-100'
+              'selection-popup text-base-content w-fit max-w-full border font-sans border-base-content/20 shadow-2xl bg-base-300 theme-dark:bg-base-100'
             : 'bg-base-200/60',
         )}
       >
@@ -131,9 +131,7 @@ const Zone: React.FC<{
               // The toolbar surface is theme-aware (base-300, base-100 on dark
               // themes and in e-ink), so the hint tracks base-content rather
               // than a fixed white; e-ink takes it at full opacity (#4839).
-              isToolbar
-                ? 'not-eink:text-base-content/50 eink:text-base-content'
-                : 'text-base-content/50',
+              isToolbar ? 'text-base-content/50' : 'text-base-content/50',
             )}
           >
             {emptyHint}

@@ -43,14 +43,14 @@ export default function BookshelfFilterEditor({
       ],
     });
   return (
-    <fieldset className='eink-bordered border-base-200 min-w-0 rounded-lg border px-4 py-3'>
+    <fieldset className='border-base-200 min-w-0 rounded-lg border px-4 py-3'>
       <legend className='-ms-1 px-1 text-sm'>{depth ? _('Filter group') : _('Filters')}</legend>
       <div className='mb-3 flex items-center gap-2'>
         <label className='flex min-w-0 flex-1 items-center gap-2 text-sm'>
           {_('Match')}
           <select
             aria-label={_('Match conditions')}
-            className='select eink-bordered border-base-200 min-w-0'
+            className='select border-base-200 min-w-0'
             value={group.match}
             onChange={(e) => onChange({ ...group, match: e.target.value as 'all' | 'any' })}
           >
@@ -65,7 +65,7 @@ export default function BookshelfFilterEditor({
                 ref={helpButtonRef}
                 type='button'
                 aria-label={_('Filter help')}
-                className='btn btn-ghost btn-circle eink-bordered h-11 min-h-11 w-11 shrink-0'
+                className='btn btn-ghost btn-circle h-11 min-h-11 w-11 shrink-0'
                 onClick={(event) => {
                   event.preventDefault();
                   setShowHelp(true);
@@ -81,7 +81,7 @@ export default function BookshelfFilterEditor({
                 sideOffset={8}
                 collisionPadding={16}
                 onEscapeKeyDown={(event) => event.stopPropagation()}
-                className='bg-base-100 text-base-content eink-bordered border-base-200 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-lg border p-4 text-sm shadow-lg'
+                className='bg-base-100 text-base-content border-base-200 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-lg border p-4 text-sm shadow-lg'
               >
                 <p>{_('Use Add condition to choose a field, a comparison, and a value')}</p>
                 <p>
@@ -114,7 +114,7 @@ export default function BookshelfFilterEditor({
                 <div className='grid min-w-0 gap-2 sm:grid-cols-3'>
                   <select
                     aria-label={_('Filter field')}
-                    className='select eink-bordered border-base-200 w-full min-w-0'
+                    className='select border-base-200 w-full min-w-0'
                     value={child.field}
                     onChange={(e) => {
                       const field = fields.find((f) => f.id === e.target.value)!;
@@ -153,7 +153,7 @@ export default function BookshelfFilterEditor({
                   </select>
                   <select
                     aria-label={_('Filter comparison')}
-                    className='select eink-bordered border-base-200 w-full min-w-0'
+                    className='select border-base-200 w-full min-w-0'
                     value={child.operator}
                     onChange={(e) =>
                       changeChild(index, {
@@ -178,7 +178,7 @@ export default function BookshelfFilterEditor({
                       <div className='grid min-w-0 grid-cols-[minmax(3rem,1fr)_minmax(0,2fr)] gap-2'>
                         <input
                           aria-label={_('Time period')}
-                          className='input eink-bordered border-base-200 w-full min-w-0 px-3'
+                          className='input border-base-200 w-full min-w-0 px-3'
                           type='number'
                           min={1}
                           step={1}
@@ -192,7 +192,7 @@ export default function BookshelfFilterEditor({
                         />
                         <select
                           aria-label={_('Time unit')}
-                          className='select eink-bordered border-base-200 w-full min-w-0 ps-3'
+                          className='select border-base-200 w-full min-w-0 ps-3'
                           value={child.unit}
                           onChange={(e) =>
                             changeChild(index, {
@@ -209,7 +209,7 @@ export default function BookshelfFilterEditor({
                     ) : getBookshelfField(child.field, child.kind)?.choices ? (
                       <select
                         aria-label={_('Filter value')}
-                        className='select eink-bordered border-base-200 w-full min-w-0'
+                        className='select border-base-200 w-full min-w-0'
                         value={String(child.value ?? '')}
                         onChange={(e) => changeChild(index, { ...child, value: e.target.value })}
                       >
@@ -222,7 +222,7 @@ export default function BookshelfFilterEditor({
                     ) : child.kind === 'boolean' ? (
                       <select
                         aria-label={_('Filter value')}
-                        className='select eink-bordered border-base-200 w-full min-w-0'
+                        className='select border-base-200 w-full min-w-0'
                         value={String(child.value ?? true)}
                         onChange={(e) =>
                           changeChild(index, { ...child, value: e.target.value === 'true' })
@@ -234,7 +234,7 @@ export default function BookshelfFilterEditor({
                     ) : (
                       <input
                         aria-label={_('Filter value')}
-                        className='input eink-bordered border-base-200 w-full min-w-0'
+                        className='input border-base-200 w-full min-w-0'
                         list={
                           fields.find((f) => f.id === child.field)?.values?.length
                             ? `${valuesId}-${index}`
@@ -275,7 +275,7 @@ export default function BookshelfFilterEditor({
               type='button'
               aria-label={child.type === 'group' ? _('Remove filter group') : _('Remove condition')}
               title={child.type === 'group' ? _('Remove filter group') : _('Remove condition')}
-              className='btn btn-ghost btn-circle eink-bordered h-11 min-h-11 w-11 shrink-0'
+              className='btn btn-ghost btn-circle h-11 min-h-11 w-11 shrink-0'
               onClick={() => {
                 onChange({ ...group, children: group.children.filter((_child, i) => i !== index) });
                 // Children are keyed by index, so this button now belongs to the next condition.

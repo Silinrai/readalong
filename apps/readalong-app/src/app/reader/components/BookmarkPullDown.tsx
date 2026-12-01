@@ -70,8 +70,6 @@ const BookmarkPullDown: React.FC<BookmarkPullDownProps> = ({ bookKey, ribbonHidd
   // Per-gesture state.
   const armedRef = useRef(false);
   const activeRef = useRef(false);
-  // E-ink pulls toggle on release but draw nothing (ghosting, slow refresh).
-  const einkRef = useRef(false);
   const startXRef = useRef(0);
   const startYRef = useRef(0);
   const baseOffsetRef = useRef(0);
@@ -241,7 +239,6 @@ const BookmarkPullDown: React.FC<BookmarkPullDownProps> = ({ bookKey, ribbonHidd
         ) {
           return;
         }
-        einkRef.current = !!viewSettings.isEink;
         // screenX/screenY, not clientX/clientY: in paginated mode the iframe
         // document is many screens wide, so client coordinates are document
         // coordinates; screen coordinates match the app viewport.
@@ -300,12 +297,12 @@ const BookmarkPullDown: React.FC<BookmarkPullDownProps> = ({ bookKey, ribbonHidd
           pastRef.current = false;
           setPastThreshold(false);
           setRemoveMode(!!store.viewStates[bookKey]?.ribbonVisible);
-          if (!einkRef.current) setPulling(true);
+          setPulling(true);
         }
         e.preventDefault();
         e.stopImmediatePropagation();
         const offset = computePullOffset(dy);
-        if (!einkRef.current) scheduleOffset(offset);
+        scheduleOffset(offset);
         const past = isPastPullThreshold(offset);
         if (past !== pastRef.current) {
           pastRef.current = past;

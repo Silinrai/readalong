@@ -193,11 +193,6 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ token: h.token, user: null }),
 }));
 
-vi.mock('@/services/dictionaries/providers/contextProvider', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/services/dictionaries/providers/contextProvider')>()),
-  getContextTranslator: () => h.contextTranslator,
-}));
-
 vi.mock('@/services/dictionaries/systemDictionary', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/dictionaries/systemDictionary')>()),
   isSystemDictionarySupported: () => true,
@@ -330,7 +325,6 @@ vi.mock('@/app/reader/components/annotator/DictionaryPopup', () => ({
     position,
     trianglePosition,
     popupHeight,
-    contextOnly,
     onPin,
   }: {
     word: string;
@@ -338,13 +332,11 @@ vi.mock('@/app/reader/components/annotator/DictionaryPopup', () => ({
     position: { point: { y: number } };
     trianglePosition: { point: { y: number } };
     popupHeight: number;
-    contextOnly?: boolean;
     onPin?: (lookup: { word: string; lang?: string }) => void;
   }) => (
     <div
       data-testid='dictionary-surface'
       data-kind='popup'
-      data-context-only={String(!!contextOnly)}
       data-word={word.trim()}
       data-top={position.point.y}
       data-height={popupHeight}
@@ -364,20 +356,13 @@ vi.mock('@/app/reader/components/annotator/DictionarySheet', () => ({
   default: ({
     word,
     onDismiss,
-    contextOnly,
     onPin,
   }: {
     word: string;
     onDismiss: () => void;
-    contextOnly?: boolean;
     onPin?: (lookup: { word: string; lang?: string }) => void;
   }) => (
-    <div
-      data-testid='dictionary-surface'
-      data-kind='sheet'
-      data-context-only={String(!!contextOnly)}
-      data-word={word.trim()}
-    >
+    <div data-testid='dictionary-surface' data-kind='sheet' data-word={word.trim()}>
       <button type='button' data-testid='dictionary-dismiss' onClick={onDismiss} />
       {onPin && (
         <button
@@ -400,22 +385,6 @@ vi.mock('@/app/reader/components/annotator/ProofreadPopup', () => ({
 
 import Annotator from '@/app/reader/components/annotator/Annotator';
 import { useDictionaryDockStore } from '@/store/dictionaryDockStore';
-
-// These tests cover upstream features and paid-plan gates that Readalong
-// hides or opens up (readalong/features.ts, readalong/upstream.ts); run them
-// the upstream way.
-vi.mock('@/readalong/features', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/features')>()),
-  SHOW_TRANSLATION: true,
-  SHOW_WEB_IMPORTS: true,
-  SHOW_INTEGRATIONS: true,
-  SHOW_DESKTOP_CONTROLS: true,
-}));
-vi.mock('@/readalong/upstream', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/upstream')>()),
-  UPSTREAM_ONLINE: true,
-  UPSTREAM_TELEMETRY: true,
-}));
 
 const selectText = async (text = 'selected text') => {
   // The selection effect needs the book's grid cell to measure against.
@@ -529,64 +498,6 @@ test('system dictionary rechecks the mark once the lookup launches', async () =>
 
 // #7691: the footnote popup reports a Word Lens hint tap as a popup selection
 // over the hinted word; it opens the dictionary like a hint tap in the book.
-test('a Word Lens hint tapped in the footnote popup opens the dictionary', async () => {
-  h.isTextSelected.current = false;
-  render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
-  const gridCell = document.createElement('div');
-  gridCell.id = 'gridcell-book-1';
-  document.body.append(gridCell);
-  const paragraph = document.createElement('p');
-  paragraph.textContent = 'spice';
-  document.body.append(paragraph);
-  const range = document.createRange();
-  range.selectNodeContents(paragraph);
-
-  await act(async () => {
-    await eventDispatcher.dispatch('footnote-selection', {
-      key: 'book-1',
-      range,
-      index: 3,
-      wordLens: true,
-    });
-  });
-
-  expect(screen.getByTestId('dictionary-surface').dataset['word']).toBe('spice');
-  expect(screen.queryByTestId('annotation-toolbar')).toBeNull();
-});
-
-describe('the Context Dictionary tool (#7497)', () => {
-  test('opens the lookup with the context dictionary alone; Dictionary opens every one', async () => {
-    h.viewSettings.annotationToolbarItems = ['dictionary', 'contextdictionary'];
-    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
-    await selectText('Welten');
-
-    act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Context Dictionary' }));
-    });
-    expect(screen.getByTestId('dictionary-surface').dataset['contextOnly']).toBe('true');
-
-    act(() => {
-      fireEvent.click(screen.getByTestId('dictionary-dismiss'));
-    });
-    act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Dictionary' }));
-    });
-    expect(screen.getByTestId('dictionary-surface').dataset['contextOnly']).toBe('false');
-  });
-
-  test.each([
-    ['an OpenAI-compatible translator', () => (h.contextTranslator = undefined)],
-    ['premium', () => (h.token = null)],
-  ])('is unavailable without %s', async (_name, withhold) => {
-    withhold();
-    h.viewSettings.annotationToolbarItems = ['contextdictionary'];
-    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
-    await selectText('Welten');
-
-    const button = screen.getByRole('button', { name: 'Context Dictionary' }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-  });
-});
 
 describe('the System Dictionary tool (#6728)', () => {
   test('hands the word to the OS while the Dictionary tool keeps the in-app dictionaries', async () => {
@@ -641,7 +552,6 @@ describe('the Add to Vocabulary tool', () => {
 describe('a lookup surface survives the selection it is anchored to being republished', () => {
   test.each([
     ['onDictionarySelection', 'dictionary-surface'],
-    ['onTranslateSelection', 'translator-surface'],
     ['onProofreadSelection', 'proofread-surface'],
   ])('%s stays open when the native handles are suppressed', async (action, testId) => {
     render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
@@ -671,7 +581,6 @@ describe('a lookup surface survives the selection it is anchored to being republ
 describe('a lookup surface closes when its selection is cleared', () => {
   test.each([
     ['onDictionarySelection', 'dictionary-surface'],
-    ['onTranslateSelection', 'translator-surface'],
     ['onProofreadSelection', 'proofread-surface'],
   ])('%s closes instead of rendering without text', async (action, testId) => {
     render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
@@ -739,8 +648,6 @@ describe('a context menu never opens a lookup surface by itself', () => {
     await act(async () => {
       paragraph.dispatchEvent(new Event('contextmenu', { bubbles: true, cancelable: true }));
     });
-
-    expect(screen.queryByTestId('translator-surface')).toBeNull();
   });
 });
 
@@ -1223,17 +1130,8 @@ describe('the dictionary docked in the Notebook', () => {
     expect(docked()).toMatchObject({
       word: 'serendipity',
       lang: 'en',
-      contextOnly: false,
-      // The passage the AI context dictionary is asked about.
-      selection: { before: expect.any(String), after: expect.any(String) },
       capture: { lang: 'en', occurrence: expect.objectContaining({ sentence: 'serendipity' }) },
     });
-
-    act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Context Dictionary' }));
-    });
-    expect(screen.queryByTestId('dictionary-surface')).toBeNull();
-    expect(docked()).toMatchObject({ word: 'serendipity', contextOnly: true });
   });
 
   test('a popup lookup is kept for the tab too', async () => {
@@ -1246,7 +1144,7 @@ describe('the dictionary docked in the Notebook', () => {
     });
 
     expect(screen.getByTestId('dictionary-surface').dataset['kind']).toBe('popup');
-    expect(docked()).toMatchObject({ word: 'serendipity', contextOnly: false });
+    expect(docked()).toMatchObject({ word: 'serendipity' });
   });
 
   test('Pin to Notebook opens its Dictionary tab, pinned, and returns the toolbar', async () => {
@@ -1352,7 +1250,7 @@ describe('the dictionary docked in the Notebook', () => {
       );
       await selectWord();
 
-      expect(docked()).toMatchObject({ word: 'fortune', contextOnly: false });
+      expect(docked()).toMatchObject({ word: 'fortune' });
       expect(screen.queryByTestId('dictionary-surface')).toBeNull();
       expect(screen.queryByTestId('annotation-toolbar')).toBeNull();
       expect(h.deselect).toHaveBeenCalled();
@@ -1378,34 +1276,5 @@ describe('the dictionary docked in the Notebook', () => {
       expect(docked()).toBe(lookup);
       expect(screen.getByTestId('annotation-toolbar')).toBeTruthy();
     });
-  });
-
-  test('a Word Lens hint tap looks the word up in the tab', async () => {
-    useDictionaryDockStore.setState({ isDocked: true });
-    h.isTextSelected.current = false;
-    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
-    if (!document.querySelector('#gridcell-book-1')) {
-      const gridCell = document.createElement('div');
-      gridCell.id = 'gridcell-book-1';
-      document.body.append(gridCell);
-    }
-    const paragraph = document.createElement('p');
-    paragraph.textContent = 'spice';
-    document.body.append(paragraph);
-    const range = document.createRange();
-    range.selectNodeContents(paragraph);
-
-    await act(async () => {
-      await eventDispatcher.dispatch('footnote-selection', {
-        key: 'book-1',
-        range,
-        index: 3,
-        wordLens: true,
-      });
-    });
-
-    expect(docked()).toMatchObject({ word: 'spice' });
-    expect(screen.queryByTestId('dictionary-surface')).toBeNull();
-    expect(screen.queryByTestId('annotation-toolbar')).toBeNull();
   });
 });

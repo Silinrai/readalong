@@ -10,6 +10,7 @@ import {
   MdClose,
   MdDeleteSweep,
   MdDownload,
+  MdRecordVoiceOver,
   MdPause,
   MdPlayArrow,
   MdRefresh,
@@ -39,7 +40,9 @@ import {
   type Tone,
 } from './format';
 import { canHideJob, isUploadCutOff, useAudiobookQueueStore } from './queueStore';
+import { importedStep } from './importMilestones';
 import { eventDispatcher } from '@/utils/event';
+import { useQueueUi } from './queueUi';
 import { FINISHED_STATES, QUEUED_STATES, type QueueJob } from './types';
 import { useQueueClient } from './useQueueConnection';
 
@@ -165,7 +168,7 @@ const JobRow: React.FC<{ job: QueueJob; client: QueueClient; busy: boolean }> = 
   const imported = useSettingsStore((s) => s.settings.audiobookQueueImported);
   const queued = QUEUED_STATES.includes(job.state);
   const finished = FINISHED_STATES.includes(job.state);
-  const wasImported = !!imported?.[job.id];
+  const wasImported = importedStep(imported, job) > 0;
   // Bring a finished audiobook in again (it was deleted from the library,
   // or importing it failed): forget it was imported and check right away.
   const importAgain = async () => {
@@ -217,6 +220,7 @@ const JobRow: React.FC<{ job: QueueJob; client: QueueClient; busy: boolean }> = 
         <p className='text-base-content/70 mt-1.5 text-xs'>
           {[
             queued && job.queue_position ? _('#{{n}} in queue', { n: job.queue_position }) : '',
+            job.profile ? _('Voice: {{voice}}', { voice: job.profile }) : '',
             detail,
             job.stage_note,
           ]
@@ -281,6 +285,21 @@ const JobRow: React.FC<{ job: QueueJob; client: QueueClient; busy: boolean }> = 
               onClick={() => void importAgain()}
             >
               <MdDownload size={20} />
+            </IconButton>
+          )}
+          {job.state === 'completed' && (
+            <IconButton
+              label={_('Voice Again in Another Voice')}
+              disabled={busy}
+              onClick={() => {
+                // The voice picker replaces this screen, which comes back
+                // once the book is sent.
+                const ui = useQueueUi.getState();
+                ui.closeQueue();
+                ui.openRevoice(job);
+              }}
+            >
+              <MdRecordVoiceOver size={20} />
             </IconButton>
           )}
           {canHideJob(job, imported) && (
@@ -493,7 +512,7 @@ const AudiobookQueueDialog: React.FC<Props> = ({ isOpen, onClose }) => {
               </div>
 
               {(uploads.length > 0 || jobs.length > 0) && (
-                <ul className='bg-base-200 eink:border eink:border-base-content rounded-xl'>
+                <ul className='bg-base-200 rounded-xl'>
                   {uploads.map((u) => (
                     <li
                       key={u.key}

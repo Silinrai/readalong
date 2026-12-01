@@ -39,16 +39,8 @@ export function useTransferQueue(libraryLoaded = true, delayInit = 0) {
     }
   }, [appService, envConfig, libraryLoaded, delayInit, _]);
 
-  const queueUpload = useCallback((book: Book, priority?: number) => {
-    return transferManager.queueUpload(book, priority);
-  }, []);
-
   const queueDownload = useCallback((book: Book, priority?: number, isBackground?: boolean) => {
     return transferManager.queueDownload(book, priority, isBackground);
-  }, []);
-
-  const queueBatchUploads = useCallback((books: Book[], priority?: number) => {
-    return transferManager.queueBatchUploads(books, priority);
   }, []);
 
   const cancelTransfer = useCallback((transferId: string) => {
@@ -133,9 +125,7 @@ export function useTransferQueue(libraryLoaded = true, delayInit = 0) {
     hasActiveTransfers,
 
     setIsTransferQueueOpen,
-    queueUpload,
     queueDownload,
-    queueBatchUploads,
     cancelTransfer,
     retryTransfer,
     retryAllFailed,

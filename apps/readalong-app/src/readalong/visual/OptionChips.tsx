@@ -42,7 +42,7 @@ export const OptionChips = <T extends string>({
               'min-h-10 rounded-full border px-3.5 text-sm',
               'focus-visible:ring-primary outline-none focus-visible:ring-2 disabled:opacity-40',
               pressed
-                ? 'border-primary bg-primary/15 text-base-content eink:bg-base-content eink:text-base-100'
+                ? 'border-primary bg-primary/15 text-base-content'
                 : 'border-base-content/20 text-base-content/85 hover:bg-base-content/5',
             )}
           >

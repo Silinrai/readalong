@@ -34,7 +34,7 @@ class NativePaperTurnTest {
 
     private inner class Harness : AutoCloseable {
         val activity = instrumentation.startActivitySync(Intent(instrumentation.targetContext,
-            ClipUrlTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            PluginTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         lateinit var web: WebView
         lateinit var paper: NativePaperTurn
         var holdPresentation = false

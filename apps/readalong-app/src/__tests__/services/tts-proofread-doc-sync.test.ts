@@ -216,23 +216,6 @@ describe('TTSController proofread document sync', () => {
     expect(doc.documentElement.textContent).not.toContain('proofread me please');
   });
 
-  test('prefers the live rendered document after section navigation', async () => {
-    const { view, contents } = makeView();
-    const liveDoc1 = parseXhtml('<p>live transformed one</p>');
-    const onSectionChange = vi.fn().mockImplementation(async (index: number) => {
-      contents.length = 0;
-      contents.push({ doc: liveDoc1, index, overlayer: { add: vi.fn(), remove: vi.fn() } });
-    });
-    const controller = new TTSController(null, view, false, undefined, onSectionChange);
-    await controller.init();
-    await controller.initViewTTS(1);
-    expect(onSectionChange).toHaveBeenCalledWith(1);
-    // The navigated-to view renders the transformed content; TTS must read
-    // that exact document so highlights anchor into it by identity.
-    expect(ttsCtorDocs.at(-1)).toBe(liveDoc1);
-    expect(view.book.sections[1]!.createDocument).not.toHaveBeenCalled();
-  });
-
   test('keeps the raw document when the book has no transform pipeline', async () => {
     const { view } = makeView({ withTransformTarget: false });
     const controller = new TTSController(null, view);

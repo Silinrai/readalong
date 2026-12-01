@@ -1,24 +1,14 @@
 import clsx from 'clsx';
 import { useState } from 'react';
 import { MdCheckCircle, MdCheckCircleOutline, MdOutlineOfflinePin } from 'react-icons/md';
-import {
-  LiaCloudUploadAltSolid,
-  LiaCloudDownloadAltSolid,
-  LiaHeadphonesSolid,
-  LiaInfoCircleSolid,
-} from 'react-icons/lia';
+import { LiaCloudDownloadAltSolid, LiaHeadphonesSolid, LiaInfoCircleSolid } from 'react-icons/lia';
 
 import { Book } from '@/types/book';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
-import { useRouter } from 'next/navigation';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { LibraryCoverFitType, LibraryViewModeType } from '@/types/settings';
-import { navigateToLogin } from '@/utils/nav';
-import { isReadalongCloudStorageActive } from '@/services/sync/cloudSyncProvider';
-import { isFeedBook } from '@/services/rss/feedBookUrl';
 import { isAudiobook } from '@/utils/audiobook';
 import { formatAuthors, formatDescription, formatSeries } from '@/utils/book';
 import { splitDuration } from '@/utils/time';
@@ -37,7 +27,6 @@ interface BookItemProps {
   isSelectMode: boolean;
   bookSelected: boolean;
   transferProgress: number | null;
-  handleBookUpload: (book: Book) => void;
   handleBookDownload: (book: Book, options?: { redownload?: boolean; queued?: boolean }) => void;
   showBookDetailsModal: (book: Book) => void;
   showTimeRemaining: boolean;
@@ -56,7 +45,6 @@ const BookItem: React.FC<BookItemProps> = ({
   isSelectMode,
   bookSelected,
   transferProgress,
-  handleBookUpload,
   handleBookDownload,
   showBookDetailsModal,
   showTimeRemaining,
@@ -64,8 +52,6 @@ const BookItem: React.FC<BookItemProps> = ({
   pageCount,
 }) => {
   const _ = useTranslation();
-  const router = useRouter();
-  const { user } = useAuth();
   const { appService } = useEnv();
   const { settings } = useSettingsStore();
   const showSpine = skeuomorphicCovers ?? settings.librarySkeuomorphicCovers;
@@ -168,7 +154,7 @@ const BookItem: React.FC<BookItemProps> = ({
           // art — and has no shadows, so the scrim becomes a solid base-100
           // panel with a 1px base-content border and ink-colored content.
           <div
-            className='absolute inset-0 flex items-center justify-center bg-black/40 eink:border eink:border-base-content eink:bg-base-100'
+            className='absolute inset-0 flex items-center justify-center bg-black/40'
             role='progressbar'
             aria-label={_('Downloading {{title}}', { title: book.title })}
             aria-valuenow={isIndeterminate ? undefined : Math.round(transferProgress)}
@@ -176,16 +162,16 @@ const BookItem: React.FC<BookItemProps> = ({
             aria-valuemax={100}
           >
             {isIndeterminate ? (
-              <span className='loading loading-spinner loading-sm text-white eink:text-base-content' />
+              <span className='loading loading-spinner loading-sm text-white' />
             ) : (
-              <span className='eink:text-base-content text-sm font-semibold text-white not-eink:drop-shadow-xs'>
+              <span className='text-sm font-semibold text-white drop-shadow-xs'>
                 {Math.round(transferProgress)}%
               </span>
             )}
           </div>
         )}
         {seriesIndex !== undefined && (
-          <span className='eink-bordered bg-base-100/90 text-base-content absolute end-1 top-1 rounded-sm px-1 text-[10px] font-semibold leading-4 shadow-sm'>
+          <span className='bg-base-100/90 text-base-content absolute end-1 top-1 rounded-sm px-1 text-[10px] font-semibold leading-4 shadow-sm'>
             #{seriesIndex}
           </span>
         )}
@@ -278,13 +264,12 @@ const BookItem: React.FC<BookItemProps> = ({
                   '[:not(:empty)+&]:ms-1.5',
                   '[mask-image:linear-gradient(to_right,black_calc(100%-12px),transparent)]',
                   'rtl:[mask-image:linear-gradient(to_left,black_calc(100%-12px),transparent)]',
-                  'eink:[mask-image:none]',
                 )}
               >
                 {tags.map((tag) => (
                   <span
                     key={tag}
-                    className='eink-bordered text-neutral-content/70 border-base-content/15 inline-flex h-3.5 shrink-0 items-center whitespace-nowrap rounded-sm border px-1 text-[10px] leading-none'
+                    className='text-neutral-content/70 border-base-content/15 inline-flex h-3.5 shrink-0 items-center whitespace-nowrap rounded-sm border px-1 text-[10px] leading-none'
                   >
                     {tag}
                   </span>
@@ -329,36 +314,18 @@ const BookItem: React.FC<BookItemProps> = ({
                   // buttons hidden while a transfer is active. Same condition as
                   // the overlay, so a book can never show neither.
                   null
-                : // A feed book has no file to move either way, so it never gets a
-                  // cloud badge — it would only queue a transfer that fails (#5307).
-                  // Same for an ABS book: it streams from the server and never has
-                  // uploadedAt/downloadedAt set, so without this check the badge
-                  // would render forever and Upload would always fail.
-                  !isFeedBook(book) &&
+                : // A book whose file is only on Google Drive gets a download
+                  // button. An ABS book streams from its server instead.
                   !isAudiobook(book) &&
-                  (!book.uploadedAt || (book.uploadedAt && !book.downloadedAt)) && (
+                  book.uploadedAt &&
+                  !book.downloadedAt && (
                     <button
-                      aria-label={!book.uploadedAt ? _('Upload Book') : _('Download Book')}
+                      aria-label={_('Download Book')}
                       className='show-cloud-button -m-2 p-2'
                       onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => {
-                        if (!user) {
-                          navigateToLogin(router);
-                          return;
-                        }
-                        if (!book.uploadedAt) {
-                          handleBookUpload(book);
-                        } else if (!book.downloadedAt) {
-                          handleBookDownload(book, { queued: true });
-                        }
-                      }}
+                      onClick={() => handleBookDownload(book, { queued: true })}
                     >
-                      {!book.uploadedAt && isReadalongCloudStorageActive(settings) && (
-                        <LiaCloudUploadAltSolid size={iconSize15} />
-                      )}
-                      {book.uploadedAt && !book.downloadedAt && (
-                        <LiaCloudDownloadAltSolid size={iconSize15} />
-                      )}
+                      <LiaCloudDownloadAltSolid size={iconSize15} />
                     </button>
                   )}
             </div>

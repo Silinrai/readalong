@@ -270,19 +270,6 @@ describe('TtsStatsRecorder', () => {
     warn.mockRestore();
   });
 
-  it('pushes stats on stop when stats sync is enabled and the user is signed in', async () => {
-    setViewPage(9, 200);
-    mocks.syncEnabled = true;
-    mocks.accessToken = 'token';
-    const recorder = new TtsStatsRecorder(makeSession({ isViewAttached: true }));
-
-    recorder.onPlaybackState('playing');
-    await vi.advanceTimersByTimeAsync(60_000);
-    await recorder.stop();
-
-    expect(mocks.pushStats).toHaveBeenCalled();
-  });
-
   it('does not push stats when the user is signed out', async () => {
     setViewPage(9, 200);
     mocks.syncEnabled = true;

@@ -2,9 +2,6 @@ import { create } from 'zustand';
 import type { EnvConfigType } from '@/services/environment';
 import type { CustomTTSService } from '@/types/customTTS';
 import { useSettingsStore } from './settingsStore';
-import { getReplicaPersistEnv } from '@/services/sync/replicaPersist';
-import { publishReplicaDelete, publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import { CUSTOM_TTS_KIND } from '@/services/sync/adapters/customTTS';
 
 type ServiceInput = Omit<CustomTTSService, 'id' | 'addedAt' | 'updatedAt'>;
 
@@ -16,11 +13,6 @@ const replace = (list: CustomTTSService[], service: CustomTTSService) =>
 const markDeleted = (list: CustomTTSService[], id: string) =>
   list.map((s) => (s.id === id ? { ...s, deletedAt: Date.now() } : s));
 
-const persist = () => {
-  const env = getReplicaPersistEnv();
-  if (env) void useCustomTTSStore.getState().saveCustomTTSServices(env);
-};
-
 interface CustomTTSState {
   services: CustomTTSService[];
   loaded: boolean;
@@ -28,10 +20,6 @@ interface CustomTTSState {
   addService(input: ServiceInput): CustomTTSService;
   updateService(id: string, patch: Partial<ServiceInput>): void;
   removeService(id: string): void;
-
-  /** Replica pull: apply without republishing. */
-  applyRemoteService(service: CustomTTSService): void;
-  softDeleteService(id: string): void;
 
   loadCustomTTSServices(envConfig: EnvConfigType): Promise<void>;
   saveCustomTTSServices(envConfig: EnvConfigType): Promise<void>;
@@ -51,7 +39,6 @@ export const useCustomTTSStore = create<CustomTTSState>((set, get) => ({
       reincarnation: Math.random().toString(36).slice(2),
     };
     set((state) => ({ services: [...state.services, service] }));
-    void publishReplicaUpsert(CUSTOM_TTS_KIND, service, service.id, service.reincarnation);
     return service;
   },
 
@@ -60,32 +47,10 @@ export const useCustomTTSStore = create<CustomTTSState>((set, get) => ({
     if (!old) return;
     const service = { ...old, ...patch, updatedAt: Date.now() };
     set((state) => ({ services: replace(state.services, service) }));
-    void publishReplicaUpsert(CUSTOM_TTS_KIND, service, id, service.reincarnation);
   },
 
   removeService: (id) => {
     set((state) => ({ services: markDeleted(state.services, id) }));
-    void publishReplicaDelete(CUSTOM_TTS_KIND, id);
-  },
-
-  applyRemoteService: (remote) => {
-    const old = get().services.find((s) => s.id === remote.id);
-    // A row pushed while the publisher's CryptoSession was locked carries no
-    // apiKey; keep the local one instead of wiping it.
-    const service: CustomTTSService = {
-      ...remote,
-      apiKey: remote.apiKey ?? old?.apiKey,
-      lastSeenCipher: remote.lastSeenCipher ?? old?.lastSeenCipher,
-      deletedAt: undefined,
-    };
-    set((state) => ({ services: replace(state.services, service) }));
-    persist();
-  },
-
-  softDeleteService: (id) => {
-    if (!get().services.some((s) => s.id === id && !s.deletedAt)) return;
-    set((state) => ({ services: markDeleted(state.services, id) }));
-    persist();
   },
 
   loadCustomTTSServices: async () => {

@@ -8,10 +8,9 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useVocabularyStore } from '@/store/vocabularyStore';
-import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
 import { getEnabledProviders } from '@/services/dictionaries/registry';
-import { canAskAIForHint, hintFromAI, hintFromDictionary } from '@/services/vocabulary/hintSources';
+import { hintFromDictionary } from '@/services/vocabulary/hintSources';
 import { VocabularyChips } from '@/app/reader/components/annotator/DictionaryResultsView';
 import DictionarySheet from '@/app/reader/components/annotator/DictionarySheet';
 import type { VocabularyEntry } from '@/services/vocabulary/types';
@@ -41,45 +40,24 @@ const HintEditor: React.FC<{ entry: VocabularyEntry; onDone: () => void }> = ({
   const _ = useTranslation();
   const { appService } = useEnv();
   const [value, setValue] = useState(entry.hint ?? '');
-  const [busy, setBusy] = useState<'dictionary' | 'ai' | null>(null);
-  const [aiAllowed, setAiAllowed] = useState(false);
+  const [busy, setBusy] = useState<'dictionary' | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    void canAskAIForHint().then((ok) => alive && setAiAllowed(ok));
-    return () => {
-      alive = false;
-      abortRef.current?.abort();
-    };
-  }, []);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
-  const fill = async (source: 'dictionary' | 'ai') => {
+  const fill = async () => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    setBusy(source);
+    setBusy('dictionary');
     try {
-      let hint = '';
-      if (source === 'dictionary') {
-        const { settings, dictionaries } = useCustomDictionaryStore.getState();
-        const providers = getEnabledProviders({
-          settings,
-          dictionaries,
-          fs: appService ?? undefined,
-        });
-        hint = await hintFromDictionary(entry.word, entry.lang, providers, controller.signal);
-      } else {
-        const viewSettings = useSettingsStore.getState().settings.globalViewSettings;
-        const target = viewSettings?.wordLensHintLang || getLocale();
-        hint = await hintFromAI(
-          entry.word,
-          entry.occurrences[0],
-          entry.lang,
-          target,
-          controller.signal,
-        );
-      }
+      const { settings, dictionaries } = useCustomDictionaryStore.getState();
+      const providers = getEnabledProviders({
+        settings,
+        dictionaries,
+        fs: appService ?? undefined,
+      });
+      const hint = await hintFromDictionary(entry.word, entry.lang, providers, controller.signal);
       if (!controller.signal.aborted && hint) setValue(hint);
     } catch (err) {
       console.warn('[vocabulary] hint lookup failed', err);
@@ -106,27 +84,17 @@ const HintEditor: React.FC<{ entry: VocabularyEntry; onDone: () => void }> = ({
           if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) save();
         }}
         placeholder={_('Short hint shown above the word')}
-        className='eink-bordered input input-sm border-base-content/20 w-full'
+        className='input input-sm border-base-content/20 w-full'
       />
       <div className='flex flex-wrap gap-2'>
         <button
           type='button'
-          className='btn btn-ghost btn-xs eink-bordered'
+          className='btn btn-ghost btn-xs'
           disabled={!!busy}
-          onClick={() => void fill('dictionary')}
+          onClick={() => void fill()}
         >
           {busy === 'dictionary' ? _('Looking up…') : _('From Dictionary')}
         </button>
-        {aiAllowed && (
-          <button
-            type='button'
-            className='btn btn-ghost btn-xs eink-bordered'
-            disabled={!!busy}
-            onClick={() => void fill('ai')}
-          >
-            {busy === 'ai' ? _('Asking…') : _('Ask AI')}
-          </button>
-        )}
         <div className='flex-1' />
         <button type='button' className='btn btn-ghost btn-xs' onClick={onDone}>
           {_('Cancel')}
@@ -199,7 +167,7 @@ const VocabularyDetail: React.FC<VocabularyDetailProps> = ({ entry, onBack, onOp
           }}
           className='btn btn-ghost btn-circle h-11 min-h-11 w-11 shrink-0 p-0'
         >
-          <LuTrash2 size={19} className='not-eink:text-error' />
+          <LuTrash2 size={19} className='text-error' />
         </button>
       </div>
 
@@ -208,14 +176,10 @@ const VocabularyDetail: React.FC<VocabularyDetailProps> = ({ entry, onBack, onOp
           <HintEditor entry={entry} onDone={() => setEditing(false)} />
         ) : (
           <div className='flex items-center gap-2'>
-            <span className={clsx('text-sm', !entry.hint && 'not-eink:opacity-60')}>
+            <span className={clsx('text-sm', !entry.hint && 'opacity-60')}>
               {entry.hint || _('No hint saved')}
             </span>
-            <button
-              type='button'
-              className='btn btn-ghost btn-xs eink-bordered'
-              onClick={() => setEditing(true)}
-            >
+            <button type='button' className='btn btn-ghost btn-xs' onClick={() => setEditing(true)}>
               {_('Edit Hint')}
             </button>
           </div>
@@ -226,23 +190,23 @@ const VocabularyDetail: React.FC<VocabularyDetailProps> = ({ entry, onBack, onOp
         <VocabularyChips word={entry.word} lang={entry.lang} />
       </div>
 
-      <h3 className='not-eink:opacity-60 mt-4 mb-2 text-xs font-medium tracking-wide uppercase'>
+      <h3 className='opacity-60 mt-4 mb-2 text-xs font-medium tracking-wide uppercase'>
         {_('Sentences')}
       </h3>
       {entry.occurrences.length === 0 ? (
-        <p className='not-eink:opacity-60 text-sm'>{_('No sentences saved')}</p>
+        <p className='opacity-60 text-sm'>{_('No sentences saved')}</p>
       ) : (
         <ul className='flex flex-col gap-2'>
           {entry.occurrences.map((o) => (
             <li
               key={`${o.bookHash}|${o.cfi}|${o.at}`}
-              className='eink-bordered bg-base-200/50 rounded-lg p-3 text-sm'
+              className='bg-base-200/50 rounded-lg p-3 text-sm'
             >
               <p dir='auto'>
                 <Highlighted sentence={o.sentence} word={entry.word} />
               </p>
               <div className='mt-1 flex items-center gap-2 text-xs'>
-                <span className='not-eink:opacity-60 min-w-0 flex-1 truncate'>
+                <span className='opacity-60 min-w-0 flex-1 truncate'>
                   {[o.bookTitle, new Date(o.at).toLocaleDateString(getLocale())]
                     .filter(Boolean)
                     .join(' · ')}

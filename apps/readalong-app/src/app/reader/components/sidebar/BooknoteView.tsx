@@ -348,14 +348,13 @@ const BooknoteView: React.FC<{
       const viewRect = scroller.getBoundingClientRect();
       if (rowRect.top >= viewRect.top && rowRect.bottom <= viewRect.bottom) return;
     }
-    const isEink = document.documentElement.getAttribute('data-eink') === 'true';
     // Jump instantly for far moves (and on eink, which ghosts during a smooth
     // animation) to avoid blanking the virtualized list mid-animation; keep
     // smooth only for short, in-session progress updates (mirrors TOCView). A
     // far instant jump can land short until the target rows are measured, so
     // re-assert once on the next frame.
     const distance = Math.abs(nearestIndex - visibleCenterRef.current);
-    const behavior = isEink || distance > 16 ? 'auto' : 'smooth';
+    const behavior = distance > 16 ? 'auto' : 'smooth';
     virtuosoRef.current?.scrollToIndex({ index: nearestIndex, align: 'center', behavior });
     if (behavior === 'auto') {
       requestAnimationFrame(() => {

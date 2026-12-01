@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }));
-vi.mock('@/services/ai/utils/httpFetch', () => ({ getAIFetch: () => fetchMock }));
+vi.mock('@/services/tts/providers/httpFetch', () => ({ getHttpFetch: () => fetchMock }));
 
 import { OpenAICompatibleSpeechProvider } from '@/services/tts/providers/openaiCompatible';
 import type { CustomTTSService } from '@/types/customTTS';

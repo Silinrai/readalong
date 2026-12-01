@@ -3,8 +3,6 @@ import type { FileSystem } from '@/types/system';
 import { EXTS } from '@/libs/document';
 import { getDir, getLocalBookFilename } from '@/utils/book';
 import { isContentURI, isValidURL } from '@/utils/misc';
-import { isPseStreamFileName } from './opds/pseStream';
-import { isFeedBookUrl } from '@/services/rss/feedBookUrl';
 import { findABSServerById } from '@/store/absServerStore';
 import { createAbsEbookFetcher } from '@/services/audiobookshelf/ebookFetch';
 import { buildAbsEbookUrl, isAbsEbook, parseAbsFilePath } from '@/utils/audiobook';
@@ -88,12 +86,6 @@ export async function resolveBookContentSource(
   }
 
   if (book.url) {
-    if (isFeedBookUrl(book.url)) {
-      return { kind: 'feed', path: book.url, base: 'None' };
-    }
-    if (isPseStreamFileName(book.url)) {
-      return { kind: 'stream', path: book.url, base: 'None', scheme: 'pse' };
-    }
     if (isValidURL(book.url)) {
       return { kind: 'url', path: book.url, base: 'None' };
     }

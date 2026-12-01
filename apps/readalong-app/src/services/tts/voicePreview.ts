@@ -1,14 +1,11 @@
 import { EdgeSpeechTTS } from '@/libs/edgeTTS';
-import { isTauriAppPlatform } from '@/services/environment';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { CustomTTSService } from '@/types/customTTS';
-import { getAccessToken } from '@/utils/access';
 import { NativeTTSClient } from './NativeTTSClient';
 import {
   CUSTOM_TTS_PROVIDER_ID,
   OpenAICompatibleSpeechProvider,
 } from './providers/openaiCompatible';
-import { fetchReadalongVoicePreview as fetchReadalongVoicePreview } from './providers/readalong';
 import { asTTSController, ttsSessionManager } from './TTSSessionManager';
 
 // Voice previews: a short passage spoken by one voice, straight from its
@@ -126,17 +123,9 @@ const playAudio = (data: ArrayBuffer, rate: number, signal: AbortSignal, onStart
     });
   });
 
-// The free wss transport is blocked on some networks; signed-in web readers
-// fall back to the proxy route, as reading does (EdgeTTSClient.init).
 const synthesizeEdge = async ({ voiceId, lang, text }: VoicePreview) => {
   const payload = { lang, text, voice: voiceId, rate: 1, pitch: 1 };
-  try {
-    return (await new EdgeSpeechTTS('wss').createAudioData(payload)).data;
-  } catch (error) {
-    if (isTauriAppPlatform()) throw error;
-    if (!(await getAccessToken())) throw new Error('NOT_AUTHENTICATED');
-    return (await new EdgeSpeechTTS('https').createAudioData(payload)).data;
-  }
+  return (await new EdgeSpeechTTS().createAudioData(payload)).data;
 };
 
 // Held while speaking: Chrome may collect an utterance mid-speech and never
@@ -202,8 +191,6 @@ export const playVoicePreview = async (
   let data: ArrayBuffer;
   if (engine === EDGE_TTS_ENGINE) {
     data = await synthesizeEdge(preview);
-  } else if (engine === READALONG_TTS_ENGINE) {
-    data = await fetchReadalongVoicePreview({ text, voice: voiceId, lang }, signal);
   } else if (engine === CUSTOM_TTS_PROVIDER_ID) {
     const provider = new OpenAICompatibleSpeechProvider(customServices, async () => true);
     data = (await provider.synthesize({ lang, text, voice: voiceId, pitch: 1 }, signal)).audio;

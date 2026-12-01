@@ -226,13 +226,10 @@ const ChapterSection: React.FC<ChapterSectionProps> = ({
     <ul>
       {/* The sticky band carries the surface color so results scrolling underneath
           stay occluded; the button inside owns the hover and focus affordances. */}
-      <h3
-        ref={headerRef}
-        className='not-eink:bg-base-200 eink:bg-base-100 sticky top-0 z-10 font-normal'
-      >
+      <h3 ref={headerRef} className='bg-base-200 sticky top-0 z-10 font-normal'>
         <button
           type='button'
-          className='not-eink:hover:bg-base-300 focus-visible:ring-base-content/15 flex w-full select-none items-center justify-between rounded-sm px-1 py-1 text-start focus-visible:outline-hidden focus-visible:ring-2'
+          className='hover:bg-base-300 focus-visible:ring-base-content/15 flex w-full select-none items-center justify-between rounded-sm px-1 py-1 text-start focus-visible:outline-hidden focus-visible:ring-2'
           onClick={handleToggle}
           aria-expanded={isExpanded}
         >
@@ -242,7 +239,7 @@ const ChapterSection: React.FC<ChapterSectionProps> = ({
               width='8'
               height='10'
               className={clsx(
-                'text-base-content not-eink:transition-transform shrink-0',
+                'text-base-content transition-transform shrink-0',
                 isExpanded ? 'rotate-90' : 'rotate-0',
               )}
               style={{ transformOrigin: 'center' }}

@@ -35,13 +35,6 @@ describe('NotebookTabNavigation design regression', () => {
     expect(tabNames()).toEqual(['Notes', 'Dictionary']);
   });
 
-  it('shows the Notes, AI and Dictionary tabs when AI is enabled', () => {
-    h.aiEnabled = true;
-    render(<NotebookTabNavigation activeTab='notes' onTabChange={vi.fn()} />);
-
-    expect(tabNames()).toEqual(['Notes', 'AI', 'Dictionary']);
-  });
-
   // The active tab is shown by its background alone; screen readers need the
   // state too.
   it('marks only the active tab as pressed', () => {

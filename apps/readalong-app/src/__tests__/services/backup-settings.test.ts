@@ -21,9 +21,17 @@ import { SystemSettings } from '@/types/settings';
  */
 
 /** Read an arbitrary (possibly stripped) field as a plain record. */
+// Settings files written before the old sync services were removed still
+// carry their keys, so the sanitiser is exercised with them.
+// biome-ignore lint/suspicious/noExplicitAny: legacy keys of any shape
+type LegacySettings = SystemSettings & Record<string, any>;
+const sanitize = (...args: Parameters<typeof sanitizeSettingsForBackup>) =>
+  sanitizeSettingsForBackup(...args) as LegacySettings;
+const mergeRestored = (...args: Parameters<typeof mergeRestoredSettings>) =>
+  mergeRestoredSettings(...args) as LegacySettings;
 const rec = (value: unknown): Record<string, unknown> => value as Record<string, unknown>;
 
-function makeSettings(overrides: Partial<SystemSettings> = {}): SystemSettings {
+function makeSettings(overrides: Partial<LegacySettings> = {}): LegacySettings {
   return {
     version: 5,
     migrationVersion: 3,
@@ -149,7 +157,7 @@ it('exports local shelves independently of the originating device journal', () =
   };
   journalBookshelfOperation(row);
   const settings = makeSettings({ bookshelves: { rows: { [shelf.id]: row } } });
-  const backup = sanitizeSettingsForBackup(settings);
+  const backup = sanitize(settings);
   localStorage.clear();
   expect(readBookshelves(backup).some((s) => s.id === shelf.id)).toBe(true);
   expect(settings.bookshelves?.rows[shelf.id]?.localOnly).toBe(true);
@@ -157,7 +165,7 @@ it('exports local shelves independently of the originating device journal', () =
 
 describe('sanitizeSettingsForBackup - blacklist', () => {
   it('strips device-specific filesystem paths', () => {
-    const out = rec(sanitizeSettingsForBackup(makeSettings()));
+    const out = rec(sanitize(makeSettings()));
     expect(out['localBooksDir']).toBeUndefined();
     expect(out['customRootDir']).toBeUndefined();
     expect(out['externalLibraryFolders']).toBeUndefined();
@@ -166,15 +174,13 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
 
   it('strips the per-device Obsidian vault settings', () => {
     const out = rec(
-      sanitizeSettingsForBackup(
-        makeSettings({ obsidian: { enabled: true, folder: '/Users/me/Vault/Readalong' } }),
-      ),
+      sanitize(makeSettings({ obsidian: { enabled: true, folder: '/Users/me/Vault/Readalong' } })),
     );
     expect(out['obsidian']).toBeUndefined();
   });
 
   it('strips per-device identity fields', () => {
-    const out = rec(sanitizeSettingsForBackup(makeSettings()));
+    const out = rec(sanitize(makeSettings()));
     expect(out['replicaDeviceId']).toBeUndefined();
     expect(out['deviceAnchor']).toBeUndefined();
     expect(rec(out['kosync'])['deviceId']).toBeUndefined();
@@ -189,7 +195,7 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
   });
 
   it('strips sync cursors', () => {
-    const out = rec(sanitizeSettingsForBackup(makeSettings()));
+    const out = rec(sanitize(makeSettings()));
     expect(out['lastSyncedAtBooks']).toBeUndefined();
     expect(out['lastSyncedAtConfigs']).toBeUndefined();
     expect(out['lastSyncedAtNotes']).toBeUndefined();
@@ -207,32 +213,30 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
     // restored from another device's backup would corrupt that probe.
     // enabled must survive restore, matching the other providers' `enabled`
     // flags (see issue #5062).
-    const out = sanitizeSettingsForBackup(
-      makeSettings({ readalongCloud: { enabled: false, disabledAt: 1234 } }),
-    );
-    expect(out.readalongCloud?.disabledAt).toBeUndefined();
-    expect(out.readalongCloud?.enabled).toBe(false);
+    const out = sanitize(makeSettings({ readalongCloud: { enabled: false, disabledAt: 1234 } }));
+    expect(out['readalongCloud']?.disabledAt).toBeUndefined();
+    expect(out['readalongCloud']?.enabled).toBe(false);
   });
 
   it('strips transient runtime state', () => {
-    const out = rec(sanitizeSettingsForBackup(makeSettings()));
+    const out = rec(sanitize(makeSettings()));
     expect(out['lastOpenBooks']).toBeUndefined();
     expect(out['screenBrightness']).toBeUndefined();
   });
 
   it('strips schema versioning fields', () => {
-    const out = rec(sanitizeSettingsForBackup(makeSettings()));
+    const out = rec(sanitize(makeSettings()));
     expect(out['version']).toBeUndefined();
     expect(out['migrationVersion']).toBeUndefined();
   });
 
   it('keeps preferences, layout and customization fields', () => {
-    const out = sanitizeSettingsForBackup(makeSettings());
-    expect(out.keepLogin).toBe(true);
+    const out = sanitize(makeSettings());
+    expect(out['keepLogin']).toBe(true);
     expect(out.libraryViewMode).toBe('grid');
     expect(out.libraryColumns).toBe(4);
-    expect(out.kosync.serverUrl).toBe('https://kosync.example');
-    expect(out.kosync.deviceName).toBe('My Phone');
+    expect(out['kosync'].serverUrl).toBe('https://kosync.example');
+    expect(out['kosync'].deviceName).toBe('My Phone');
     expect(out.globalReadSettings.customThemes).toEqual([{ name: 'mytheme' }]);
     expect(out.globalViewSettings.userStylesheet).toBe('body { color: red }');
   });
@@ -240,7 +244,7 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
   it('does not mutate the input settings', () => {
     const input = makeSettings();
     const snapshot = JSON.stringify(input);
-    sanitizeSettingsForBackup(input);
+    sanitize(input);
     expect(JSON.stringify(input)).toBe(snapshot);
   });
 
@@ -256,64 +260,44 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
 });
 
 describe('sanitizeSettingsForBackup - credentials', () => {
-  it('strips credentials by default', () => {
-    const out = sanitizeSettingsForBackup(makeSettings());
-    expect(rec(out.kosync)['username']).toBeUndefined();
-    expect(rec(out.kosync)['userkey']).toBeUndefined();
-    expect(rec(out.kosync)['password']).toBeUndefined();
-    expect(rec(out.readwise)['accessToken']).toBeUndefined();
-    expect(rec(out.hardcover)['accessToken']).toBeUndefined();
-    expect(rec(out.notion)['accessToken']).toBeUndefined();
-    expect(rec(out.aiSettings)['aiGatewayApiKey']).toBeUndefined();
-    expect(rec(out.aiSettings)['openrouterApiKey']).toBeUndefined();
-    // non-credential aiSettings fields (e.g. base URL) survive
-    expect(rec(out.aiSettings)['openrouterBaseUrl']).toBe('https://openrouter.ai/api/v1');
-    expect(out.opdsCatalogs[0]!.username).toBeUndefined();
-    expect(out.opdsCatalogs[0]!.password).toBeUndefined();
-    expect(out.customTranslators![0]!.apiKey).toBeUndefined();
-    expect(out.customTranslators![0]!.baseUrl).toBe('https://api.example.com/v1');
-    expect(out.customTTSServices![0]!.apiKey).toBeUndefined();
-    expect(out.customTTSServices![0]!.baseUrl).toBe('https://tts.example.com/v1');
-  });
-
   it('strips Grimmory custom headers, which can hold access secrets', () => {
     const settings = makeSettings();
-    const out = sanitizeSettingsForBackup({
+    const out = sanitize({
       ...settings,
       grimmory: {
-        ...settings.grimmory,
+        ...settings['grimmory'],
         serverUrl: 'https://grimmory.example',
         password: 'gpass',
         customHeaders: { 'CF-Access-Client-Secret': 'secret' },
       },
-    });
-    expect(rec(out.grimmory)['password']).toBeUndefined();
-    expect(rec(out.grimmory)['customHeaders']).toBeUndefined();
-    expect(out.grimmory.serverUrl).toBe('https://grimmory.example');
+    } as LegacySettings);
+    expect(rec(out['grimmory'])['password']).toBeUndefined();
+    expect(rec(out['grimmory'])['customHeaders']).toBeUndefined();
+    expect(out['grimmory'].serverUrl).toBe('https://grimmory.example');
   });
 
   it('keeps non-credential OPDS catalog fields when stripping credentials', () => {
-    const out = sanitizeSettingsForBackup(makeSettings());
-    expect(out.opdsCatalogs[0]!.id).toBe('cat-1');
-    expect(out.opdsCatalogs[0]!.url).toBe('https://example.com/opds');
+    const out = sanitize(makeSettings());
+    expect(out['opdsCatalogs'][0]!.id).toBe('cat-1');
+    expect(out['opdsCatalogs'][0]!.url).toBe('https://example.com/opds');
   });
 
   it('keeps credentials when includeCredentials is true', () => {
-    const out = sanitizeSettingsForBackup(makeSettings(), { includeCredentials: true });
-    expect(out.kosync.password).toBe('kpass');
-    expect(out.readwise.accessToken).toBe('rw-token');
-    expect(out.hardcover.accessToken).toBe('hc-token');
-    expect(out.notion.accessToken).toBe('notion-token');
-    expect(rec(out.aiSettings)['aiGatewayApiKey']).toBe('ai-secret-key');
-    expect(rec(out.aiSettings)['openrouterApiKey']).toBe('or-secret-key');
-    expect(out.opdsCatalogs[0]!.username).toBe('opds-user');
-    expect(out.opdsCatalogs[0]!.password).toBe('opds-pass');
-    expect(out.customTranslators![0]!.apiKey).toBe('tr-secret');
+    const out = sanitize(makeSettings(), { includeCredentials: true });
+    expect(out['kosync'].password).toBe('kpass');
+    expect(out['readwise'].accessToken).toBe('rw-token');
+    expect(out['hardcover'].accessToken).toBe('hc-token');
+    expect(out['notion'].accessToken).toBe('notion-token');
+    expect(rec(out['aiSettings'])['aiGatewayApiKey']).toBe('ai-secret-key');
+    expect(rec(out['aiSettings'])['openrouterApiKey']).toBe('or-secret-key');
+    expect(out['opdsCatalogs'][0]!.username).toBe('opds-user');
+    expect(out['opdsCatalogs'][0]!.password).toBe('opds-pass');
+    expect(out['customTranslators']![0]!.apiKey).toBe('tr-secret');
     expect(out.customTTSServices![0]!.apiKey).toBe('tts-secret');
   });
 
   it('still strips blacklist fields even when credentials are included', () => {
-    const out = rec(sanitizeSettingsForBackup(makeSettings(), { includeCredentials: true }));
+    const out = rec(sanitize(makeSettings(), { includeCredentials: true }));
     expect(out['localBooksDir']).toBeUndefined();
     expect(out['replicaDeviceId']).toBeUndefined();
     expect(rec(out['notion'])['lastSyncedAt']).toBeUndefined();
@@ -327,8 +311,8 @@ describe('sanitizeSettingsForBackup - credentials', () => {
 describe('mergeRestoredSettings', () => {
   it('overrides current scalar values with the backup snapshot', () => {
     const current = makeSettings({ libraryViewMode: 'list', libraryColumns: 2 });
-    const backup = sanitizeSettingsForBackup(makeSettings({ libraryViewMode: 'grid' }));
-    const merged = mergeRestoredSettings(current, backup);
+    const backup = sanitize(makeSettings({ libraryViewMode: 'grid' }));
+    const merged = mergeRestored(current, backup);
     expect(merged.libraryViewMode).toBe('grid');
     expect(merged.libraryColumns).toBe(4);
   });
@@ -339,8 +323,8 @@ describe('mergeRestoredSettings', () => {
       version: 9,
       migrationVersion: 7,
     });
-    const backup = sanitizeSettingsForBackup(makeSettings());
-    const merged = mergeRestoredSettings(current, backup);
+    const backup = sanitize(makeSettings());
+    const merged = mergeRestored(current, backup);
     expect(merged.localBooksDir).toBe('/device/Books');
     expect(merged.version).toBe(9);
     expect(merged.migrationVersion).toBe(7);
@@ -349,7 +333,7 @@ describe('mergeRestoredSettings', () => {
 
   it('deep-merges nested objects, keeping current-only nested keys', () => {
     const current = makeSettings();
-    const backup = sanitizeSettingsForBackup(
+    const backup = sanitize(
       makeSettings({
         kosync: {
           enabled: true,
@@ -364,11 +348,11 @@ describe('mergeRestoredSettings', () => {
         },
       }),
     );
-    const merged = mergeRestoredSettings(current, backup);
+    const merged = mergeRestored(current, backup);
     // serverUrl/deviceName come from the backup, deviceId stays the device's own
-    expect(merged.kosync.serverUrl).toBe('https://new-kosync.example');
-    expect(merged.kosync.deviceName).toBe('Restored Name');
-    expect(merged.kosync.deviceId).toBe('kosync-device-id');
+    expect(merged['kosync'].serverUrl).toBe('https://new-kosync.example');
+    expect(merged['kosync'].deviceName).toBe('Restored Name');
+    expect(merged['kosync'].deviceId).toBe('kosync-device-id');
   });
 
   it('replaces arrays wholesale rather than concatenating', () => {
@@ -377,23 +361,23 @@ describe('mergeRestoredSettings', () => {
         customThemes: [{ name: 'device-theme-a' }, { name: 'device-theme-b' }],
       } as SystemSettings['globalReadSettings'],
     });
-    const backup = sanitizeSettingsForBackup(
+    const backup = sanitize(
       makeSettings({
         globalReadSettings: {
           customThemes: [{ name: 'restored-theme' }],
         } as SystemSettings['globalReadSettings'],
       }),
     );
-    const merged = mergeRestoredSettings(current, backup);
+    const merged = mergeRestored(current, backup);
     expect(merged.globalReadSettings.customThemes).toEqual([{ name: 'restored-theme' }]);
   });
 
   it('does not mutate the current or backup objects', () => {
     const current = makeSettings();
-    const backup = sanitizeSettingsForBackup(makeSettings({ libraryViewMode: 'list' }));
+    const backup = sanitize(makeSettings({ libraryViewMode: 'list' }));
     const currentSnapshot = JSON.stringify(current);
     const backupSnapshot = JSON.stringify(backup);
-    mergeRestoredSettings(current, backup);
+    mergeRestored(current, backup);
     expect(JSON.stringify(current)).toBe(currentSnapshot);
     expect(JSON.stringify(backup)).toBe(backupSnapshot);
   });
@@ -431,28 +415,28 @@ describe('mergeRestoredSettings', () => {
 
     it('does not roll back a newer local shelf definition', () => {
       const current = makeSettings({ bookshelves: named('default', 'Local edit', 2000) });
-      const backup = sanitizeSettingsForBackup(
+      const backup = sanitize(
         makeSettings({ bookshelves: named('default', 'Older backup', 1000) }),
       );
-      expect(shelfNames(mergeRestoredSettings(current, backup))).not.toContain('Older backup');
-      expect(shelfNames(mergeRestoredSettings(current, backup))).toContain('Local edit');
+      expect(shelfNames(mergeRestored(current, backup))).not.toContain('Older backup');
+      expect(shelfNames(mergeRestored(current, backup))).toContain('Local edit');
     });
 
     it('adopts a newer backup shelf definition', () => {
       const current = makeSettings({ bookshelves: named('default', 'Local edit', 1000) });
-      const backup = sanitizeSettingsForBackup(
+      const backup = sanitize(
         makeSettings({ bookshelves: named('default', 'Newer backup', 2000) }),
       );
-      expect(shelfNames(mergeRestoredSettings(current, backup))).not.toContain('Local edit');
-      expect(shelfNames(mergeRestoredSettings(current, backup))).toContain('Newer backup');
+      expect(shelfNames(mergeRestored(current, backup))).not.toContain('Local edit');
+      expect(shelfNames(mergeRestored(current, backup))).toContain('Newer backup');
     });
 
     it('adds a shelf that is absent locally', () => {
       const current = makeSettings({ bookshelves: named('default', 'Local edit', 1000) });
-      const backup = sanitizeSettingsForBackup(
+      const backup = sanitize(
         makeSettings({ bookshelves: named(CUSTOM_ID, 'Restored shelf', 1000) }),
       );
-      const merged = mergeRestoredSettings(current, backup);
+      const merged = mergeRestored(current, backup);
       expect(Object.keys(merged.bookshelves!.rows).sort()).toEqual([CUSTOM_ID, 'default']);
       expect(shelfNames(merged)).toContain('Restored shelf');
       expect(shelfNames(merged)).toContain('Local edit');
@@ -460,12 +444,12 @@ describe('mergeRestoredSettings', () => {
 
     it('drops an invalid backup row without throwing', () => {
       const current = makeSettings({ bookshelves: named('default', 'Local edit', 1000) });
-      const backup = sanitizeSettingsForBackup(
+      const backup = sanitize(
         makeSettings({
           bookshelves: shelfState(CUSTOM_ID, { id: CUSTOM_ID, name: 'Broken' }, 2000),
         }),
       );
-      const merged = mergeRestoredSettings(current, backup);
+      const merged = mergeRestored(current, backup);
       expect(Object.keys(merged.bookshelves!.rows)).toEqual(['default']);
       expect(shelfNames(merged)).toContain('Local edit');
     });

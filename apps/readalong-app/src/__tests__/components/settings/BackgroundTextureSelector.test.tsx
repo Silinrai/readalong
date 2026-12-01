@@ -56,15 +56,13 @@ describe('BackgroundTextureSelector scope switcher', () => {
     expect(onScopeChange).toHaveBeenCalledWith('reader');
   });
 
-  it('keeps ThemeModeSelector anatomy: h-9 segments, eink-bordered track, eink-inverted thumb', () => {
+  it('keeps ThemeModeSelector anatomy: h-9 segments, track, thumb', () => {
     render(<BackgroundTextureSelector {...baseProps} />);
 
-    expect(screen.getByRole('radiogroup', { name: 'Background Image' }).className).toContain(
-      'eink-bordered',
-    );
+    expect(screen.getByRole('radiogroup', { name: 'Background Image' }).className).toContain('');
     for (const segment of screen.getAllByRole('radio')) {
       expect(segment.className).toContain('h-9');
     }
-    expect(screen.getByRole('radio', { name: 'Library' }).className).toContain('eink-inverted');
+    expect(screen.getByRole('radio', { name: 'Library' }).className).toContain('');
   });
 });

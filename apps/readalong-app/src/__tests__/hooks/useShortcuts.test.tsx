@@ -4,6 +4,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useShortcuts, { KeyActionHandlers } from '@/hooks/useShortcuts';
 import { eventDispatcher } from '@/utils/event';
 
+// The app has only the default bindings now (customising was a desktop
+// feature). These tests exercise the input handling with chosen bindings, so
+// the loader here still layers test bindings from localStorage over defaults.
+vi.mock('@/helpers/shortcuts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/helpers/shortcuts')>();
+  return {
+    ...actual,
+    loadShortcuts: () => {
+      const result = actual.getDefaultShortcuts();
+      const custom = JSON.parse(localStorage.getItem('customShortcuts') || '{}') as Record<
+        string,
+        string[]
+      >;
+      for (const [action, keys] of Object.entries(custom)) {
+        const key = action as keyof typeof result;
+        if (key in result) result[key] = { ...result[key], keys };
+      }
+      return result;
+    },
+  };
+});
+
 interface ShortcutHarnessProps {
   actions: KeyActionHandlers;
   noteEditor?: boolean;

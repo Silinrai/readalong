@@ -112,7 +112,6 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
 
   const showDoubleBorder = viewSettings.vertical && viewSettings.doubleBorder;
   const isVertical = viewSettings.vertical;
-  const isEink = viewSettings.isEink;
   const { progressStyle: readingProgressStyle } = viewSettings;
 
   const template =
@@ -313,7 +312,6 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   // On a reserved band `auto` needs no pill; a color the reader chose still
   // paints, since they asked to see it (#5938).
   const chip = getChromeChip(viewSettings, 'footer', {
-    isEink,
     isScrolled: !!viewSettings.scrolled,
     isVertical: !!isVertical,
     bandReserved,
@@ -327,12 +325,12 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
     clsx(
       'progress-pill rounded-md px-1.5',
       pillTappable && 'pointer-events-auto cursor-pointer',
-      chip && 'eink-bordered',
+      chip && '',
       chip?.kind === 'theme' && 'bg-base-100/85',
     );
   const pillStyle = chip?.kind === 'custom' ? { backgroundColor: chip.color } : undefined;
-  const textColor = getChromeTextColor(viewSettings, isEink);
-  const fontSize = getChromeFontSize(viewSettings, isEink);
+  const textColor = getChromeTextColor(viewSettings);
+  const fontSize = getChromeFontSize(viewSettings);
   const showStatusInfo = hasTimeInfo || hasBatteryInfo;
 
   // The text is centered in the marginBottomPx strip, so on phones with rounded
@@ -352,7 +350,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
       role='presentation'
       className={clsx(
         'progressinfo pointer-events-none absolute bottom-0 z-10 flex items-center justify-between font-sans',
-        isEink ? 'font-normal' : 'font-extralight',
+        'font-extralight',
         // The blend keeps the info legible over an unthemed fixed-layout page,
         // but it composites the whole container as a group -- with the pills on
         // it differences a white pill against the white page and paints it pure
@@ -360,7 +358,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
         // takes over from the blend whenever it is present. A reader who set
         // their own color or backdrop (#5938) has taken over too: the blend
         // would invert their text color and black out their chip.
-        bookData?.isFixedLayout && !isEink && !pillClass && !isChromeStyled(viewSettings)
+        bookData?.isFixedLayout && !pillClass && !isChromeStyled(viewSettings)
           ? 'text-white/75 mix-blend-difference'
           : 'text-base-content',
         isVertical ? 'writing-vertical-rl leading-tight' : 'w-full',
@@ -433,7 +431,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
           dismissed && 'opacity-0',
           // Hide immediately so a page turn during the old 300 ms fade cannot
           // repaint a partly visible footer. Showing may still fade in.
-          !isEink && !dismissed && 'transition-opacity duration-300',
+          !dismissed && 'transition-opacity duration-300',
           isVertical ? 'h-full' : 'w-full',
           // Sticky bar grows on the start side; the info widgets pack to the
           // end side with even gaps. Without it, keep the 3-zone row/column.
@@ -448,7 +446,6 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
             tickFractions={tickFractions}
             rtl={viewSettings.rtl}
             vertical={isVertical}
-            isEink={isEink}
           />
         )}
         {hasRemainingInfo && (
@@ -509,7 +506,6 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
             showBattery={hasBatteryInfo}
             showBatteryPercentage={viewSettings.showBatteryPercentage}
             isVertical={isVertical}
-            isEink={isEink}
             className={pillClass || undefined}
             inheritTextColor={!!textColor}
             style={pillStyle}

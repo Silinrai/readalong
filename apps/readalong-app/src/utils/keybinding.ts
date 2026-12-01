@@ -5,16 +5,13 @@ export type KeyCandidate = Pick<
   KeyBinding,
   'source' | 'id' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey' | 'altGraphKey'
 >;
-// `refresh` is an e-ink-only action (full screen refresh to clear ghosting);
-// the others navigate. All share the same key-binding machinery.
-export type PageTurnAction = 'pagePrev' | 'pageNext' | 'sectionPrev' | 'sectionNext' | 'refresh';
+export type PageTurnAction = 'pagePrev' | 'pageNext' | 'sectionPrev' | 'sectionNext';
 
 export const PAGE_TURN_ACTIONS: PageTurnAction[] = [
   'pagePrev',
   'pageNext',
   'sectionPrev',
   'sectionNext',
-  'refresh',
 ];
 
 const NATIVE_KEY_LABELS: Record<string, string> = {

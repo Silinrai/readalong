@@ -46,7 +46,7 @@ const AnkiEntryPanel: React.FC<AnkiEntryPanelProps> = ({
           aria-label={_('Dictionary')}
           value={id}
           onChange={(e) => setId(e.target.value)}
-          className='select select-sm eink-bordered w-full'
+          className='select select-sm w-full'
         >
           <option value=''>{_('None')}</option>
           {providers.map((p) => (

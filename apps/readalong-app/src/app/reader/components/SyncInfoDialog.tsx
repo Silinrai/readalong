@@ -8,16 +8,8 @@ import { useCloudSyncStatus, type CloudSyncProviderStatus } from '@/hooks/useClo
 
 interface SyncInfoDialogProps {
   isOpen: boolean;
-  bookKey: string;
   metadata: BookMetadata | null | undefined;
   storedMetaHash?: string;
-  /**
-   * Readalong Cloud's own most recent sync for this book, across pull + push of
-   * config and notes. Every other provider's timestamp is read from settings by
-   * {@link useCloudSyncStatus} — this dialog reports them all separately so a
-   * user can see which provider is actually keeping up (#5910).
-   */
-  nativeLastSyncedAt?: number;
   onClose: () => void;
 }
 
@@ -32,14 +24,12 @@ const Row: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value
 
 const SyncInfoDialog: React.FC<SyncInfoDialogProps> = ({
   isOpen,
-  bookKey,
   metadata,
   storedMetaHash,
-  nativeLastSyncedAt,
   onClose,
 }) => {
   const _ = useTranslation();
-  const syncStatus = useCloudSyncStatus(nativeLastSyncedAt, bookKey);
+  const syncStatus = useCloudSyncStatus();
   const info = metadata ? getMetadataHashInfo(metadata) : undefined;
   const displayHash = storedMetaHash || info?.metaHash || '';
   const placeholder = _('(none)');

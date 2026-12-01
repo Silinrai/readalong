@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }));
-vi.mock('@/services/ai/utils/httpFetch', () => ({ getAIFetch: () => fetchMock }));
+vi.mock('@/services/tts/providers/httpFetch', () => ({ getHttpFetch: () => fetchMock }));
 
 const store = vi.hoisted(() => ({
   updateService: vi.fn(),

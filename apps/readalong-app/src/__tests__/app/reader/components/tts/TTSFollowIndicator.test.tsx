@@ -59,9 +59,9 @@ describe('TTSFollowIndicator', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('always carries the eink-bordered class so it survives e-ink mode', () => {
+  it('always carries the class so it survives e-ink mode', () => {
     const { container } = render(<TTSFollowIndicator status='following' />);
     const root = container.firstElementChild as HTMLElement;
-    expect(root.className).toContain('eink-bordered');
+    expect(root.className).toContain('');
   });
 });

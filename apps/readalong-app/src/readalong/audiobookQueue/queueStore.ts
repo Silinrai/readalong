@@ -4,6 +4,7 @@
 import { create } from 'zustand';
 import { QueueClient, QueueError } from './client';
 import type { QueueJob, QueueStatus, VoiceProfile } from './types';
+import { COMPLETE, importedStep } from './importMilestones';
 
 export interface LocalUpload {
   key: string;
@@ -152,12 +153,7 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
     }),
 }));
 
-/** Finished jobs with an audiobook the phone hasn't imported yet. */
-export const jobsToImport = (
-  jobs: QueueJob[],
-  imported: Record<string, string> | undefined,
-): QueueJob[] =>
-  jobs.filter((j) => j.state === 'completed' && j.has_output && !(imported && imported[j.id]));
+export { jobsToImport } from './importMilestones';
 
 /** A job whose book never finished uploading to the PC: there is no file
  *  there to voice again, so it can only be sent again from the library. */
@@ -167,4 +163,4 @@ export const isUploadCutOff = (job: QueueJob): boolean => job.checksum.startsWit
  *  completed audiobook the phone hasn't brought into the library yet. */
 export const canHideJob = (job: QueueJob, imported: Record<string, string> | undefined): boolean =>
   ['completed', 'failed', 'cancelled'].includes(job.state) &&
-  !(job.state === 'completed' && job.has_output && !imported?.[job.id]);
+  !(job.state === 'completed' && job.has_output && importedStep(imported, job) < COMPLETE);

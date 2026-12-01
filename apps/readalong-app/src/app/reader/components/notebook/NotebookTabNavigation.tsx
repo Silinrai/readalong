@@ -1,11 +1,10 @@
 import clsx from 'clsx';
 import React from 'react';
-import { PiNotePencil, PiRobot } from 'react-icons/pi';
+import { PiNotePencil } from 'react-icons/pi';
 import { LuBookA } from 'react-icons/lu';
 
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useSettingsStore } from '@/store/settingsStore';
 import { NotebookTab } from '@/store/notebookStore';
 
 interface NotebookTabNavigationProps {
@@ -19,18 +18,14 @@ const NotebookTabNavigation: React.FC<NotebookTabNavigationProps> = ({
 }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
-  const { settings } = useSettingsStore();
-  const aiEnabled = settings?.aiSettings?.enabled ?? false;
 
   // The Dictionary tab keeps the latest lookup beside the notes (#7730).
-  const tabs: NotebookTab[] = aiEnabled ? ['notes', 'ai', 'dictionary'] : ['notes', 'dictionary'];
+  const tabs: NotebookTab[] = ['notes', 'dictionary'];
 
   const getTabLabel = (tab: NotebookTab) => {
     switch (tab) {
       case 'notes':
         return _('Notes');
-      case 'ai':
-        return _('AI');
       case 'dictionary':
         return _('Dictionary');
       default:
@@ -42,8 +37,6 @@ const NotebookTabNavigation: React.FC<NotebookTabNavigationProps> = ({
     switch (tab) {
       case 'notes':
         return <PiNotePencil className='mx-auto' size={20} />;
-      case 'ai':
-        return <PiRobot className='mx-auto' size={20} />;
       case 'dictionary':
         return <LuBookA className='mx-auto' size={20} />;
       default:

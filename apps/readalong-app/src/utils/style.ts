@@ -265,19 +265,6 @@ const getDarkModeLightBackgroundOverrides = (bg: string) => `
     }
 `;
 
-const getEinkSelectionStyles = () => {
-  return `
-    ::selection {
-      color: var(--theme-bg-color);
-      background: var(--theme-fg-color);
-    }
-    ::-moz-selection {
-      color: var(--theme-bg-color);
-      background: var(--theme-fg-color);
-    }
-  `;
-};
-
 // Chromium's default selection colors force near-black text (on blue when
 // focused, on grey when not), unreadable on a dark page — most visibly on the
 // selection a lookup popup holds while it has focus (#6503). Setting only the
@@ -356,7 +343,6 @@ const getColorStyles = (
   invertImgColorInDark: boolean,
   themeCode: ThemeCode,
   backgroundTextureId: string,
-  isEink: boolean,
   isFootnote: boolean,
   transparentImageBackground: boolean,
 ) => {
@@ -381,7 +367,7 @@ const getColorStyles = (
     ${texturedFootnote && !overrideColor ? 'html' : 'html, body'} {
       color: ${fg};
     }
-    ${isEink ? getEinkSelectionStyles() : isDarkMode ? getDarkSelectionStyles(primary) : ''}
+    ${isDarkMode ? getDarkSelectionStyles(primary) : ''}
     html[has-background], body[has-background] {
       --background-set: var(--theme-bg-color);
     }
@@ -390,7 +376,6 @@ const getColorStyles = (
       background: var(--background-set, none);
     }
     body {
-      ${isEink && !texturedFootnote ? `background-color: ${bg} !important;` : ''}
       ${texturedFootnote && overrideColor ? 'background-color: transparent !important;' : ''}
     }
     section, aside, blockquote, article, nav, header, footer, main, figure,
@@ -438,7 +423,7 @@ const getColorStyles = (
     }
     /* left off hovered links, so a book's own a:hover style applies (#6859) */
     a:any-link:where(:not(:hover)) {
-      text-decoration: ${isEink ? 'underline' : 'none'};
+      text-decoration: none;
     }
     body.pbg {
       ${isDarkMode && !texturedFootnote ? `background-color: ${bg} !important;` : ''}
@@ -1147,47 +1132,6 @@ export const liftDarkTextColors = (root: Element) => {
   for (const [el, color] of lifts) el.style.setProperty('color', color, 'important');
 };
 
-const getTranslatedTextStyles = (viewSettings: ViewSettings) => {
-  const { translationFont, translationFontStyle, translationFontSize, translationColor } =
-    viewSettings;
-  return [
-    translationFont && `font-family: var(--${translationFont}) !important;`,
-    translationFontStyle?.includes('italic') && 'font-style: italic !important;',
-    translationFontStyle?.includes('bold') && 'font-weight: bold !important;',
-    translationFontSize &&
-      translationFontSize !== 1 &&
-      `font-size: ${translationFontSize}em !important;`,
-    translationColor && `color: ${translationColor} !important;`,
-  ]
-    .filter(Boolean)
-    .join('\n    ');
-};
-
-const getTranslationStyles = (viewSettings: ViewSettings) => `
-  .translation-source {
-  }
-  .translation-target {
-  }
-  /* The original is wrapped rather than erased so its CFIs stay resolvable;
-     cfi-skip keeps the wrapper invisible to CFI indexing. */
-  .translation-source-hidden {
-    display: none !important;
-  }
-  .translation-target.hidden {
-    display: none !important;
-  }
-  .translation-target-block {
-    display: block !important;
-    ${viewSettings.showTranslateSource ? 'margin: 0.5em 0 !important;' : ''}
-    ${getTranslatedTextStyles(viewSettings)}
-  }
-  .translation-target-toc {
-    display: block !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-`;
-
 const getWarichuStyles = () => `
   /* Warichu (割注/夹注) — double-line inline annotation */
   .warichu-pending {
@@ -1216,13 +1160,9 @@ const getWarichuStyles = () => `
   }
 `;
 
-// Word Lens gloss <rt> styling is user-configurable: the font size (relative to
-// the word, in em) and the color. An empty color keeps the default muted,
-// theme-adaptive look (inherit + 0.7 opacity); a set color paints at full opacity.
-const getRubyStyles = (viewSettings: ViewSettings) => {
-  const fontSize = viewSettings.wordLensGlossFontSize || 0.5;
-  const color = viewSettings.wordLensGlossColor || '';
-  return `
+// Ruby annotations in the book (e.g. furigana): the reading isn't selectable
+// and fallback parentheses stay hidden.
+const getRubyStyles = () => `
   rt {
     user-select: none;
     -webkit-user-select: none;
@@ -1230,18 +1170,7 @@ const getRubyStyles = (viewSettings: ViewSettings) => {
   rp {
     display: none !important;
   }
-  ruby.wl-gloss {
-    cursor: help;
-  }
-  ruby.wl-gloss > rt {
-    font-size: ${fontSize}em;
-    line-height: 1.1;
-    ${color ? `color: ${color};\n    opacity: 1;` : 'opacity: 0.7;'}
-    font-weight: normal;
-    text-align: center;
-  }
 `;
-};
 
 export interface ThemeCode {
   bg: string;
@@ -1372,13 +1301,11 @@ export const getStyles = (
     viewSettings.invertImgColorInDark!,
     themeCode,
     viewSettings.backgroundTextureId,
-    viewSettings.isEink,
     isFootnote,
     !!viewSettings.transparentImageBackground,
   );
-  const translationStyles = getTranslationStyles(viewSettings);
   const warichuStyles = getWarichuStyles();
-  const rubyStyles = getRubyStyles(viewSettings);
+  const rubyStyles = getRubyStyles();
   const cjkLineFlowStyles = getCJKLineFlowStyles();
   const dialogueStyles = isDialogueHighlightActive(viewSettings)
     ? getDialogueHighlightStyles(viewSettings, themeCode)
@@ -1394,7 +1321,7 @@ export const getStyles = (
   // the footnote aside's border show as a stray horizontal line (#4438). Keep it
   // ahead of the inlined custom `@font-face` rules.
   const epubNamespace = `@namespace epub "http://www.idpf.org/2007/ops";`;
-  return `${epubNamespace}\n${customFontFaces}\n${pageLayoutStyles}\n${paragraphLayoutStyles}\n${cjkLineFlowStyles}\n${fontStyles}\n${textEffectStyles}\n${colorStyles}\n${dialogueStyles}\n${translationStyles}\n${warichuStyles}\n${rubyStyles}\n${userStylesheet}`;
+  return `${epubNamespace}\n${customFontFaces}\n${pageLayoutStyles}\n${paragraphLayoutStyles}\n${cjkLineFlowStyles}\n${fontStyles}\n${textEffectStyles}\n${colorStyles}\n${dialogueStyles}\n${warichuStyles}\n${rubyStyles}\n${userStylesheet}`;
 };
 
 // Build a CSS chunk of `@font-face` rules for the given user custom
@@ -1414,21 +1341,6 @@ const getCustomFontFaces = (fonts: CustomFont[]): string =>
       }
     })
     .join('\n');
-
-export const applyTranslationStyle = (viewSettings: ViewSettings) => {
-  const styleId = 'translation-style';
-
-  const existingStyle = document.getElementById(styleId);
-  if (existingStyle) {
-    existingStyle.remove();
-  }
-
-  const styleElement = document.createElement('style');
-  styleElement.id = styleId;
-  styleElement.textContent = getTranslationStyles(viewSettings);
-
-  document.head.appendChild(styleElement);
-};
 
 // "Ignore publisher font names" (#7276): a list that names a generic family is
 // wrapped as `var(--book-serif, Palatino, serif)`. --book-serif is only defined
@@ -1935,19 +1847,6 @@ export const applyNamespacedAttributes = (document: Document) => {
   }
 };
 
-/**
- * Mirror the top document's `data-eink` onto the book document so a user
- * stylesheet can branch on screen type (#5795). `userStylesheet` is in
- * SETTINGS_WHITELIST and syncs across devices, while `isEink` is per-device;
- * without this attribute an e-ink readability tweak (say a text stroke to
- * thicken a light CJK face) also lands on the user's phone and desktop.
- * Both values are written, matching useEinkMode, so `html[data-eink='false']`
- * can carry the LCD-only half of a rule.
- */
-export const applyEinkModeAttribute = (document: Document, isEink: boolean) => {
-  document.documentElement.setAttribute('data-eink', isEink ? 'true' : 'false');
-};
-
 // The reading area's size, for the vw/vh lengths transformStylesheet rewrites.
 export const applyViewportUnits = (document: Document, width: number, height: number) => {
   // A section document can briefly have no root while the reader remounts.
@@ -2327,20 +2226,17 @@ export const keepTextAlignment = (document: Document) => {
  */
 export const getOverlayerBlendMode = ({
   isDarkMode,
-  isBwEink,
   isFixedLayout = false,
   invertImgColorInDark = false,
   applyThemeToPDF = false,
   format,
 }: {
   isDarkMode: boolean;
-  isBwEink: boolean;
   isFixedLayout?: boolean;
   invertImgColorInDark?: boolean;
   applyThemeToPDF?: boolean;
   format?: BookFormat;
 }): 'difference' | 'screen' | 'multiply' => {
-  if (isBwEink) return 'difference';
   if (!isDarkMode) return 'multiply';
   const isDarkPage =
     !isFixedLayout || invertImgColorInDark || (format === 'PDF' && applyThemeToPDF);
@@ -2376,7 +2272,6 @@ export const applyFixedlayoutStyles = (
   // the background the book drew and, because a dark color scheme also swaps the
   // browser default text color, recolors text the book never colored (#5649).
   const appRendered = !format || FIXED_LAYOUT_FORMATS.has(format);
-  const isEink = viewSettings.isEink;
   const overrideColor = viewSettings.overrideColor!;
   const invertImgColorInDark = viewSettings.invertImgColorInDark!;
   const contrast = viewSettings.contrast ?? 100;
@@ -2416,7 +2311,6 @@ export const applyFixedlayoutStyles = (
       position: relative;
       ${appRendered ? 'background-color: var(--theme-bg-color);' : ''}
     }
-    ${isEink ? getEinkSelectionStyles() : ''}
     #canvas {
       display: inline-block;
       width: fit-content;

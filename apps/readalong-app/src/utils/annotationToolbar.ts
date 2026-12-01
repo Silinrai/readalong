@@ -1,6 +1,5 @@
 import type { AnnotationToolType } from '@/types/annotator';
 import { BookFormat, FIXED_LAYOUT_FORMATS } from '@/types/book';
-import { SHOW_TRANSLATION } from '@/readalong/features';
 
 // Proofread rewrites the rendered text through the content transformers, which
 // every reflowable format runs (Markdown wires the same pipeline in utils/md.ts
@@ -19,10 +18,8 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
   'annotate',
   'search',
   'dictionary',
-  'contextdictionary',
   'systemdictionary',
   'vocabulary',
-  'translate',
   'tts',
   'proofread',
   'share',
@@ -33,8 +30,7 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
 // 'share' starts hidden in the Available tray per the #4014 design, and
 // 'copylink' is opt-in the same way (#5452) — a niche action most readers
 // never need, reachable by adding it in Customize Toolbar. So is
-// 'contextdictionary', which asks the AI alone and spends the user's tokens
-// (#7497), and 'systemdictionary', which hands the word to the OS Look Up
+// 'systemdictionary', which hands the word to the OS Look Up
 // while Dictionary keeps the in-app dictionaries (#6728), and 'vocabulary', which
 // saves the word to the vocabulary list without opening the dictionary.
 export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
@@ -43,7 +39,6 @@ export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
   'annotate',
   'search',
   'dictionary',
-  'translate',
   'tts',
   'proofread',
 ];
@@ -65,11 +60,8 @@ const sanitize = (items: AnnotationToolType[] | undefined): AnnotationToolType[]
 
 // Share needs a share sheet, and the system dictionary tool the macOS, iOS or
 // Android handoff: elsewhere neither is offered.
-// Readalong hides translation (see readalong/features.ts).
 const isOffered = (type: AnnotationToolType, canShare: boolean, canLookUpSystem: boolean) =>
-  (canShare || type !== 'share') &&
-  (canLookUpSystem || type !== 'systemdictionary') &&
-  (SHOW_TRANSLATION || type !== 'translate');
+  (canShare || type !== 'share') && (canLookUpSystem || type !== 'systemdictionary');
 
 // Visible tools to render in the live selection toolbar, in order.
 export const getToolbarToolTypes = (

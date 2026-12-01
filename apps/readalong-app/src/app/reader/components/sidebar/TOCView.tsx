@@ -25,7 +25,6 @@ import {
   getScreenPageInfo,
   usesScreenPages,
 } from '../../utils/screenPages';
-import { useTextTranslation } from '../../hooks/useTextTranslation';
 import {
   buildTOCDisplayItems,
   CurrentPositionRow,
@@ -112,7 +111,6 @@ const TOCView: React.FC<{
   const { sideBarBookKey, isSideBarVisible } = useSidebarStore();
   const progress = useBookProgress(bookKey);
   const viewSettings = getViewSettings(bookKey);
-  const isEink = !!viewSettings?.isEink;
 
   // Fixed-layout formats that can render pages (PDF) unfold page thumbnails
   // under each TOC item, unless the reader turned them off for this book.
@@ -228,8 +226,6 @@ const TOCView: React.FC<{
   const handleScrollerRef = useCallback((el: HTMLElement | Window | null) => {
     setScroller(el instanceof HTMLElement ? el : null);
   }, []);
-
-  useTextTranslation(bookKey, containerRef.current, false, 'translation-target-toc');
 
   useEffect(() => {
     const updateHeight = () => {
@@ -430,7 +426,7 @@ const TOCView: React.FC<{
     // fix is impossible because scrollTo({ behavior: 'smooth' }) overrides
     // CSS scroll-behavior and is not a CSS transition.
     const distance = Math.abs(idx - visibleCenterRef.current);
-    const behavior = isEink || distance > 16 ? 'auto' : 'smooth';
+    const behavior = distance > 16 ? 'auto' : 'smooth';
     virtuosoRef.current?.scrollToIndex({ index: idx, align: 'center', behavior });
     // When the current volume auto-expands on open, the list grows by dozens of
     // rows in this same commit. Virtuoso scrolls before measuring the new rows,
@@ -442,7 +438,7 @@ const TOCView: React.FC<{
       });
     }
     pendingScrollRef.current = false;
-  }, [displayItems, activeHref, currentPage, isSideBarVisible, isEink]);
+  }, [displayItems, activeHref, currentPage, isSideBarVisible]);
 
   return (
     <div ref={containerRef} className='toc-list rounded-sm'>

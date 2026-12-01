@@ -21,7 +21,7 @@ const NotebookTransitionAlert: React.FC<NotebookTransitionAlertProps> = ({
       role='alertdialog'
       aria-modal='true'
       aria-labelledby='notebook-save-failed-title'
-      className='modal-box eink-bordered bg-base-100 flex max-w-lg flex-col gap-4'
+      className='modal-box bg-base-100 flex max-w-lg flex-col gap-4'
     >
       <div className='flex flex-col gap-1'>
         <h2 id='notebook-save-failed-title' className='text-base font-semibold'>
@@ -34,10 +34,10 @@ const NotebookTransitionAlert: React.FC<NotebookTransitionAlertProps> = ({
         </p>
       </div>
       <div className='flex flex-wrap items-center justify-end gap-2' dir='ltr'>
-        <button type='button' className='eink-bordered btn btn-ghost btn-sm' onClick={onKeepOpen}>
+        <button type='button' className='btn btn-ghost btn-sm' onClick={onKeepOpen}>
           {_('Keep open')}
         </button>
-        <button type='button' className='eink-bordered btn btn-ghost btn-sm' onClick={onCopy}>
+        <button type='button' className='btn btn-ghost btn-sm' onClick={onCopy}>
           {_('Copy draft')}
         </button>
         <button type='button' className='btn btn-warning btn-sm' onClick={onDiscard}>

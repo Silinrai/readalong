@@ -4,13 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import LibraryEmptyState from '@/app/library/components/LibraryEmptyState';
 
-// Readalong: this feature uses the upstream account, which the fork switches
-// off; these tests keep checking how it works when it is on.
-vi.mock('@/readalong/upstream', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/upstream')>()),
-  UPSTREAM_ONLINE: true,
-}));
-
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string, options?: Record<string, string | number>) => {
     if (!options) return key;
@@ -45,17 +38,6 @@ afterEach(() => {
 });
 
 describe('LibraryEmptyState', () => {
-  it('renders title, desktop description, and both CTAs when logged out on desktop', () => {
-    useEnvMock.mockReturnValue({ appService: { isMobile: false } });
-    useAuthMock.mockReturnValue({ user: null });
-    render(<LibraryEmptyState onImport={vi.fn()} />);
-
-    expect(screen.getByRole('heading', { name: 'Start your library' })).toBeTruthy();
-    expect(screen.getByText(/drop a book anywhere on this window/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Import Books' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sign in to sync your library' })).toBeTruthy();
-  });
-
   it('renders mobile description (no drag-drop language) when appService.isMobile', () => {
     useEnvMock.mockReturnValue({ appService: { isMobile: true } });
     useAuthMock.mockReturnValue({ user: null });

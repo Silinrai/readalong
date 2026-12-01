@@ -129,7 +129,7 @@ const CustomTTSServiceEditor: React.FC<CustomTTSServiceEditorProps> = ({ service
     onBack();
   };
 
-  const inputClass = 'input input-sm eink-bordered w-full';
+  const inputClass = 'input input-sm w-full';
 
   return (
     <div className='my-4 w-full space-y-6'>
@@ -211,7 +211,7 @@ const CustomTTSServiceEditor: React.FC<CustomTTSServiceEditorProps> = ({ service
         <Field id='tts-instructions' label={_('Instructions')}>
           <textarea
             id='tts-instructions'
-            className='textarea textarea-sm eink-bordered w-full'
+            className='textarea textarea-sm w-full'
             rows={3}
             value={draft.instructions ?? ''}
             onChange={(e) => update({ instructions: e.target.value })}
@@ -251,7 +251,7 @@ const CustomTTSServiceEditor: React.FC<CustomTTSServiceEditorProps> = ({ service
         <div className='flex justify-end gap-2'>
           <button
             type='button'
-            className='btn btn-ghost btn-sm eink-bordered'
+            className='btn btn-ghost btn-sm'
             onClick={handleTest}
             disabled={!canSave || testing}
           >

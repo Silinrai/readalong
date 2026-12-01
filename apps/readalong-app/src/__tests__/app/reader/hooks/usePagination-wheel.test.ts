@@ -88,22 +88,6 @@ describe('usePagination mouse wheel direction (#6439)', () => {
     expect(view.next).toHaveBeenCalledTimes(1);
     expect(view.prev).not.toHaveBeenCalled();
   });
-
-  test('wheel down turns to the previous page when reversed', async () => {
-    h.settingsState.settings = { hardwarePageTurner: undefined, reverseWheelPaging: true };
-    const { view, wheel } = setup();
-    await wheel(100);
-    expect(view.prev).toHaveBeenCalledTimes(1);
-    expect(view.next).not.toHaveBeenCalled();
-  });
-
-  test('wheel up turns to the next page when reversed', async () => {
-    h.settingsState.settings = { hardwarePageTurner: undefined, reverseWheelPaging: true };
-    const { view, wheel } = setup();
-    await wheel(-100);
-    expect(view.next).toHaveBeenCalledTimes(1);
-    expect(view.prev).not.toHaveBeenCalled();
-  });
 });
 
 describe('usePagination mouse wheel on a fit-width PDF page (#6552)', () => {

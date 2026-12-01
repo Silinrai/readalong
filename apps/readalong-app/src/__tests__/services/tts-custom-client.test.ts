@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }));
-vi.mock('@/services/ai/utils/httpFetch', () => ({ getAIFetch: () => fetchMock }));
+vi.mock('@/services/tts/providers/httpFetch', () => ({ getHttpFetch: () => fetchMock }));
 
 // Enter the BufferedTTSClient <-> constants import cycle where the app does.
 import '@/services/environment';

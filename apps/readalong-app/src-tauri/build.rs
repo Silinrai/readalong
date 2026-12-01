@@ -1,15 +1,10 @@
 use std::{
     env, fs,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 fn main() {
-    println!("cargo:rerun-if-changed=../extensions/windows-thumbnail/src");
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    if target_os == "windows" {
-        build_windows_thumbnail();
-    }
     if target_os == "android" {
         // The APK ships the library stripped (see gen/android/app/build.gradle.kts),
         // so Sentry symbolicates Rust panics from the debug files CI uploads. It
@@ -44,8 +39,6 @@ fn main() {
             "is_updater_disabled",
             "allow_paths_in_scopes",
             "optimize_cover_thumbnails",
-            "get_explorer_thumbnails_enabled",
-            "set_explorer_thumbnails_enabled",
             "read_dir",
             "write_backup_zip",
             "extract_backup_zip",
@@ -62,29 +55,8 @@ fn main() {
             "set_traffic_lights",
             "set_window_title",
             "show_lookup_popover",
-            "update_book_presence",
-            "clear_book_presence",
-            "clip_url",
-            "open_web_browser",
-            "fetch_web_browser_resource",
             "get_media_proxy_base",
             "get_media_file_url",
-            "set_web_browser_status",
-            "extract_web_browser_archive",
-            "spawn_fresh_browser",
-            "verify_update_signature",
-            "install_nightly_update",
-            "localsend_start",
-            "localsend_stop",
-            "localsend_get_status",
-            "localsend_list_devices",
-            "localsend_announce",
-            "localsend_set_discoverable",
-            "localsend_is_alive",
-            "localsend_respond",
-            "localsend_cancel_receive",
-            "localsend_send_files",
-            "localsend_cancel_send",
         ]),
     ))
     .expect("failed to run tauri-build");
@@ -192,58 +164,4 @@ fn read_env_value(path: &Path, key: &str) -> Option<String> {
         }
     }
     None
-}
-
-fn build_windows_thumbnail() {
-    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    let dll_crate_dir = manifest_dir
-        .join("..")
-        .join("extensions")
-        .join("windows-thumbnail");
-    let dll_crate_manifest = dll_crate_dir.join("Cargo.toml");
-    let profile = env::var("PROFILE").unwrap_or_else(|_| "debug".into());
-
-    let mut cmd = Command::new(env::var("CARGO").unwrap_or("cargo".into()));
-    cmd.arg("build")
-        .arg("--package")
-        .arg("windows_thumbnail")
-        .arg("--manifest-path")
-        .arg(&dll_crate_manifest);
-
-    if profile == "release" {
-        cmd.arg("--release");
-    }
-
-    let target_triple = env::var("TARGET").unwrap_or_default();
-    let host_triple = env::var("HOST").unwrap_or_default();
-    if !target_triple.is_empty() && target_triple != host_triple {
-        cmd.arg("--target").arg(&target_triple);
-    }
-
-    let status = cmd
-        .status()
-        .expect("Failed to run cargo build for windows_thumbnail");
-    if !status.success() {
-        panic!("Failed to build windows_thumbnail DLL");
-    }
-
-    let dll_name = "windows_thumbnail.dll";
-    let candidate_paths = [
-        dll_crate_dir.join("target").join(&profile).join(dll_name),
-        dll_crate_dir
-            .join("target")
-            .join(&target_triple)
-            .join(&profile)
-            .join(dll_name),
-    ];
-
-    let dll_src = candidate_paths
-        .iter()
-        .find(|p| p.exists())
-        .expect("Failed to find built windows_thumbnail DLL");
-
-    let dll_dest = &dll_crate_dir.join("target").join(dll_name);
-
-    fs::copy(dll_src, dll_dest).expect("Failed to copy windows_thumbnail DLL");
-    println!("cargo:rerun-if-changed={}", dll_dest.display());
 }

@@ -46,7 +46,7 @@ const ZoomControls: React.FC<ZoomControlsProps> = ({
     >
       <button
         onClick={onClose}
-        className='eink-bordered flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
+        className='flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
         aria-label={_('Close')}
         title={_('Close')}
       >
@@ -56,7 +56,7 @@ const ZoomControls: React.FC<ZoomControlsProps> = ({
       {onSave && (
         <button
           onClick={onSave}
-          className='eink-bordered flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
+          className='flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
           aria-label={canShare ? _('Share Image') : _('Save Image')}
           title={canShare ? _('Share Image') : _('Save Image')}
         >
@@ -70,7 +70,7 @@ const ZoomControls: React.FC<ZoomControlsProps> = ({
 
       <button
         onClick={onZoomIn}
-        className='eink-bordered flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
+        className='flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
         aria-label={_('Zoom In')}
         title={_('Zoom In')}
       >
@@ -79,7 +79,7 @@ const ZoomControls: React.FC<ZoomControlsProps> = ({
 
       <button
         onClick={onZoomOut}
-        className='eink-bordered flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
+        className='flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
         aria-label={_('Zoom Out')}
         title={_('Zoom Out')}
       >
@@ -88,7 +88,7 @@ const ZoomControls: React.FC<ZoomControlsProps> = ({
 
       <button
         onClick={onReset}
-        className='eink-bordered flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
+        className='flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 transition-colors hover:bg-black/70'
         aria-label={_('Reset Zoom')}
         title={_('Reset Zoom')}
       >

@@ -61,10 +61,8 @@ const ToolButton = ({
     className={clsx(
       'flex h-12 min-w-11 flex-1 items-center justify-center rounded-xl',
       'focus-visible:ring-base-content/20 outline-none focus-visible:ring-2',
-      'eink:focus-visible:outline eink:focus-visible:outline-2',
-      active
-        ? 'text-primary eink:text-base-content eink:bg-base-300'
-        : 'text-base-content/80 hover:bg-base-content/5',
+      '',
+      active ? 'text-primary' : 'text-base-content/80 hover:bg-base-content/5',
     )}
   >
     {children}
@@ -127,10 +125,7 @@ export const ReadalongBottomBar: React.FC<Props> = ({
   return (
     <div
       ref={barRef}
-      className={clsx(
-        'not-eink:bg-base-200 eink:bg-base-100 eink:border-base-content eink:border-t',
-        'z-30 mt-auto flex w-full flex-col px-2',
-      )}
+      className={clsx('bg-base-200', 'z-30 mt-auto flex w-full flex-col px-2')}
       style={{
         paddingBottom: appService?.isAndroidApp
           ? 'env(safe-area-inset-bottom)'

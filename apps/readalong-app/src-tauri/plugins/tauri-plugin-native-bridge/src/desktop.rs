@@ -78,10 +78,6 @@ impl<R: Runtime> NativeBridge<R> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
-    pub fn set_multicast_lock(&self, _payload: MulticastLockRequest) -> crate::Result<()> {
-        Err(crate::Error::UnsupportedPlatformError)
-    }
-
     pub fn set_selection_suppressed(
         &self,
         _payload: SetSelectionSuppressedRequest,
@@ -181,6 +177,17 @@ impl<R: Runtime> NativeBridge<R> {
         &self,
         _payload: SetScreenBrightnessRequest,
     ) -> crate::Result<SetScreenBrightnessResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub fn google_authorize(
+        &self,
+        _payload: GoogleAuthorizeRequest,
+    ) -> crate::Result<GoogleAuthorizeResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub fn google_clear_token(&self, _payload: GoogleClearTokenRequest) -> crate::Result<()> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
@@ -379,33 +386,6 @@ impl<R: Runtime> NativeBridge<R> {
                 error: Some(err.to_string()),
             }),
         }
-    }
-
-    /// Desktop has its own URL-clip path (`src/clip_url.rs` spawns a
-    /// hidden `WebviewWindow` and listens on `127.0.0.1`). The plugin
-    /// branch is mobile-only — if anyone calls into it from desktop,
-    /// surface that mistake instead of silently returning empty HTML.
-    pub fn clip_url(&self, _payload: ClipUrlRequest) -> crate::Result<ClipUrlResponse> {
-        Err(crate::Error::NativeBridgeError(
-            "clip_url plugin is mobile-only; desktop callers should invoke the top-level command"
-                .to_string(),
-        ))
-    }
-
-    pub fn open_web_browser(
-        &self,
-        _payload: WebBrowserRequest,
-    ) -> crate::Result<WebBrowserResponse> {
-        Err(crate::Error::NativeBridgeError(
-            "open_web_browser plugin is mobile-only; desktop callers should invoke the top-level command"
-                .to_string(),
-        ))
-    }
-
-    pub fn set_web_browser_status(&self, _payload: WebBrowserStatusRequest) -> crate::Result<()> {
-        Err(crate::Error::NativeBridgeError(
-            "set_web_browser_status plugin is mobile-only".to_string(),
-        ))
     }
 
     /// Share-Extension clip files only exist in the iOS App Group

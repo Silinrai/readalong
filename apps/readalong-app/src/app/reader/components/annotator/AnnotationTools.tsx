@@ -5,13 +5,11 @@ import { FiLink } from 'react-icons/fi';
 import { FiShare } from 'react-icons/fi';
 import { FiImage } from 'react-icons/fi';
 import { PiHighlighterFill } from 'react-icons/pi';
-import { LuBookA, LuBookOpenText, LuBookPlus, LuSparkles } from 'react-icons/lu';
+import { LuBookA, LuBookOpenText, LuBookPlus } from 'react-icons/lu';
 import { BsPencilSquare } from 'react-icons/bs';
-import { BsTranslate } from 'react-icons/bs';
 import { FaHeadphones } from 'react-icons/fa6';
 import { IoIosBuild } from 'react-icons/io';
 import { AnnotationToolType } from '@/types/annotator';
-import { SHOW_TRANSLATION } from '@/readalong/features';
 import { stubTranslation as _ } from '@/utils/misc';
 
 type AnnotationToolButton = {
@@ -80,12 +78,6 @@ export const annotationToolButtons = createAnnotationToolButtons([
     quickAction: true,
   },
   {
-    type: 'contextdictionary',
-    label: _('Context Dictionary'),
-    tooltip: _('Look up text in the context dictionary after selection'),
-    Icon: LuSparkles,
-  },
-  {
     type: 'systemdictionary',
     label: _('System Dictionary'),
     tooltip: _('Look up text in the system dictionary after selection'),
@@ -96,13 +88,6 @@ export const annotationToolButtons = createAnnotationToolButtons([
     label: _('Add to Vocabulary'),
     tooltip: _('Add the selected word to the vocabulary list'),
     Icon: LuBookPlus,
-  },
-  {
-    type: 'translate',
-    label: _('Translate'),
-    tooltip: _('Translate text after selection'),
-    Icon: BsTranslate,
-    quickAction: true,
   },
   {
     type: 'tts',
@@ -133,5 +118,5 @@ export const annotationToolButtons = createAnnotationToolButtons([
 ]);
 
 export const annotationToolQuickActions = annotationToolButtons.filter(
-  (button) => button.quickAction && (SHOW_TRANSLATION || button.type !== 'translate'),
+  (button) => button.quickAction,
 );

@@ -469,7 +469,7 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
               : _('Manage the local recording paired with this ebook.')
           }
         />
-        <div className='eink-bordered border-base-200 bg-base-100 mb-5 rounded-lg border'>
+        <div className='border-base-200 bg-base-100 mb-5 rounded-lg border'>
           <div className='flex min-h-14 items-center gap-3 px-4 py-3'>
             <span className='bg-base-200 flex h-9 w-9 shrink-0 items-center justify-center rounded-full'>
               {streamedFrom ? (
@@ -497,7 +497,7 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
           </div>
         </div>
         {confirmRemove ? (
-          <div className='eink-bordered border-error/50 bg-base-100 mb-5 rounded-lg border p-4'>
+          <div className='border-error/50 bg-base-100 mb-5 rounded-lg border p-4'>
             <p className='font-medium'>
               {streamedFrom
                 ? _('Unpair this audiobook?')
@@ -556,7 +556,7 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
         onClick={prepareSelectedFiles}
         disabled={busy}
         className={clsx(
-          'eink-bordered group flex min-h-28 w-full flex-col items-center justify-center gap-3',
+          'group flex min-h-28 w-full flex-col items-center justify-center gap-3',
           'border-base-200 bg-base-100 rounded-lg border px-6 py-5',
           'hover:border-base-300 hover:bg-base-200/60 transition-colors duration-150',
           'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
@@ -574,7 +574,7 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
           onClick={() => setStep('abs')}
           disabled={busy}
           className={clsx(
-            'eink-bordered group mt-4 flex min-h-28 w-full flex-col items-center justify-center gap-3',
+            'group mt-4 flex min-h-28 w-full flex-col items-center justify-center gap-3',
             'border-base-200 bg-base-100 rounded-lg border px-6 py-5',
             'hover:border-base-300 hover:bg-base-200/60 transition-colors duration-150',
             'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
@@ -608,11 +608,11 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
           book: book?.title ?? _('this ebook'),
         })}
       />
-      <div className='eink-bordered border-base-200 bg-base-100 mb-5 overflow-hidden rounded-lg border'>
+      <div className='border-base-200 bg-base-100 mb-5 overflow-hidden rounded-lg border'>
         <div className='border-base-200 border-b p-2'>
           <input
             type='search'
-            className='input input-sm eink-bordered w-full border-transparent'
+            className='input input-sm w-full border-transparent'
             aria-label={_('Search audiobooks')}
             placeholder={_('Search audiobooks')}
             value={absQuery}
@@ -653,11 +653,7 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
         </div>
       </div>
       <WizardActions>
-        <button
-          className='btn btn-ghost eink-bordered'
-          disabled={busy}
-          onClick={() => setStep('select')}
-        >
+        <button className='btn btn-ghost' disabled={busy} onClick={() => setStep('select')}>
           {_('Back')}
         </button>
       </WizardActions>
@@ -673,7 +669,7 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
           'Choose one known match. Readalong will map the remaining chapters sequentially from it.',
         )}
       />
-      <div className='eink-bordered border-base-200 bg-base-100 divide-base-200 mb-5 rounded-lg border divide-y'>
+      <div className='border-base-200 bg-base-100 divide-base-200 mb-5 rounded-lg border divide-y'>
         <div className='flex min-h-16 flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between'>
           <label className='font-medium' htmlFor='audiobook-ebook-anchor'>
             {_('Ebook chapter')}
@@ -792,7 +788,7 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
           )}
         </p>
       )}
-      <div className='eink-bordered border-base-200 bg-base-100 divide-base-200 mb-5 rounded-lg border divide-y'>
+      <div className='border-base-200 bg-base-100 divide-base-200 mb-5 rounded-lg border divide-y'>
         {ebookChapters.map((chapter) => {
           const mappedId = mappings[chapter.id] ?? '';
           const mappedAudio = audioChapterById.get(mappedId);
@@ -908,7 +904,7 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
         )}
         {error && (
           <div
-            className='eink-bordered border-error/50 bg-base-100 text-error mb-4 rounded-lg border px-4 py-3'
+            className='border-error/50 bg-base-100 text-error mb-4 rounded-lg border px-4 py-3'
             role='alert'
           >
             {error}

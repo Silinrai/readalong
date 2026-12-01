@@ -19,7 +19,6 @@ describe('view settings defaults', () => {
       fs: {} as FileSystem,
       isDesktopApp,
       isMobile,
-      isEink: false,
       isAppDataSandbox: false,
     });
     expect(settings.spreadMode).toBe(spread);
@@ -38,7 +37,6 @@ describe('view settings defaults', () => {
       fs,
       isMobile: false,
       isDesktopApp: true,
-      isEink: false,
       isAppDataSandbox: false,
     });
     const settings = { globalViewSettings } as SystemSettings;

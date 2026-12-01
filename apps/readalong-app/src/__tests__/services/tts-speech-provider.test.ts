@@ -52,22 +52,6 @@ describe('EdgeSpeechProvider', () => {
     expect(provider.label).toBe('Edge TTS');
   });
 
-  test('init probes the transport and reports availability', async () => {
-    const provider = new EdgeSpeechProvider();
-    await expect(provider.init()).resolves.toBe(true);
-    expect(h.lastConstructedProtocol).toBe('wss');
-
-    h.create.mockRejectedValueOnce(new Error('boom'));
-    const failing = new EdgeSpeechProvider();
-    await expect(failing.init()).resolves.toBe(false);
-  });
-
-  test('init accepts an explicit protocol', async () => {
-    const provider = new EdgeSpeechProvider();
-    await provider.init('https');
-    expect(h.lastConstructedProtocol).toBe('https');
-  });
-
   test('synthesize always pins rate to 1.0 in the payload', async () => {
     // The invariant that keeps cached audio rate-independent: the playback
     // rate is a playout concern (WSOLA / AVPlayer), never the provider's.

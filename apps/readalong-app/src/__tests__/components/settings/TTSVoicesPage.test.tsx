@@ -113,8 +113,6 @@ const renderPage = (props: Partial<React.ComponentProps<typeof TTSVoicesPage>> =
       bookKey={null}
       onBack={vi.fn()}
       onDefaultChange={onDefaultChange}
-      initialSection=''
-      onLeave={vi.fn()}
       {...props}
     />,
   );
@@ -147,15 +145,6 @@ describe('TTSVoicesPage', () => {
     expect(TTSUtils.getDefaultVoice('en')?.voiceId).toBe('en-GB-RyanNeural');
   });
 
-  it('a voice the plan lacks can be previewed but leads to the plans to be chosen', async () => {
-    renderPage();
-    fireEvent.click(await screen.findByText('Ethan'));
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/user/));
-    expect(TTSUtils.getDefaultVoice('en')).toBeNull();
-    fireEvent.click(screen.getByLabelText('Preview Ethan'));
-    await waitFor(() => expect(state.play).toHaveBeenCalled());
-  });
-
   it('from the library, a preview reads a sample in the voice’s own language', async () => {
     renderPage();
     fireEvent.click(await screen.findByLabelText('Preview Ryan'));
@@ -184,16 +173,6 @@ describe('TTSVoicesPage', () => {
       lang: 'en',
       text: 'Call me Ishmael. Some years ago, never mind how long precisely, I went to sea.',
     });
-  });
-
-  it('a signed-out reader is sent to sign in to preview Readalong Voice, not other engines', async () => {
-    state.user = null;
-    renderPage();
-    fireEvent.click(await screen.findByLabelText('Preview Heart'));
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/auth/));
-    expect(state.play).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText('Preview Ryan'));
-    await waitFor(() => expect(state.play).toHaveBeenCalled());
   });
 
   it('lists every engine at first; the engine picker narrows the list to one', async () => {
@@ -277,21 +256,5 @@ describe('TTSVoicesPage', () => {
     pickEngine('Readalong Voice');
     expect(screen.getByText('Ethan')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true');
-  });
-
-  it('reports the engine on show when it leaves, and starts on the one it is given', async () => {
-    const onLeave = vi.fn();
-    renderPage({ onLeave });
-    await screen.findByText('Heart');
-    pickEngine('Readalong Voice');
-    const shown = engineSelect().value;
-    fireEvent.click(screen.getByText('Ethan'));
-    expect(onLeave).toHaveBeenCalledWith(shown);
-    cleanup();
-
-    renderPage({ initialSection: shown });
-    expect(await screen.findByText('Heart')).toBeTruthy();
-    expect(screen.queryByText('Ryan')).toBeNull();
-    expect(engineSelect().selectedOptions[0]!.text).toBe('Readalong Voice');
   });
 });

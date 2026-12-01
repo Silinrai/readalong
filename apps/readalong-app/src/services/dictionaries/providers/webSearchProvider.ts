@@ -45,7 +45,7 @@ export const createWebSearchProvider = ({
     hgroup.append(h1);
     const sub = document.createElement('p');
     sub.textContent = template.name;
-    sub.className = 'text-sm italic not-eink:opacity-75';
+    sub.className = 'text-sm italic opacity-75';
     hgroup.append(sub);
     ctx.container.append(hgroup);
 
@@ -62,8 +62,7 @@ export const createWebSearchProvider = ({
     // through `openUrl`. iOS WebView's _blank handling fails otherwise.
     if (!isTauri) link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.className =
-      'btn btn-sm btn-primary normal-case text-primary-content not-eink:no-underline';
+    link.className = 'btn btn-sm btn-primary normal-case text-primary-content no-underline';
     // `stubTranslation` is just an extraction marker — the runtime value is
     // the key itself. We interpolate the provider name manually.
     link.textContent = _('Open in {{name}}').replace('{{name}}', template.name);

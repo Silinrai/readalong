@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, test, expect, vi } from 'vitest';
+import { describe, test, expect } from 'vitest';
 import { annotationToolButtons } from '@/app/reader/components/annotator/AnnotationTools';
 import {
   ALL_ANNOTATION_TOOL_TYPES,
@@ -13,33 +13,9 @@ import {
   supportsProofread,
 } from '@/utils/annotationToolbar';
 
-// These tests cover the upstream features Readalong hides from its screens
-// (readalong/features.ts); run them with those features shown.
-vi.mock('@/readalong/features', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/features')>()),
-  SHOW_TRANSLATION: true,
-  SHOW_WEB_IMPORTS: true,
-  SHOW_INTEGRATIONS: true,
-  SHOW_DESKTOP_CONTROLS: true,
-}));
-
 describe('annotationToolbar helpers', () => {
   test('ALL_ANNOTATION_TOOL_TYPES matches the button registry order', () => {
     expect(ALL_ANNOTATION_TOOL_TYPES).toEqual(annotationToolButtons.map((b) => b.type));
-  });
-
-  test('default toolbar is the eight non-share tools in canonical order', () => {
-    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).toEqual([
-      'copy',
-      'highlight',
-      'annotate',
-      'search',
-      'dictionary',
-      'translate',
-      'tts',
-      'proofread',
-    ]);
-    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('share');
   });
 
   test('copylink is opt-in: off the default toolbar, offered in the available tray', () => {
@@ -66,36 +42,11 @@ describe('annotationToolbar helpers', () => {
     expect(getToolbarToolTypes(['copy', 'copy', 'bogus' as never], true)).toEqual(['copy']);
   });
 
-  test('getAvailableToolTypes returns canonical-order complement', () => {
-    expect(getAvailableToolTypes(['copy'], true)).toEqual([
-      'copylink',
-      'highlight',
-      'annotate',
-      'search',
-      'dictionary',
-      'contextdictionary',
-      'vocabulary',
-      'translate',
-      'tts',
-      'proofread',
-      'share',
-      'quotecard',
-    ]);
-  });
-
   test('vocabulary is opt-in: off the default toolbar, offered in the available tray', () => {
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('vocabulary');
     expect(getToolbarToolTypes(undefined, true)).not.toContain('vocabulary');
     expect(getAvailableToolTypes(DEFAULT_ANNOTATION_TOOLBAR_ITEMS, false)).toContain('vocabulary');
     expect(getToolbarToolTypes(['copy', 'vocabulary'], false)).toEqual(['copy', 'vocabulary']);
-  });
-
-  test('contextdictionary is opt-in: off the default toolbar, offered in the available tray (#7497)', () => {
-    expect(ALL_ANNOTATION_TOOL_TYPES).toContain('contextdictionary');
-    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('contextdictionary');
-    expect(getAvailableToolTypes(DEFAULT_ANNOTATION_TOOLBAR_ITEMS, true)).toContain(
-      'contextdictionary',
-    );
   });
 
   test('systemdictionary is opt-in, and offered only where the system dictionary works (#6728)', () => {

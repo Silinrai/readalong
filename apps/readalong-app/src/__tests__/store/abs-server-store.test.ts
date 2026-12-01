@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { findABSServerById, isAbsBookOrphaned, useABSServerStore } from '@/store/absServerStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { computeAbsServerContentId } from '@/services/sync/adapters/absServer';
+import { computeAbsServerContentId } from '@/services/audiobookshelf/contentId';
 import { makeAbsFilePath } from '@/utils/audiobook';
 import type { ABSServer } from '@/types/audiobookshelf';
 import type { Book } from '@/types/book';
@@ -75,48 +75,6 @@ describe('absServerStore', () => {
     addServer({ name: 'Home', url: 'http://abs.local' });
     expect(getAvailableServers()).toHaveLength(1);
     expect(useABSServerStore.getState().servers).toHaveLength(1);
-  });
-
-  it('applyRemoteServer preserves local credentials when remote arrives without them', () => {
-    const { addServer, applyRemoteServer } = useABSServerStore.getState();
-    const local = addServer({
-      name: 'Home',
-      url: 'http://abs.local',
-      username: 'u',
-      password: 'p',
-      accessToken: 'a',
-      refreshToken: 'r',
-    });
-    applyRemoteServer({
-      id: local.contentId!,
-      contentId: local.contentId,
-      name: 'Home2',
-      url: 'http://abs.local',
-    });
-    const merged = useABSServerStore.getState().findByContentId(local.contentId!);
-    expect(merged?.name).toBe('Home2');
-    expect(merged?.username).toBe('u');
-    expect(merged?.accessToken).toBe('a');
-  });
-
-  it('applyRemoteServer never changes an existing server id, and keeps lastSyncedAt', () => {
-    const { addServer, updateServer, applyRemoteServer } = useABSServerStore.getState();
-    const local = addServer({ name: 'Home', url: 'http://abs.local' });
-    updateServer(local.id, { lastSyncedAt: 4242 });
-
-    // A remote row whose replica_id-derived id disagrees with the local one
-    // (a pre-fix device, or any future id scheme change): taking it would
-    // orphan and duplicate every book this server materialized.
-    applyRemoteServer({
-      id: 'some-other-id',
-      contentId: local.contentId,
-      name: 'Home',
-      url: 'http://abs.local',
-    });
-
-    const merged = useABSServerStore.getState().findByContentId(local.contentId!);
-    expect(merged?.id).toBe(local.id);
-    expect(merged?.lastSyncedAt).toBe(4242);
   });
 
   it('removeServer soft-deletes and getAvailableServers filters tombstones', () => {

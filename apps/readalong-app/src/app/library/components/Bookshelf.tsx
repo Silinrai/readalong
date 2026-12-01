@@ -72,7 +72,6 @@ import { MIMETYPES, EXTS } from '@/libs/document';
 import { makeSafeFilename } from '@/utils/misc';
 import { md5Fingerprint } from '@/utils/md5';
 import { isTauriAppPlatform } from '@/services/environment';
-import { isLocalSendEnabled } from '@/services/localsend/devicePrefs';
 import { splitLibraryOpenIds } from '@/utils/audiobook';
 
 import { useSpatialNavigation } from '../hooks/useSpatialNavigation';
@@ -82,9 +81,7 @@ import ModalPortal from '@/components/ModalPortal';
 import BookshelfItem from './BookshelfItem';
 import { BookshelfDragDrop, BookshelfDragItem, type BookshelfDrop } from './BookshelfDragDrop';
 import SelectModeActions from './SelectModeActions';
-import ShareBookDialog from './ShareBookDialog';
 import { createCollectionPack, READALONG_PACK_MIME } from '@/services/pack/packService';
-import { useAuth } from '@/context/AuthContext';
 import GroupingModal from './GroupingModal';
 import TaggingModal from './TaggingModal';
 import SetStatusAlert from './SetStatusAlert';
@@ -115,7 +112,6 @@ interface BookshelfProps {
   handleSetSelectMode: (selectMode: boolean) => void;
   handleShowDetailsBook: (book: Book) => void;
   handleLibraryNavigation: (targetGroup: string, shelfId?: string) => void;
-  handlePushLibrary: () => Promise<void>;
   /** Direct (non-queued) downloads only; queue transfers are read from the store. */
   booksTransferProgress: { [key: string]: number };
   contentSearch: ContentSearchRequest | null;
@@ -140,7 +136,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   handleSetSelectMode,
   handleShowDetailsBook,
   handleLibraryNavigation,
-  handlePushLibrary,
   booksTransferProgress,
   contentSearch,
   onSearchContents,
@@ -564,7 +559,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
       const batch = books.slice(i, i + concurrency);
       await Promise.all(batch.map((book) => deleteBook(book, false)));
     }
-    handlePushLibrary();
     // Cancel already closed this run's alert, and a newer run owns the one
     // that may be open now.
     if (run !== deletionRunRef.current) return;
@@ -715,26 +709,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
         timeout: 2500,
       });
     }
-  };
-
-  const sendSelectedNearby = () => {
-    const ids = expandBookshelfSelection(getSelectedBooks(), sortedBookshelfItems);
-    const books = ids
-      .map((id) => filteredBooks.find((book) => book.hash === id))
-      .filter((book): book is Book => !!book);
-    if (books.length === 0) return;
-    setShowSelectModeActions(false);
-    handleSetSelectMode(false);
-
-    // Several books from one group travel as a .rbooks pack so the receiver
-    // restores the group; a single book is sent as itself.
-    const collectionName = books.length > 1 ? getCommonGroupName(books) : undefined;
-
-    eventDispatcher.dispatch('localsend-send-books', {
-      books,
-      asPack: !!collectionName,
-      collectionName,
-    });
   };
 
   // Readalong: send the selected books to the PC to be voiced (EPUBs only:
@@ -891,31 +865,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
       eventDispatcher.off('delete-books', handleDeleteBooksIntent);
     };
   }, []);
-
-  const { user } = useAuth();
-  const [shareDialogBook, setShareDialogBook] = useState<Book | null>(null);
-
-  useEffect(() => {
-    const handleShareIntent = (event: CustomEvent) => {
-      const book = (event.detail as { book?: Book } | undefined)?.book;
-      if (!book) return;
-      if (!user) {
-        // Logged-out users can't share their own files; route through the
-        // login flow instead. The /auth route preserves a return path.
-        eventDispatcher.dispatch('toast', {
-          type: 'info',
-          message: _('Sign in to share books'),
-          timeout: 2500,
-        });
-        return;
-      }
-      setShareDialogBook(book);
-    };
-    eventDispatcher.on('show-share-dialog', handleShareIntent);
-    return () => {
-      eventDispatcher.off('show-share-dialog', handleShareIntent);
-    };
-  }, [user, _]);
 
   // OverlayScrollbars + Virtuoso integration: Virtuoso manages its own
   // scroller; OverlayScrollbars wraps it for overlay scrollbar rendering.
@@ -1270,7 +1219,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           aria-label={_('Import Books')}
           aria-haspopup='menu'
           className={clsx(
-            'bookitem-main eink-bordered bg-base-100/50 hover:bg-base-300/50 flex aspect-28/41 w-full items-center justify-center rounded-sm',
+            'bookitem-main bg-base-100/50 hover:bg-base-300/50 flex aspect-28/41 w-full items-center justify-center rounded-sm',
             'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
           )}
           onClick={(event) => handleImportBooks(event.currentTarget)}
@@ -1299,8 +1248,8 @@ const Bookshelf: React.FC<BookshelfProps> = ({
             type='button'
             onClick={onSearchContents}
             className={clsx(
-              'eink-bordered border-base-200 bg-base-100 hover:border-base-300 hover:bg-base-300/40',
-              'text-base-content/80 hover:text-base-content not-eink:transition-colors',
+              'border-base-200 bg-base-100 hover:border-base-300 hover:bg-base-300/40',
+              'text-base-content/80 hover:text-base-content transition-colors',
               'flex h-9 items-center gap-2 rounded-lg border px-4 text-sm font-medium duration-150',
               'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
             )}
@@ -1338,8 +1287,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           >
             <BookshelfStream
               scrollKey={searchParams?.toString() ?? ''}
-              pageNavigation={!!settings.globalViewSettings?.isEink}
-              hidePageButtons={settings.hideBookshelfPageButtons}
               navigationBottomInset={
                 selectModeActionsHeight ||
                 (appService?.hasSafeAreaInset ? (safeAreaInsets?.bottom || 0) * 0.33 : 0)
@@ -1378,8 +1325,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
             !!appService &&
             (appService.isIOSApp || appService.isAndroidApp || appService.isMacOSApp)
           }
-          sendNearbyEnabled={isTauriAppPlatform() && isLocalSendEnabled()}
-          onSendNearby={sendSelectedNearby}
           canDownload={downloadableBooks.length + absOfflineBooks.length > 0}
           onOpen={openSelectedBooks}
           onGroup={groupSelectedBooks}
@@ -1463,11 +1408,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           onUpdateStatus={updateBooksStatus}
         />
       )}
-      <ShareBookDialog
-        isOpen={!!shareDialogBook}
-        book={shareDialogBook}
-        onClose={() => setShareDialogBook(null)}
-      />
     </div>
   );
 };

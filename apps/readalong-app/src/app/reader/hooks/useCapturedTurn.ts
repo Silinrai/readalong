@@ -64,11 +64,7 @@ const isPanningFixedLayout = (viewSettings: ViewSettings) =>
   viewSettings.zoomLevel > 100 || viewSettings.zoomMode !== 'fit-page';
 
 const canCaptureTurn = (viewSettings: ViewSettings) =>
-  isTauriAppPlatform() &&
-  !captureBroken &&
-  viewSettings.animated &&
-  !viewSettings.scrolled &&
-  !viewSettings.isEink;
+  isTauriAppPlatform() && !captureBroken && viewSettings.animated && !viewSettings.scrolled;
 
 /**
  * The turn style the captured-page pipeline should drive for this view, or

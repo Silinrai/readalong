@@ -5,7 +5,7 @@ import type { PageInfo, PairedAudiobook } from '@/types/book';
 import { SectionItem } from '@/libs/document';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { transformTTSSectionDocument } from './transformDoc';
-import { filterSSMLWithLang, parseSSMLMarks, truncateSSMLAfterMark } from '@/utils/ssml';
+import { parseSSMLMarks, truncateSSMLAfterMark } from '@/utils/ssml';
 import * as CFI from 'foliate-js/epubcfi.js';
 import { Overlayer } from 'foliate-js/overlayer.js';
 import { adjacentChunkAnchor } from 'foliate-js/section-chunks.js';
@@ -25,10 +25,8 @@ import { EdgeTTSClient } from './EdgeTTSClient';
 import { BufferedTTSClient } from './BufferedTTSClient';
 import { createBookTTSCacheStore } from './providers/bookCacheStore';
 import { CachingProvider } from './providers/cache';
-import { ReadalongVoiceProvider as ReadalongVoiceProvider } from './providers/readalong';
 import { OpenAICompatibleSpeechProvider } from './providers/openaiCompatible';
 import type { CustomTTSService } from '@/types/customTTS';
-import { getAccessToken, isCustomTTSAllowed } from '@/utils/access';
 import { SectionTimeline, TimelineSentence } from './SectionTimeline';
 import { estimateSentenceSeconds, hydrateProvisionalDurations } from './ttsDuration';
 import { DownloadableSentence, SectionEnumerator, TTSDownloader } from './TTSDownloader';
@@ -182,7 +180,6 @@ export class TTSController extends EventTarget {
   // The owning reader's book key, bound (and re-bound) by attachView; the
   // per-book TTS cache derives its book hash from it.
   bookKey?: string;
-  isAuthenticated: boolean = false;
   preprocessCallback?: (ssml: string) => Promise<string>;
   onSectionChange?: (sectionIndex: number) => Promise<void>;
   // When true, the speak loop pauses at the end of the current chapter/section
@@ -190,9 +187,6 @@ export class TTSController extends EventTarget {
   // "stop at end of chapter" sleep-timer mode. Gates only the loop's own
   // continuation (see forward()'s isAutoAdvance), never user navigation.
   stopAtChapterEnd: boolean = false;
-  // Word mode tints the sounding sentence under the spoken word. Off on e-ink:
-  // a translucent fill is a gray smear there and repaints every sentence.
-  sentenceTint: boolean = true;
   // Sentence-by-sentence mode (#5233): park on the next sentence after each
   // one instead of reading on. Like A-B repeat it steps by sentence mark, so a
   // paired audiobook (whose marks are chapters) ignores both.
@@ -295,8 +289,6 @@ export class TTSController extends EventTarget {
   ttsEdgeClient: EdgeTTSClient;
   // Readalong Voice (premium, Plus/Pro): never the default engine, only chosen
   // by picking one of its voices.
-  ttsReadalongClient: BufferedTTSClient;
-  #readalongProvider: ReadalongVoiceProvider;
   // The user's own OpenAI-compatible services (premium, BYOK): like Readalong
   // Voice, never the default engine, only chosen by picking one of its voices.
   ttsCustomClient: BufferedTTSClient;
@@ -307,10 +299,8 @@ export class TTSController extends EventTarget {
   ttsMediaOverlayClient: MediaOverlayClient;
   ttsWebVoices: TTSVoice[] = [];
   ttsEdgeVoices: TTSVoice[] = [];
-  ttsReadalongVoices: TTSVoice[] = [];
   ttsCustomVoices: TTSVoice[] = [];
   ttsNativeVoices: TTSVoice[] = [];
-  ttsTargetLang: string = '';
   // The clients whose init succeeded, in priority order.
   #availableClients: TTSClient[] = [];
 
@@ -319,7 +309,6 @@ export class TTSController extends EventTarget {
   constructor(
     appService: AppService | null,
     view: FoliateView,
-    isAuthenticated: boolean = false,
     preprocessCallback?: (ssml: string) => Promise<string>,
     onSectionChange?: (sectionIndex: number) => Promise<void>,
   ) {
@@ -333,17 +322,9 @@ export class TTSController extends EventTarget {
       () => this.bookKey?.split('-')[0] || null,
     );
     this.ttsEdgeClient = new EdgeTTSClient(this, appService, cacheStore);
-    this.#readalongProvider = new ReadalongVoiceProvider(this);
-    this.ttsReadalongClient = new BufferedTTSClient(
-      cacheStore
-        ? new CachingProvider(this.#readalongProvider, cacheStore)
-        : this.#readalongProvider,
-      this,
-      appService,
-    );
     const customProvider = new OpenAICompatibleSpeechProvider(
       () => this.#customTTSServices(),
-      async () => isCustomTTSAllowed(await getAccessToken()),
+      async () => true,
     );
     this.ttsCustomClient = new BufferedTTSClient(
       cacheStore ? new CachingProvider(customProvider, cacheStore) : customProvider,
@@ -358,7 +339,6 @@ export class TTSController extends EventTarget {
     this.ttsClient = this.ttsWebClient;
     this.appService = appService;
     this.view = view;
-    this.isAuthenticated = isAuthenticated;
     this.preprocessCallback = preprocessCallback;
     this.onSectionChange = onSectionChange;
   }
@@ -641,7 +621,6 @@ export class TTSController extends EventTarget {
     // Started together: each can take seconds (Edge synthesizes a probe
     // sentence, system TTS waits for its voices), and play waits on them all.
     // Results are still taken in priority order.
-    const readalongReady = withinEngineTimeout(this.ttsReadalongClient.init(), false);
     const customReady = withinEngineTimeout(this.ttsCustomClient.init(), false);
     const edgeReady = withinEngineTimeout(this.ttsEdgeClient.init(), false);
     const nativeReady = this.ttsNativeClient
@@ -658,11 +637,6 @@ export class TTSController extends EventTarget {
     if (await webReady) {
       availableClients.push(this.ttsWebClient);
     }
-    // Last: Readalong Voice is never the default, only a remembered choice.
-    const readalongOk = await readalongReady;
-    if (readalongOk) {
-      availableClients.push(this.ttsReadalongClient);
-    }
     const customOk = await customReady;
     if (customOk) {
       availableClients.push(this.ttsCustomClient);
@@ -678,13 +652,11 @@ export class TTSController extends EventTarget {
       }
     }
     // An engine whose init failed or timed out has no voices to list.
-    [this.ttsWebVoices, this.ttsEdgeVoices, this.ttsReadalongVoices, this.ttsCustomVoices] =
-      await Promise.all([
-        withinEngineTimeout(this.ttsWebClient.getAllVoices(), []),
-        withinEngineTimeout(this.ttsEdgeClient.getAllVoices(), []),
-        readalongOk ? withinEngineTimeout(this.ttsReadalongClient.getAllVoices(), []) : [],
-        customOk ? this.ttsCustomClient.getAllVoices() : [],
-      ]);
+    [this.ttsWebVoices, this.ttsEdgeVoices, this.ttsCustomVoices] = await Promise.all([
+      withinEngineTimeout(this.ttsWebClient.getAllVoices(), []),
+      withinEngineTimeout(this.ttsEdgeClient.getAllVoices(), []),
+      customOk ? this.ttsCustomClient.getAllVoices() : [],
+    ]);
   }
 
   get narrationAvailable(): boolean {
@@ -750,24 +722,6 @@ export class TTSController extends EventTarget {
           },
           loadBlob: async () => {
             throw new Error('Audiobookshelf server not found');
-          },
-        });
-        return;
-      }
-      if (source?.kind === 'bookorbit') {
-        // Streamed like the above, but the tracks cannot be handed to a media
-        // element as URLs at all: BookOrbit marks its audio
-        // `Cross-Origin-Resource-Policy: same-origin`, so `loadTrack` fetches
-        // each one natively and the composite plays it from a blob.
-        this.ttsMediaOverlayClient.attachSource({
-          ...(narrator ? { narrator } : {}),
-          textHighlight: false,
-          resolveTracks: async () =>
-            (await import('@/services/bookorbit/narration')).bookOrbitNarrationTracks(source),
-          loadTrack: async (path) =>
-            (await import('@/services/bookorbit/narration')).loadBookOrbitTrack(path),
-          loadBlob: async () => {
-            throw new Error('BookOrbit server not found');
           },
         });
         return;
@@ -1301,10 +1255,9 @@ export class TTSController extends EventTarget {
   // document + TTS instance per section, so it never disturbs live playback,
   // and labels sentences identically to ensureTimeline so packs written here
   // and by playback share one manifest.
-  // Downloads synthesize with the engine the reader listens with: Readalong
-  // Voice or a custom service when one is active, Edge otherwise.
+  // Downloads synthesize with the engine the reader listens with: a custom
+  // service when one is active, Edge otherwise.
   #downloadClient(): BufferedTTSClient {
-    if (this.ttsClient === this.ttsReadalongClient) return this.ttsReadalongClient;
     if (this.ttsClient === this.ttsCustomClient) return this.ttsCustomClient;
     return this.ttsEdgeClient;
   }
@@ -1510,7 +1463,6 @@ export class TTSController extends EventTarget {
   // client (same as supportsPlaybackInfo/supportsGapControl's comparison).
   setSentenceGap(sec: number): void {
     this.ttsEdgeClient.setSentenceGap(sec);
-    this.ttsReadalongClient.setSentenceGap(sec);
     this.ttsCustomClient.setSentenceGap(sec);
   }
 
@@ -1522,7 +1474,6 @@ export class TTSController extends EventTarget {
     // The buffered client needs it too: it schedules this pause as silence on
     // its own audio clock rather than letting #delayParagraphGap sleep for it.
     this.ttsEdgeClient.setParagraphGap(sec);
-    this.ttsReadalongClient.setParagraphGap(sec);
     this.ttsCustomClient.setParagraphGap(sec);
   }
 
@@ -2048,10 +1999,6 @@ export class TTSController extends EventTarget {
       .replace(/……/g, '  ')
       .replace(/\*/g, ' ')
       .replace(/·/g, ' ');
-
-    if (this.ttsTargetLang) {
-      ssml = filterSSMLWithLang(ssml, this.ttsTargetLang);
-    }
 
     if (this.preprocessCallback) {
       ssml = await this.preprocessCallback(ssml);
@@ -2607,10 +2554,7 @@ export class TTSController extends EventTarget {
         (voice) =>
           !voice.disabled && (voice.lang === MULTILINGUAL_LANG || isSameLang(voice.lang, lang)),
       );
-    if (
-      (this.ttsClient === this.ttsReadalongClient && !speaks(this.ttsReadalongVoices)) ||
-      (this.ttsClient === this.ttsCustomClient && !speaks(this.ttsCustomVoices))
-    ) {
+    if (this.ttsClient === this.ttsCustomClient && !speaks(this.ttsCustomVoices)) {
       this.ttsClient = this.ttsEdgeClient.initialized ? this.ttsEdgeClient : this.ttsWebClient;
     }
     this.setPrimaryLang(lang);
@@ -2618,7 +2562,6 @@ export class TTSController extends EventTarget {
 
   async setPrimaryLang(lang: string) {
     if (this.ttsEdgeClient.initialized) this.ttsEdgeClient.setPrimaryLang(lang);
-    if (this.ttsReadalongClient.initialized) this.ttsReadalongClient.setPrimaryLang(lang);
     if (this.ttsCustomClient.initialized) this.ttsCustomClient.setPrimaryLang(lang);
     if (this.ttsWebClient.initialized) this.ttsWebClient.setPrimaryLang(lang);
     if (this.ttsNativeClient?.initialized) this.ttsNativeClient?.setPrimaryLang(lang);
@@ -2665,17 +2608,6 @@ export class TTSController extends EventTarget {
     const ttsWebVoices = await this.ttsWebClient.getVoices(lang);
     const ttsEdgeVoices = await this.ttsEdgeClient.getVoices(lang);
     const ttsNativeVoices = (await this.ttsNativeClient?.getVoices(lang)) ?? [];
-    // Listed for every reader, the voices their plan lacks greyed out; hidden
-    // only when there is no catalog (kill switch, offline).
-    const ttsReadalongVoices =
-      (await this.ttsReadalongClient.getAllVoices()).length > 0
-        ? (await this.ttsReadalongClient.getVoices(lang)).filter((group) => group.voices.length > 0)
-        : [];
-    // The picker is open: boot a GPU worker so the first window is warm, but
-    // only for a reader whose plan has a Readalong voice to play.
-    if (ttsReadalongVoices.some((group) => group.voices.some((voice) => !voice.disabled))) {
-      this.#readalongProvider.warmup();
-    }
     // The book's own narrator leads the list when there is one: it is the best
     // voice available for that book by a wide margin.
     const narrationVoices = this.narrationAvailable
@@ -2689,7 +2621,6 @@ export class TTSController extends EventTarget {
     const voicesGroups = [
       ...narrationVoices,
       ...ttsCustomVoices,
-      ...ttsReadalongVoices,
       ...ttsEdgeVoices,
       ...ttsNativeVoices,
       ...ttsWebVoices,
@@ -2729,10 +2660,6 @@ export class TTSController extends EventTarget {
       voiceId !== '' &&
       this.ttsCustomClient.initialized &&
       this.ttsCustomVoices.some((voice) => voice.id === voiceId);
-    const useReadalongTTS =
-      voiceId !== '' &&
-      this.ttsReadalongClient.initialized &&
-      this.ttsReadalongVoices.some((voice) => voice.id === voiceId && !voice.disabled);
     const useEdgeTTS = !!this.ttsEdgeVoices.find(
       (voice) => (voiceId === '' || voice.id === voiceId) && !voice.disabled,
     );
@@ -2741,9 +2668,6 @@ export class TTSController extends EventTarget {
     );
     if (useCustomTTS) {
       this.ttsClient = this.ttsCustomClient;
-      await this.ttsClient.setRate(this.ttsRate);
-    } else if (useReadalongTTS) {
-      this.ttsClient = this.ttsReadalongClient;
       await this.ttsClient.setRate(this.ttsRate);
     } else if (useEdgeTTS) {
       this.ttsClient = this.ttsEdgeClient;
@@ -2778,10 +2702,6 @@ export class TTSController extends EventTarget {
 
   getSpeakingLang() {
     return this.ttsClient.getSpeakingLang();
-  }
-
-  setTargetLang(lang: string) {
-    this.ttsTargetLang = lang;
   }
 
   getSpokenSentence(): { cfi: string; text: string } | null {
@@ -2930,7 +2850,7 @@ export class TTSController extends EventTarget {
     const content = this.#getPrimaryContent();
     const overlayer = content?.overlayer;
     overlayer?.remove(SENTENCE_KEY);
-    if (!this.sentenceTint || !content?.doc || content.index !== this.#ttsSectionIndex) return;
+    if (!content?.doc || content.index !== this.#ttsSectionIndex) return;
     try {
       const cfi = this.view.getCFI(content.index, range);
       const visibleRange = this.view.resolveCFI(cfi).anchor(content.doc);
@@ -3150,9 +3070,6 @@ export class TTSController extends EventTarget {
     }
     if (this.ttsEdgeClient.initialized) {
       await this.ttsEdgeClient.shutdown();
-    }
-    if (this.ttsReadalongClient.initialized) {
-      await this.ttsReadalongClient.shutdown();
     }
     if (this.ttsCustomClient.initialized) {
       await this.ttsCustomClient.shutdown();

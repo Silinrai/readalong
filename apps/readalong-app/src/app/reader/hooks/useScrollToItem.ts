@@ -27,14 +27,12 @@ const useScrollToItem = (
       : rect.top >= 0 && rect.bottom <= window.innerHeight;
 
     if (!isVisible) {
-      const isEink = document.documentElement.getAttribute('data-eink') === 'true';
-
       const containerCenter = containerRect
         ? (containerRect.top + containerRect.bottom) / 2
         : window.innerHeight / 2;
       const distance = Math.abs(rect.top - containerCenter);
       const SMOOTH_THRESHOLD = 1000;
-      const behavior = isEink || distance > SMOOTH_THRESHOLD ? 'auto' : 'smooth';
+      const behavior = distance > SMOOTH_THRESHOLD ? 'auto' : 'smooth';
 
       element.scrollIntoView({ behavior, block: 'center' });
     }

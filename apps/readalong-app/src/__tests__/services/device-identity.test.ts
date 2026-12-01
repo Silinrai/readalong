@@ -18,8 +18,6 @@ import type { SystemSettings } from '@/types/settings';
 import type { FileSystem } from '@/types/system';
 
 const STORED_IDS = {
-  kosync: { deviceId: 'stored-kosync-id', deviceName: 'Old iPhone' },
-  bookorbit: { deviceId: 'stored-bookorbit-id', deviceName: 'Old iPhone' },
   replicaDeviceId: 'stored-replica-id',
 };
 
@@ -45,7 +43,6 @@ const ctx = (fs: FileSystem, isIOSApp = true): Context => ({
   fs,
   isMobile: true,
   isDesktopApp: false,
-  isEink: false,
   isAppDataSandbox: false,
   isIOSApp,
 });
@@ -60,17 +57,11 @@ const loadSettings = async (context: Context) => {
 };
 
 const expectStoredIds = (settings: SystemSettings) => {
-  expect(settings.kosync.deviceId).toBe('stored-kosync-id');
-  expect(settings.bookorbit.deviceId).toBe('stored-bookorbit-id');
   expect(settings.replicaDeviceId).toBe('stored-replica-id');
 };
 
 const expectFreshIds = (settings: SystemSettings) => {
-  expect(settings.kosync.deviceId).toMatch(/^[0-9a-f-]{36}$/);
-  expect(settings.bookorbit.deviceId).toMatch(/^[0-9a-f-]{36}$/);
   expect(settings.replicaDeviceId).toMatch(/^[0-9a-f-]{36}$/);
-  expect(settings.kosync.deviceId).not.toBe('stored-kosync-id');
-  expect(settings.bookorbit.deviceId).not.toBe('stored-bookorbit-id');
   expect(settings.replicaDeviceId).not.toBe('stored-replica-id');
 };
 
@@ -123,15 +114,12 @@ describe('loadSettings device identity on iOS (#7558)', () => {
 
     expectFreshIds(settings);
     // Only the identity changes; the rest of the settings move with the user.
-    expect(settings.kosync.deviceName).toBe('Old iPhone');
     expect(settings.deviceAnchor).not.toBe('old-iphone');
     expect(bridge.setSecureItem).toHaveBeenCalledWith(
       expect.objectContaining({ deviceBound: true, value: settings.deviceAnchor }),
     );
     const saved = persisted();
     expect(saved.deviceAnchor).toBe(settings.deviceAnchor);
-    expect(saved.kosync.deviceId).toBe(settings.kosync.deviceId);
-    expect(saved.bookorbit.deviceId).toBe(settings.bookorbit.deviceId);
     expect(saved.replicaDeviceId).toBe(settings.replicaDeviceId);
   });
 
@@ -144,6 +132,25 @@ describe('loadSettings device identity on iOS (#7558)', () => {
     expectFreshIds(settings);
     expect(settings.deviceAnchor).toBe('new-iphone');
     expect(bridge.setSecureItem).not.toHaveBeenCalled();
+  });
+
+  it('gives overlapping loads one identity and reads the keychain once', async () => {
+    keychain();
+    const { fs } = makeFs({ ...STORED_IDS, deviceAnchor: 'old-iphone' });
+    const settingsService = await import('@/services/settingsService');
+
+    const [a, b] = await Promise.all([
+      settingsService.loadSettings(ctx(fs)),
+      settingsService.loadSettings(ctx(fs)),
+    ]);
+    const c = await settingsService.loadSettings(ctx(fs));
+
+    expectFreshIds(a);
+    for (const other of [b, c]) {
+      expect(other.deviceAnchor).toBe(a.deviceAnchor);
+      expect(other.replicaDeviceId).toBe(a.replicaDeviceId);
+    }
+    expect(bridge.getSecureItem).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the stored IDs when the anchor write fails, so they are not replaced every launch', async () => {
@@ -169,27 +176,6 @@ describe('loadSettings device identity on iOS (#7558)', () => {
     expectStoredIds(settings);
     expect(bridge.setSecureItem).not.toHaveBeenCalled();
     warn.mockRestore();
-  });
-
-  it('gives overlapping loads one identity and reads the keychain once', async () => {
-    keychain();
-    const { fs } = makeFs({ ...STORED_IDS, deviceAnchor: 'old-iphone' });
-    const settingsService = await import('@/services/settingsService');
-
-    const [a, b] = await Promise.all([
-      settingsService.loadSettings(ctx(fs)),
-      settingsService.loadSettings(ctx(fs)),
-    ]);
-    const c = await settingsService.loadSettings(ctx(fs));
-
-    expectFreshIds(a);
-    for (const other of [b, c]) {
-      expect(other.deviceAnchor).toBe(a.deviceAnchor);
-      expect(other.kosync.deviceId).toBe(a.kosync.deviceId);
-      expect(other.bookorbit.deviceId).toBe(a.bookorbit.deviceId);
-      expect(other.replicaDeviceId).toBe(a.replicaDeviceId);
-    }
-    expect(bridge.getSecureItem).toHaveBeenCalledTimes(1);
   });
 
   it('does not touch the keychain outside iOS', async () => {

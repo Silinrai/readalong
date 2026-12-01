@@ -52,10 +52,7 @@ vi.mock('@/store/settingsStore', () => ({
         },
         defaultHighlightLabels: {},
       },
-      globalViewSettings: {
-        isEink: false,
-        isColorEink: false,
-      },
+      globalViewSettings: {},
     },
   }),
 }));

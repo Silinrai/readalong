@@ -62,6 +62,8 @@ import {
 export interface DriveAuth {
   /** A currently-valid access token; refreshes under the hood as needed. */
   getAccessToken(): Promise<string>;
+  /** Drive rejected this token (401); the next getAccessToken must not return it. */
+  invalidate?(token: string): Promise<void>;
 }
 
 /**
@@ -817,12 +819,23 @@ class DriveProviderImpl {
         driveRequestSeq += 1;
         console.log(`[gdrive] #${driveRequestSeq} ${method} ${describeDriveRequest(url, method)}`);
       }
+      const send = (token: string) =>
+        this.fetchFn(url, {
+          ...init,
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...(init?.headers as Record<string, string> | undefined),
+          },
+        });
       const token = await this.auth.getAccessToken();
-      const headers: Record<string, string> = {
-        Authorization: `Bearer ${token}`,
-        ...(init?.headers as Record<string, string> | undefined),
-      };
-      return this.fetchFn(url, { ...init, method, headers });
+      const res = await send(token);
+      // A revoked or expired token: drop it and try once with a new one.
+      if (res.status === 401 && this.auth.invalidate) {
+        await this.auth.invalidate(token);
+        return send(await this.auth.getAccessToken());
+      }
+      return res;
     });
   }
 

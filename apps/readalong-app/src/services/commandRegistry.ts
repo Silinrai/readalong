@@ -5,12 +5,11 @@ import { RiFontSize, RiDashboardLine, RiTranslate2, RiShareLine } from 'react-ic
 import { VscSymbolColor } from 'react-icons/vsc';
 import { LiaHandPointerSolid } from 'react-icons/lia';
 import { IoAccessibilityOutline } from 'react-icons/io5';
-import { PiRobot, PiSpeakerHigh, PiSun, PiMoon } from 'react-icons/pi';
+import { PiSpeakerHigh, PiSun, PiMoon } from 'react-icons/pi';
 import { TbSunMoon } from 'react-icons/tb';
 import { MdRefresh } from 'react-icons/md';
 import { IconType } from 'react-icons';
 import { stubTranslation as _ } from '@/utils/misc';
-import { isHiddenSetting } from '@/readalong/features';
 
 export type CommandCategory = 'settings' | 'actions' | 'navigation';
 
@@ -155,7 +154,6 @@ const panelIcons: Record<SettingsPanelType, IconType> = {
   Control: LiaHandPointerSolid,
   TTS: PiSpeakerHigh,
   Language: RiTranslate2,
-  AI: PiRobot,
   Integrations: RiShareLine,
   Custom: IoAccessibilityOutline,
   Misc: PiSlidersHorizontal,
@@ -194,12 +192,6 @@ const fontPanelItems = [
     section: 'Preferred Font',
   },
   {
-    id: 'settings.font.cjkFont',
-    labelKey: _('CJK Font'),
-    keywords: ['font', 'cjk', 'chinese', 'japanese', 'korean', 'asian'],
-    section: 'CJK Font',
-  },
-  {
     id: 'settings.font.serifFont',
     labelKey: _('Serif Font'),
     keywords: ['font', 'serif', 'family', 'typeface'],
@@ -225,12 +217,6 @@ const layoutPanelItems = [
     id: 'settings.layout.overrideBookLayout',
     labelKey: _('Override Book Layout'),
     keywords: ['layout', 'override', 'book', 'custom'],
-    section: 'Layout',
-  },
-  {
-    id: 'settings.layout.writingMode',
-    labelKey: _('Writing Mode'),
-    keywords: ['writing', 'mode', 'vertical', 'horizontal', 'direction', 'rtl', 'ltr'],
     section: 'Layout',
   },
   {
@@ -567,30 +553,6 @@ const controlPanelItems = [
     section: 'Animation',
   },
   {
-    id: 'settings.control.einkMode',
-    labelKey: _('E-Ink Mode'),
-    keywords: ['eink', 'e-ink', 'kindle', 'e-reader', 'epaper'],
-    section: 'Device',
-  },
-  {
-    id: 'settings.control.colorEinkMode',
-    labelKey: _('Color E-Ink Mode'),
-    keywords: ['color', 'eink', 'e-ink', 'kaleido'],
-    section: 'Device',
-  },
-  {
-    id: 'settings.control.autoFullRefresh',
-    labelKey: _('Auto Full Refresh'),
-    keywords: ['eink', 'e-ink', 'ghosting', 'full', 'refresh', 'interval', 'pages'],
-    section: 'Device',
-  },
-  {
-    id: 'settings.control.hideBookshelfPageButtons',
-    labelKey: _('Hide Bookshelf Buttons'),
-    keywords: ['eink', 'e-ink', 'library', 'bookshelf', 'previous', 'next', 'page', 'buttons'],
-    section: 'Device',
-  },
-  {
     id: 'settings.control.alwaysShowStatusBar',
     labelKey: _('Always Show Status Bar'),
     keywords: ['status', 'bar', 'system', 'clock', 'battery', 'fullscreen'],
@@ -600,24 +562,6 @@ const controlPanelItems = [
     id: 'settings.control.screenWakeLock',
     labelKey: _('Keep Screen Awake'),
     keywords: ['screen', 'wake', 'lock', 'awake', 'sleep', 'display'],
-    section: 'Device',
-  },
-  {
-    id: 'settings.control.autohideCursor',
-    labelKey: _('Auto-hide Cursor'),
-    keywords: ['cursor', 'mouse', 'pointer', 'hide', 'autohide', 'idle'],
-    section: 'Device',
-  },
-  {
-    id: 'settings.control.reverseWheelPaging',
-    labelKey: _('Reverse Mouse Wheel'),
-    keywords: ['mouse', 'wheel', 'scroll', 'reverse', 'invert', 'direction', 'page'],
-    section: 'Device',
-  },
-  {
-    id: 'settings.control.gamepadEnabled',
-    labelKey: _('Gamepad Support'),
-    keywords: ['gamepad', 'controller', 'joystick', 'steam', 'deck', 'joypad'],
     section: 'Device',
   },
   {
@@ -635,112 +579,6 @@ const languagePanelItems = [
     labelKey: _('Interface Language'),
     keywords: ['interface', 'language', 'locale', 'ui', 'translation'],
     section: 'Language',
-  },
-  {
-    id: 'settings.language.translationEnabled',
-    labelKey: _('Enable Translation'),
-    keywords: ['translation', 'translate', 'enable', 'language'],
-    section: 'Translation',
-  },
-  {
-    id: 'settings.language.translationProvider',
-    labelKey: _('Translation Service'),
-    keywords: ['translation', 'provider', 'google', 'deepl', 'service'],
-    section: 'Translation',
-  },
-  {
-    id: 'settings.language.translationPrompt',
-    labelKey: _('Translation Prompt'),
-    keywords: ['translation', 'prompt', 'ai', 'llm', 'style'],
-    section: 'Translation',
-  },
-  {
-    id: 'settings.language.customTranslators',
-    labelKey: _('Custom Translators'),
-    keywords: ['translation', 'custom', 'api key', 'openai', 'deepseek', 'ollama', 'deepl', 'llm'],
-    section: 'Translation',
-  },
-  {
-    id: 'settings.language.targetLanguage',
-    labelKey: _('Translate To'),
-    keywords: ['target', 'language', 'translation', 'destination'],
-    section: 'Translation',
-  },
-  {
-    id: 'settings.language.ttsTextTranslation',
-    labelKey: _('TTS Text'),
-    keywords: ['tts', 'text', 'translation', 'speech', 'read'],
-    section: 'Translation',
-  },
-  {
-    id: 'settings.language.quotationMarks',
-    labelKey: _('Replace Quotation Marks'),
-    keywords: ['quotation', 'marks', 'quotes', 'punctuation', 'cjk'],
-    section: 'Punctuation',
-  },
-  {
-    id: 'settings.language.chineseConversion',
-    labelKey: _('Convert Simplified and Traditional Chinese'),
-    keywords: ['chinese', 'conversion', 'simplified', 'traditional', 'cjk'],
-    section: 'Chinese',
-  },
-];
-
-// ai panel items
-const aiPanelItems = [
-  {
-    id: 'settings.ai.enableAssistant',
-    labelKey: _('Enable AI Assistant'),
-    keywords: ['ai', 'assistant', 'enable', 'chatbot', 'llm'],
-    section: 'AI',
-  },
-  {
-    id: 'settings.ai.provider',
-    labelKey: _('AI Provider'),
-    keywords: ['ai', 'provider', 'ollama', 'gateway', 'service'],
-    section: 'AI',
-  },
-  {
-    id: 'settings.ai.ollamaUrl',
-    labelKey: _('Ollama URL'),
-    keywords: ['ollama', 'url', 'server', 'endpoint', 'api'],
-    section: 'Ollama',
-  },
-  {
-    id: 'settings.ai.ollamaModel',
-    labelKey: _('Ollama Model'),
-    keywords: ['ollama', 'model', 'llama', 'mistral', 'gemma'],
-    section: 'Ollama',
-  },
-  {
-    id: 'settings.ai.gatewayApiKey',
-    labelKey: _('API Key'),
-    keywords: ['api', 'key', 'gateway', 'token', 'secret'],
-    section: 'AI Gateway',
-  },
-  {
-    id: 'settings.ai.gatewayModel',
-    labelKey: _('AI Gateway Model'),
-    keywords: ['gateway', 'model', 'openai', 'gpt', 'claude'],
-    section: 'AI Gateway',
-  },
-  {
-    id: 'settings.ai.openrouterApiKey',
-    labelKey: _('OpenRouter API Key'),
-    keywords: ['openrouter', 'api', 'key', 'token', 'secret'],
-    section: 'OpenRouter',
-  },
-  {
-    id: 'settings.ai.openrouterBaseUrl',
-    labelKey: _('OpenRouter Base URL'),
-    keywords: ['openrouter', 'base', 'url', 'endpoint', 'openai', 'compatible'],
-    section: 'OpenRouter',
-  },
-  {
-    id: 'settings.ai.openrouterModel',
-    labelKey: _('OpenRouter Model'),
-    keywords: ['openrouter', 'model', 'claude', 'gpt', 'llama', 'deepseek'],
-    section: 'OpenRouter',
   },
 ];
 
@@ -796,11 +634,6 @@ const actionItems = [
     labelKey: _('About Readalong'),
     keywords: ['about', 'readalong', 'version', 'info'],
   },
-  {
-    id: 'action.telemetry',
-    labelKey: _('Help improve Readalong'),
-    keywords: ['telemetry', 'analytics', 'improve', 'statistics'],
-  },
 ];
 
 export interface CommandRegistryOptions {
@@ -813,7 +646,6 @@ export interface CommandRegistryOptions {
   reloadPage: () => void;
   toggleOpenLastBooks: () => void;
   showAbout: () => void;
-  toggleTelemetry: () => void;
   isDesktop: boolean;
   // TODO: add reader-specific actions when reader is open (tts, bookmark, etc.)
 }
@@ -863,13 +695,6 @@ export const buildCommandRegistry = (options: CommandRegistryOptions): CommandIt
   // add language panel items
   for (const def of languagePanelItems) {
     items.push(createSettingsItem(def, 'Language'));
-  }
-
-  // add ai panel items (only in dev, as of now atleast)
-  if (process.env.NODE_ENV !== 'production') {
-    for (const def of aiPanelItems) {
-      items.push(createSettingsItem(def, 'AI'));
-    }
   }
 
   // add custom panel items
@@ -957,15 +782,7 @@ export const buildCommandRegistry = (options: CommandRegistryOptions): CommandIt
     }),
   );
 
-  items.push(
-    createActionItem({
-      id: 'action.telemetry',
-      action: options.toggleTelemetry,
-    }),
-  );
-
-  // Readalong: leave out what its screens hide (readalong/features.ts).
-  return items.filter((item) => !isHiddenSetting(item.id));
+  return items;
 };
 
 // category labels for display

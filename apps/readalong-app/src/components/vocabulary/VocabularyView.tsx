@@ -68,8 +68,8 @@ const FilterChip: React.FC<FilterChipProps> = ({ icon: Icon, label, value, onCha
     className={clsx(
       '[anchor-name:--settings-select] [anchor-scope:--settings-select]',
       'relative flex h-8 max-w-52 shrink-0 items-center rounded-full',
-      'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-base-content/15 eink:has-[:focus-visible]:ring-base-content',
-      value ? 'btn-contrast' : 'eink-bordered bg-base-200',
+      'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-base-content/15',
+      value ? 'btn-contrast' : 'bg-base-200',
     )}
   >
     <Icon aria-hidden='true' className='pointer-events-none absolute start-3 h-4 w-4' />
@@ -157,7 +157,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
   ];
 
   const exportAs = async (format: 'csv' | 'anki') => {
-    if (format === 'anki' && !anki.guardFileExport()) return;
     const content = format === 'csv' ? toCsv(shown) : toAnkiText(shown);
     const filename =
       format === 'csv' ? 'readalong-vocabulary.csv' : 'readalong-vocabulary-anki.txt';
@@ -194,7 +193,7 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
       <div className='flex h-full flex-col items-center justify-center gap-4 px-6 py-12 text-center'>
         {panel || (
           <>
-            <p className='not-eink:opacity-70 text-sm'>
+            <p className='opacity-70 text-sm'>
               {_('Words you look up while reading appear here.')}
             </p>
             {anki.available && (
@@ -204,9 +203,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
                 onClick={() => void anki.openImport()}
               >
                 {_('Import from Anki')}
-                {anki.premiumBadge && (
-                  <span className='badge badge-sm badge-ghost'>{anki.premiumBadge}</span>
-                )}
               </button>
             )}
           </>
@@ -218,7 +214,7 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
   return (
     <div className='flex h-full min-h-0 flex-col'>
       <div className='flex items-center gap-2 pb-3'>
-        <label className='eink-bordered bg-base-200 not-eink:focus-within:bg-base-300/60 eink:focus-within:ring-2 eink:focus-within:ring-base-content flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full px-3.5'>
+        <label className='bg-base-200 focus-within:bg-base-300/60 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full px-3.5'>
           <MdSearch aria-hidden='true' className='text-base-content/50 h-5 w-5 shrink-0' />
           <input
             type='search'
@@ -246,7 +242,7 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
             title={_('Sync with Anki')}
             disabled={anki.syncing}
             onClick={() => void anki.sync()}
-            className='btn btn-ghost btn-circle eink-bordered bg-base-200 h-10 min-h-10 w-10 p-0 disabled:opacity-40'
+            className='btn btn-ghost btn-circle bg-base-200 h-10 min-h-10 w-10 p-0 disabled:opacity-40'
           >
             <PiArrowsClockwise className='h-5 w-5' />
           </button>
@@ -254,7 +250,7 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
         <Dropdown
           label={_('Sort by')}
           className='dropdown-bottom dropdown-end'
-          buttonClassName='btn btn-ghost btn-circle eink-bordered bg-base-200 h-10 min-h-10 w-10 p-0'
+          buttonClassName='btn btn-ghost btn-circle bg-base-200 h-10 min-h-10 w-10 p-0'
           toggleButton={<MdSort aria-hidden='true' className='h-5 w-5' />}
         >
           <Menu className='dropdown-content no-triangle border-base-300 bg-base-100 z-20 mt-1 min-w-48 rounded-lg border shadow-lg'>
@@ -274,7 +270,7 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
           label={anki.available ? _('More') : _('Export')}
           disabled={!shown.length && !anki.available}
           className='dropdown-bottom dropdown-end'
-          buttonClassName='btn btn-ghost btn-circle eink-bordered bg-base-200 h-10 min-h-10 w-10 p-0 disabled:opacity-40'
+          buttonClassName='btn btn-ghost btn-circle bg-base-200 h-10 min-h-10 w-10 p-0 disabled:opacity-40'
           toggleButton={
             anki.available ? (
               <PiDotsThreeVertical className='h-5 w-5' />
@@ -293,7 +289,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
             />
             <MenuItem
               label={_('Export to Anki')}
-              description={anki.premiumBadge}
               Icon={PiCardsThree}
               transient
               disabled={!shown.length}
@@ -302,7 +297,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
             {anki.available && (
               <MenuItem
                 label={_('Import Anki Deck...')}
-                description={anki.premiumBadge}
                 Icon={PiDownloadSimple}
                 transient
                 onClick={() => void anki.openImport()}
@@ -311,7 +305,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
             {anki.available && (
               <MenuItem
                 label={_('Dictionary for Anki Cards...')}
-                description={anki.premiumBadge}
                 Icon={PiBookOpenText}
                 transient
                 onClick={() => void anki.openEntryPicker()}
@@ -347,11 +340,11 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
               onClick={() => setState(f.state)}
               className={clsx(
                 'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap',
-                active ? 'btn-contrast' : 'eink-bordered bg-base-200 not-eink:hover:bg-base-300/60',
+                active ? 'btn-contrast' : 'bg-base-200 hover:bg-base-300/60',
               )}
             >
               <span>{f.label}</span>
-              <span className='not-eink:opacity-60 text-xs tabular-nums'>{count}</span>
+              <span className='opacity-60 text-xs tabular-nums'>{count}</span>
             </button>
           );
         })}
@@ -396,7 +389,7 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
                     onClick={() => setSelectedId(e.id)}
                     className={clsx(
                       'border-base-content/5 flex w-full flex-col items-start border-b px-3 py-2 text-start',
-                      e.id === detail?.id ? 'bg-base-200' : 'not-eink:hover:bg-base-200/60',
+                      e.id === detail?.id ? 'bg-base-200' : 'hover:bg-base-200/60',
                     )}
                   >
                     <span className='flex w-full items-center gap-2'>
@@ -407,16 +400,14 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
                         <span
                           className={clsx(
                             'rounded-full border px-1.5 text-[10px]',
-                            e.state === 'learning'
-                              ? 'btn-contrast'
-                              : 'eink-bordered border-base-content/30',
+                            e.state === 'learning' ? 'btn-contrast' : 'border-base-content/30',
                           )}
                         >
                           {e.state === 'learning' ? _('Learning') : _('Mastered')}
                         </span>
                       )}
                     </span>
-                    <span className='not-eink:opacity-60 w-full truncate text-xs'>
+                    <span className='opacity-60 w-full truncate text-xs'>
                       {[
                         e.occurrences[0]?.bookTitle,
                         new Date(lastSeen(e)).toLocaleDateString(getLocale()),
@@ -428,9 +419,7 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
                 </li>
               ))}
               {!shown.length && (
-                <li className='not-eink:opacity-60 p-4 text-center text-sm'>
-                  {_('No words match')}
-                </li>
+                <li className='opacity-60 p-4 text-center text-sm'>{_('No words match')}</li>
               )}
             </ul>
             <div className={clsx('min-h-0 min-w-0 flex-1', detail ? 'flex' : 'hidden sm:flex')}>
@@ -441,7 +430,7 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
                   onOpenBook={onOpenBook}
                 />
               ) : (
-                <p className='not-eink:opacity-60 m-auto p-4 text-sm'>{_('Select a word')}</p>
+                <p className='opacity-60 m-auto p-4 text-sm'>{_('Select a word')}</p>
               )}
             </div>
           </>

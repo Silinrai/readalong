@@ -23,7 +23,6 @@ import type {
   DictionaryLookupContext,
   DictionaryLookupOutcome,
   DictionaryProvider,
-  DictionarySelectionContext,
 } from '@/services/dictionaries/types';
 import { BUILTIN_WEB_SEARCH_IDS } from '@/services/dictionaries/types';
 import type { ImportedDictionary } from '@/services/dictionaries/types';
@@ -31,8 +30,6 @@ import type { BaseDir } from '@/types/system';
 import { createStarDictProvider } from '@/services/dictionaries/providers/starDictProvider';
 import { createDictProvider } from '@/services/dictionaries/providers/dictProvider';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
-import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
-import type { CustomTranslator } from '@/types/translation';
 
 const waitFor = <T,>(callback: () => T | Promise<T>) =>
   waitForWithOptions(callback, { interval: 1 });
@@ -126,26 +123,6 @@ vi.mock('@/services/environment', async () => {
   return {
     ...actual,
     isTauriAppPlatform: () => false,
-  };
-});
-
-// The AI context dictionary, faked so the context-only sheet has something to ask.
-const contextLookup = vi.hoisted(() => vi.fn());
-vi.mock('@/services/dictionaries/providers/contextProvider', async () => {
-  const { getLLMTranslators } = await import('@/store/customTranslatorStore');
-  const { useCustomDictionaryStore } = await import('@/store/customDictionaryStore');
-  return {
-    contextProvider: {
-      id: 'builtin:context',
-      kind: 'builtin',
-      label: 'Context Dictionary',
-      lookup: contextLookup,
-    },
-    getContextTranslator: () => {
-      const translators = getLLMTranslators();
-      const id = useCustomDictionaryStore.getState().settings.contextTranslatorId;
-      return translators.find((t) => t.id === id) ?? translators[0];
-    },
   };
 });
 
@@ -337,20 +314,16 @@ const renderSheet = (
   props: Partial<{
     word: string;
     lang: string;
-    selection: DictionarySelectionContext;
     onDismiss: () => void;
     onManage: () => void;
-    contextOnly: boolean;
   }> = {},
 ) =>
   render(
     <DictionarySheet
       word={props.word ?? 'hello'}
       lang={props.lang}
-      selection={props.selection}
       onDismiss={props.onDismiss ?? (() => {})}
       onManage={props.onManage}
-      contextOnly={props.contextOnly}
     />,
   );
 
@@ -646,238 +619,6 @@ describe('DictionarySheet — in-content navigation', () => {
     fireEvent.click(screen.getByLabelText('Back'));
     await waitFor(() => expect(screen.getByTestId('dict-title').textContent).toBe('hello'));
     expect(screen.queryByLabelText('Back')).toBeNull();
-  });
-});
-
-describe('DictionarySheet — context dictionary alone (#7497)', () => {
-  it('asks only the context dictionary, whether or not it is on in the list', async () => {
-    providersForNextRender.push(buildRealStarDictProvider());
-    contextLookup.mockImplementation(
-      async (word: string, ctx: DictionaryLookupContext): Promise<DictionaryLookupOutcome> => {
-        ctx.container.append(document.createTextNode(`AI explains ${word}`));
-        return { ok: true, headword: word, sourceLabel: 'LLM' };
-      },
-    );
-    renderSheet({ word: 'hello', contextOnly: true });
-
-    await waitFor(() => expect(screen.getByText('AI explains hello')).toBeTruthy());
-    expect(screen.getAllByTestId('dict-card')).toHaveLength(1);
-    expect(screen.queryByText('CMU American English spelling')).toBeNull();
-  });
-});
-
-describe('DictionarySheet — context dictionary AI translator (#7669)', () => {
-  const llm = (id: string, name: string): CustomTranslator => ({
-    id,
-    type: 'openai-compatible',
-    name,
-    addedAt: 1,
-    updatedAt: 1,
-  });
-
-  beforeEach(() => {
-    contextLookup.mockImplementation(
-      async (word: string, ctx: DictionaryLookupContext): Promise<DictionaryLookupOutcome> => {
-        const id = useCustomDictionaryStore.getState().settings.contextTranslatorId ?? 'gpt';
-        ctx.container.append(document.createTextNode(`${id} explains ${word}`));
-        return { ok: true, headword: word, sourceLabel: id };
-      },
-    );
-  });
-
-  afterEach(() => {
-    useCustomTranslatorStore.setState({ translators: [], loaded: false });
-  });
-
-  it('asks another of the AI translators from the card, without re-asking the other cards', async () => {
-    useCustomTranslatorStore.setState({
-      loaded: true,
-      translators: [llm('gpt', 'GPT'), llm('claude', 'Claude')],
-    });
-    let starDictLookups = 0;
-    const starDict = buildRealStarDictProvider();
-    providersForNextRender.push(
-      {
-        ...starDict,
-        lookup: (word, ctx) => {
-          starDictLookups++;
-          return starDict.lookup(word, ctx);
-        },
-      },
-      {
-        id: 'builtin:context',
-        kind: 'builtin',
-        label: 'Context Dictionary',
-        lookup: contextLookup,
-      },
-    );
-    renderSheet({ word: 'hello' });
-
-    await waitFor(() => expect(screen.getByText('gpt explains hello')).toBeTruthy());
-    await waitFor(() => expect(screen.getByText('CMU American English spelling')).toBeTruthy());
-    const lookupsBefore = starDictLookups;
-    const picker = screen.getByLabelText('AI Translator') as HTMLSelectElement;
-    expect(picker.value).toBe('gpt');
-    const contextCard = picker.closest('[data-testid="dict-card"]')!;
-    const expanded = contextCard.getAttribute('aria-expanded');
-
-    fireEvent.click(picker);
-    expect(contextCard.getAttribute('aria-expanded')).toBe(expanded);
-
-    await act(async () => {
-      fireEvent.change(picker, { target: { value: 'claude' } });
-    });
-
-    await waitFor(() => expect(screen.getByText('claude explains hello')).toBeTruthy());
-    expect(screen.queryByText('gpt explains hello')).toBeNull();
-    expect(useCustomDictionaryStore.getState().settings.contextTranslatorId).toBe('claude');
-    await waitFor(() =>
-      expect(saveSettings).toHaveBeenCalledWith(
-        expect.objectContaining({
-          dictionarySettings: expect.objectContaining({ contextTranslatorId: 'claude' }),
-        }),
-      ),
-    );
-    expect(starDictLookups).toBe(lookupsBefore);
-  });
-
-  it('keeps the other cards and the picker in place while the new translator answers', async () => {
-    useCustomTranslatorStore.setState({
-      loaded: true,
-      translators: [llm('gpt', 'GPT'), llm('claude', 'Claude')],
-    });
-    let release!: () => void;
-    contextLookup.mockImplementation(
-      async (word: string, ctx: DictionaryLookupContext): Promise<DictionaryLookupOutcome> => {
-        const id = useCustomDictionaryStore.getState().settings.contextTranslatorId ?? 'gpt';
-        if (id === 'claude') await new Promise<void>((resolve) => (release = resolve));
-        ctx.container.append(document.createTextNode(`${id} explains ${word}`));
-        return { ok: true, headword: word, sourceLabel: id };
-      },
-    );
-    const fixed = (id: string): DictionaryProvider => ({
-      id,
-      kind: 'stardict',
-      label: id,
-      async lookup(word, ctx) {
-        ctx.container.append(document.createTextNode(`${id}: ${word}`));
-        return { ok: true, headword: word, sourceLabel: id };
-      },
-    });
-    providersForNextRender.push(fixed('one'), fixed('two'), fixed('three'), {
-      id: 'builtin:context',
-      kind: 'builtin',
-      label: 'Context Dictionary',
-      lookup: contextLookup,
-    });
-    renderSheet({ word: 'hello' });
-
-    await waitFor(() => expect(screen.getByText('gpt explains hello')).toBeTruthy());
-    const picker = screen.getByLabelText('AI Translator') as HTMLSelectElement;
-    const contextCard = picker.closest('[data-testid="dict-card"]')!;
-    const otherCards = () =>
-      screen.getAllByTestId('dict-card').filter((card) => card !== contextCard);
-    // Four results: every card starts collapsed.
-    await waitFor(() =>
-      expect(otherCards().map((c) => c.getAttribute('aria-expanded'))).toEqual([
-        'false',
-        'false',
-        'false',
-      ]),
-    );
-
-    picker.focus();
-    await act(async () => {
-      fireEvent.change(picker, { target: { value: 'claude' } });
-    });
-
-    // While the new translator answers, nothing else moves and focus stays put.
-    expect(otherCards().map((c) => c.getAttribute('aria-expanded'))).toEqual([
-      'false',
-      'false',
-      'false',
-    ]);
-    expect(screen.getByLabelText('AI Translator')).toBe(picker);
-    expect(document.activeElement).toBe(picker);
-    expect(contextCard.querySelector('[data-testid="dict-card-skeleton"]')).not.toBeNull();
-
-    await act(async () => release());
-    await waitFor(() => expect(screen.getByText('claude explains hello')).toBeTruthy());
-    expect(contextCard.querySelector('[data-testid="dict-card-skeleton"]')).toBeNull();
-    expect(otherCards().map((c) => c.getAttribute('aria-expanded'))).toEqual([
-      'false',
-      'false',
-      'false',
-    ]);
-  });
-
-  it('shows no picker with a single AI translator', async () => {
-    useCustomTranslatorStore.setState({ loaded: true, translators: [llm('gpt', 'GPT')] });
-    providersForNextRender.push({
-      id: 'builtin:context',
-      kind: 'builtin',
-      label: 'Context Dictionary',
-      lookup: contextLookup,
-    });
-    renderSheet({ word: 'hello' });
-
-    await waitFor(() => expect(screen.getByText('gpt explains hello')).toBeTruthy());
-    expect(screen.queryByLabelText('AI Translator')).toBeNull();
-  });
-});
-
-describe('DictionarySheet — selection context (#5544)', () => {
-  it('hands the selection context to providers for the selected word only', async () => {
-    const seen: Record<string, DictionaryLookupContext['selection']> = {};
-    const nav = buildNavProvider('world');
-    providersForNextRender.push({
-      ...nav,
-      lookup: (word, ctx) => {
-        seen[word] = ctx.selection;
-        return nav.lookup(word, ctx);
-      },
-    });
-    const selection = { before: 'Say', after: 'to everyone.', targetLang: 'fr' };
-    renderSheet({ word: 'hello', selection });
-
-    const navLink = await waitFor(() => screen.getByTestId('nav-link'));
-    expect(seen['hello']).toEqual(selection);
-
-    await act(async () => {
-      fireEvent.click(navLink);
-    });
-    await waitFor(() => expect('world' in seen).toBe(true));
-    expect(seen['world']).toBeUndefined();
-  });
-});
-
-describe('DictionarySheet — republished selection (#5544)', () => {
-  it('does not restart lookups when the same selection context arrives as a new object', async () => {
-    let calls = 0;
-    const nav = buildNavProvider('world');
-    providersForNextRender.push({
-      ...nav,
-      lookup: (word, ctx) => {
-        calls++;
-        return nav.lookup(word, ctx);
-      },
-    });
-    const { rerender } = renderSheet({
-      word: 'hello',
-      selection: { before: 'Say', after: 'now.' },
-    });
-    await waitFor(() => screen.getByTestId('nav-link'));
-    expect(calls).toBe(1);
-
-    rerender(
-      <DictionarySheet
-        word='hello'
-        selection={{ before: 'Say', after: 'now.' }}
-        onDismiss={() => {}}
-      />,
-    );
-    await act(async () => {});
-    expect(calls).toBe(1);
   });
 });
 

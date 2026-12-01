@@ -14,21 +14,17 @@ const ToggleRow: React.FC<{
   return (
     <label
       className={clsx(
-        'eink-bordered flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors',
-        danger
-          ? 'not-eink:border-error/40 not-eink:bg-error/10'
-          : 'not-eink:border-base-content/10 not-eink:bg-base-100/60',
+        'flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors',
+        danger ? 'border-error/40 bg-error/10' : 'border-base-content/10 bg-base-100/60',
       )}
     >
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <span className={clsx('text-sm font-medium', danger && 'not-eink:text-error')}>
-          {label}
-        </span>
+        <span className={clsx('text-sm font-medium', danger && 'text-error')}>{label}</span>
         <span className='text-neutral-content text-xs'>{description}</span>
       </div>
       <input
         type='checkbox'
-        className={clsx('toggle toggle-sm shrink-0', danger && 'not-eink:toggle-error')}
+        className={clsx('toggle toggle-sm shrink-0', danger && 'toggle-error')}
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         // Alert confirms on any Enter. On a focused toggle, Enter flips it

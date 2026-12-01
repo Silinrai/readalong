@@ -1,7 +1,6 @@
 import {
   AnnotatorConfig,
   BookFont,
-  BookLanguage,
   BookLayout,
   BookSearchConfig,
   BookStyle,
@@ -10,36 +9,20 @@ import {
   ParagraphModeConfig,
   ReadingRulerColor,
   ScreenConfig,
-  TranslatorConfig,
   TTSConfig,
   ViewConfig,
   ViewSettings,
   ViewSettingsConfig,
-  WordLensConfig,
 } from '@/types/book';
 import {
-  HardcoverSettings,
-  PageboundSettings,
-  BookOrbitSettings,
-  GrimmorySettings,
-  KOSyncSettings,
   LibraryGroupByType,
   LibrarySortByType,
-  NotionSettings,
-  ObsidianSettings,
   ReadSettings,
-  ReadwiseSettings,
   SystemSettings,
-  WebDAVSettings,
   GoogleDriveSettings,
-  S3Settings,
-  OneDriveSettings,
-  ICloudSettings,
 } from '@/types/settings';
-import { UserStorageQuota, UserDailyTranslationQuota, UserDailyTTSQuota } from '@/types/quota';
 import { getDefaultMaxBlockSize, getDefaultMaxInlineSize } from '@/utils/config';
 import { stubTranslation as _ } from '@/utils/misc';
-import { DEFAULT_AI_SETTINGS } from './ai/constants';
 import {
   DEFAULT_HANDWRITING_COLOR,
   DEFAULT_HANDWRITING_WIDTH,
@@ -88,100 +71,6 @@ export const BOOK_UNGROUPED_ID = '';
 export const SUPPORTED_IMAGE_EXTS = ['png', 'jpg', 'jpeg'];
 export const IMAGE_ACCEPT_FORMATS = SUPPORTED_IMAGE_EXTS.map((ext) => `.${ext}`).join(', ');
 
-export const DEFAULT_KOSYNC_SETTINGS = {
-  serverUrl: 'https://sync.koreader.rocks/', // https://kosync.ak-team.com:3042/
-  username: '',
-  userkey: '',
-  deviceId: '',
-  deviceName: '',
-  checksumMethod: 'binary',
-  strategy: 'prompt',
-  sendMetadata: false,
-  enabled: false,
-} as KOSyncSettings;
-
-export const DEFAULT_BOOKORBIT_SETTINGS = {
-  enabled: false,
-  serverUrl: '',
-  username: '',
-  userkey: '',
-  deviceId: '',
-  deviceName: '',
-  strategy: 'prompt',
-  syncProgress: true,
-  syncNotes: true,
-  syncStats: true,
-  syncBookStates: true,
-  autoSync: true,
-} as BookOrbitSettings;
-
-export const DEFAULT_GRIMMORY_SETTINGS: GrimmorySettings = {
-  enabled: false,
-  serverUrl: '',
-  username: '',
-  password: '',
-  strategy: 'prompt',
-  syncProgress: true,
-  syncNotes: true,
-  syncStats: true,
-  syncBookStates: true,
-};
-
-export const READWISE_API_BASE_URL = 'https://readwise.io/api/v2';
-
-export const DEFAULT_READWISE_SETTINGS = {
-  enabled: false,
-  accessToken: '',
-  lastSyncedAt: 0,
-  includeCoverImage: true,
-} as ReadwiseSettings;
-
-export const DEFAULT_HARDCOVER_SETTINGS = {
-  enabled: false,
-  accessToken: '',
-  lastSyncedAt: 0,
-  autoSync: false,
-} as HardcoverSettings;
-
-export const DEFAULT_PAGEBOUND_SETTINGS = {
-  enabled: false,
-  email: '',
-  refreshToken: '',
-  apiToken: '',
-  lastSyncedAt: 0,
-  autoSync: false,
-} as PageboundSettings;
-
-export const NOTION_API_BASE_URL = 'https://api.notion.com/v1';
-export const NOTION_API_VERSION = '2026-03-11';
-
-export const DEFAULT_NOTION_SETTINGS = {
-  enabled: false,
-  accessToken: '',
-  databaseId: '',
-  lastSyncedAt: 0,
-  includeChapterHeading: true,
-} as NotionSettings;
-
-export const DEFAULT_OBSIDIAN_SETTINGS: ObsidianSettings = {
-  enabled: false,
-  folder: '',
-};
-
-export const DEFAULT_WEBDAV_SETTINGS = {
-  enabled: false,
-  serverUrl: '',
-  username: '',
-  password: '',
-  rootPath: '/',
-  syncProgress: true,
-  syncNotes: true,
-  syncBooks: false,
-  strategy: 'silent',
-  deviceId: '',
-  lastSyncedAt: 0,
-} as WebDAVSettings;
-
 export const DEFAULT_GOOGLE_DRIVE_SETTINGS = {
   enabled: false,
   syncProgress: true,
@@ -192,51 +81,12 @@ export const DEFAULT_GOOGLE_DRIVE_SETTINGS = {
   lastSyncedAt: 0,
 } as GoogleDriveSettings;
 
-export const DEFAULT_S3_SETTINGS = {
-  enabled: false,
-  endpoint: '',
-  region: 'auto',
-  bucket: '',
-  accessKeyId: '',
-  secretAccessKey: '',
-  syncProgress: true,
-  syncNotes: true,
-  syncBooks: false,
-  strategy: 'silent',
-  deviceId: '',
-  lastSyncedAt: 0,
-} as S3Settings;
-
-export const DEFAULT_ONEDRIVE_SETTINGS = {
-  enabled: false,
-  syncProgress: true,
-  syncNotes: true,
-  syncBooks: false,
-  strategy: 'silent',
-  deviceId: '',
-  lastSyncedAt: 0,
-} as OneDriveSettings;
-
-export const DEFAULT_ICLOUD_SETTINGS = {
-  enabled: false,
-  syncProgress: true,
-  syncNotes: true,
-  syncBooks: false,
-  strategy: 'silent',
-  deviceId: '',
-  lastSyncedAt: 0,
-} as ICloudSettings;
-
 export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
-  keepLogin: false,
   alwaysOnTop: false,
   openBookInNewWindow: true,
   alwaysShowStatusBar: false,
   hideStatusBarWhileReading: false,
-  autoCheckUpdates: true,
-  updateChannel: 'stable',
   screenWakeLock: false,
-  autohideCursor: true,
   screenBrightness: -1, // -1~100, -1 for system default
   autoScreenBrightness: true,
   swipeBrightnessGesture: true,
@@ -250,14 +100,9 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
       refresh: null,
     },
   },
-  gamepadEnabled: true,
-  reverseWheelPaging: false,
-  hideBookshelfPageButtons: true,
   openLastBooks: false,
   lastOpenBooks: [],
   autoImportBooksOnOpen: false,
-  telemetryEnabled: true,
-  discordRichPresenceEnabled: false,
   libraryViewMode: 'grid',
   librarySortBy: LibrarySortByType.Updated,
   librarySortAscending: false,
@@ -288,38 +133,7 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
     },
   },
 
-  kosync: DEFAULT_KOSYNC_SETTINGS,
-  bookorbit: DEFAULT_BOOKORBIT_SETTINGS,
-  grimmory: DEFAULT_GRIMMORY_SETTINGS,
-  readwise: DEFAULT_READWISE_SETTINGS,
-  hardcover: DEFAULT_HARDCOVER_SETTINGS,
-  pagebound: DEFAULT_PAGEBOUND_SETTINGS,
-  notion: DEFAULT_NOTION_SETTINGS,
-  obsidian: DEFAULT_OBSIDIAN_SETTINGS,
-  webdav: DEFAULT_WEBDAV_SETTINGS,
   googleDrive: DEFAULT_GOOGLE_DRIVE_SETTINGS,
-  s3: DEFAULT_S3_SETTINGS,
-  onedrive: DEFAULT_ONEDRIVE_SETTINGS,
-  icloud: DEFAULT_ICLOUD_SETTINGS,
-  aiSettings: DEFAULT_AI_SETTINGS,
-
-  lastSyncedAtBooks: 0,
-  lastSyncedAtConfigs: 0,
-  lastSyncedAtNotes: 0,
-  lastSyncedAtReplicas: {},
-  syncCategories: {
-    book: true,
-    progress: true,
-    note: true,
-    dictionary: true,
-    font: true,
-    texture: true,
-    opds_catalog: true,
-    abs_server: true,
-    custom_translator: true,
-    custom_tts: true,
-    settings: true,
-  },
 };
 
 export const DEFAULT_MOBILE_SYSTEM_SETTINGS: Partial<SystemSettings> = {
@@ -351,9 +165,6 @@ export const DEFAULT_READSETTINGS: ReadSettings = {
   notebookWidth: '25%',
   isNotebookPinned: false,
   notebookActiveTab: 'notes',
-  translationProvider: 'deepl',
-  translateTargetLang: 'EN',
-  wordLensAutoDownload: true,
 
   customThemes: [],
   handwritingColor: DEFAULT_HANDWRITING_COLOR,
@@ -433,11 +244,6 @@ export const DEFAULT_BOOK_LAYOUT: BookLayout = {
   autoScrollRunning: false,
 };
 
-export const DEFAULT_BOOK_LANGUAGE: BookLanguage = {
-  replaceQuotationMarks: true,
-  convertChineseVariant: 'none',
-};
-
 export const DEFAULT_BOOK_STYLE: BookStyle = {
   zoomLevel: 100,
   paragraphMargin: 0.6,
@@ -497,15 +303,6 @@ export const DEFAULT_FIXED_LAYOUT_VIEW_SETTINGS: Partial<ViewSettings> = {
   overrideColor: false,
 };
 
-export const DEFAULT_EINK_VIEW_SETTINGS: Partial<ViewSettings> = {
-  isEink: true,
-  animated: false,
-  volumeKeysToFlip: true,
-  // Matches the text-sm the header/footer used to hard-code in e-ink mode,
-  // so e-ink devices keep their larger chrome once the size is configurable.
-  headerFooterFontSize: 14,
-};
-
 export const DEFAULT_PARAGRAPH_MODE_CONFIG: ParagraphModeConfig = {
   enabled: false,
 };
@@ -545,9 +342,6 @@ export const DEFAULT_VIEW_CONFIG: ViewConfig = {
   // Push, Slide, Curl and Flip, or none, stay selectable in Settings > Control.
   animated: true,
   pageTurnStyle: 'curl',
-  isEink: false,
-  isColorEink: false,
-  einkAutoRefreshInterval: 0,
 
   paragraphMode: DEFAULT_PARAGRAPH_MODE_CONFIG,
 
@@ -575,19 +369,6 @@ export const DEFAULT_TTS_CONFIG: TTSConfig = {
   ttsPlayerStyle: 'full',
   ttsSkipInlineAnnotations: false,
   ttsPauseAfterSentence: false,
-};
-
-export const DEFAULT_TRANSLATOR_CONFIG: TranslatorConfig = {
-  translationEnabled: false,
-  translationProvider: 'deepl',
-  translationPromptId: 'default',
-  translateTargetLang: '',
-  showTranslateSource: true,
-  ttsReadAloudText: 'both',
-  translationFont: '',
-  translationFontStyle: 'normal',
-  translationFontSize: 1,
-  translationColor: '',
 };
 
 export const DEFAULT_NOTE_EXPORT_CONFIG: NoteExportConfig = {
@@ -623,14 +404,6 @@ export const DEFAULT_ANNOTATOR_CONFIG: AnnotatorConfig = {
   annotationToolbarItems: DEFAULT_ANNOTATION_TOOLBAR_ITEMS,
   copyToNotebook: false,
   noteExportConfig: DEFAULT_NOTE_EXPORT_CONFIG,
-};
-
-export const DEFAULT_WORD_LENS_CONFIG: WordLensConfig = {
-  wordLensEnabled: false,
-  wordLensLevel: 3,
-  wordLensHintLang: '',
-  wordLensGlossFontSize: 0.5,
-  wordLensGlossColor: '',
 };
 
 export const DEFAULT_SCREEN_CONFIG: ScreenConfig = {
@@ -1003,28 +776,6 @@ export const BOOK_IDS_SEPARATOR = '+';
 export const DOWNLOAD_READALONG_URL = 'https://readalong.invalid?utm_source=readalong_web';
 
 export const READALONG_WEB_BASE_URL = 'https://web.readalong.invalid';
-export const READALONG_NODE_BASE_URL = 'https://node.readalong.invalid';
-
-export const SHARE_BASE_URL = `${READALONG_WEB_BASE_URL}/s`;
-export const SHARE_EXPIRATION_DAYS = [1, 3, 7] as const;
-
-// Send to Readalong — the domain inbound capture emails are addressed to, the
-// R2 bucket holding raw inbound payloads, and the per-user cap on undrained
-// inbox items (defense against a leaked address).
-export const SEND_EMAIL_DOMAIN = 'readalong.invalid';
-export const SEND_INBOX_BUCKET = 'readalong-send-inbox';
-export const SEND_INBOX_PENDING_LIMIT = 50;
-// Hard cap on the size of a single uploaded EPUB the browser extension can
-// drop into the inbox. 30 MB is the same total-asset cap the client-side
-// bundler enforces — plus a bit of head-room for chapter HTML / structural
-// overhead. Beyond this size a clipped article is almost certainly an
-// over-illustrated page that would never read well in the EPUB anyway.
-export const SEND_INBOX_FILE_MAX_BYTES = 40 * 1024 * 1024;
-export const SHARE_DEFAULT_EXPIRATION_DAYS = 3;
-export const SHARE_MAX_PER_USER = 50;
-export const SHARE_TOKEN_LENGTH = 22;
-export const SHARE_PRESIGN_TTL_SECONDS = 300;
-export const SHARE_CFI_MAX_LENGTH = 512;
 
 const LATEST_DOWNLOAD_BASE_URL = 'https://download.readalong.invalid/releases';
 
@@ -1080,32 +831,8 @@ export const AUTO_SCROLL_SPEED_STEP = 25;
 
 export const SHOW_UNREAD_STATUS_BADGE = false;
 
-export const DEFAULT_STORAGE_QUOTA: UserStorageQuota = {
-  free: 500 * 1024 * 1024,
-  plus: 5 * 1024 * 1024 * 1024,
-  pro: 20 * 1024 * 1024 * 1024,
-  purchase: 0,
-};
-
-export const DEFAULT_DAILY_TRANSLATION_QUOTA: UserDailyTranslationQuota = {
-  free: 10 * 1024,
-  plus: 100 * 1024,
-  pro: 500 * 1024,
-  purchase: 0,
-};
-
-export const DEFAULT_DAILY_TTS_QUOTA: UserDailyTTSQuota = {
-  free: 0,
-  plus: 500_000,
-  pro: 1_000_000,
-  purchase: 0,
-};
-
-// Readalong Voice previews: one sample of at most this many characters, open to
-// any signed-in reader, within this daily allowance when their plan's quota is
-// smaller (about 30 typical samples).
+// A voice preview reads at most this many characters of the page.
 export const READALONG_VOICE_PREVIEW_MAX_CHARS = 400;
-export const READALONG_VOICE_PREVIEW_DAILY_CHARS = 6_000;
 
 export const DOUBLE_CLICK_INTERVAL_THRESHOLD_MS = 250;
 export const DISABLE_DOUBLE_CLICK_ON_MOBILE = true;

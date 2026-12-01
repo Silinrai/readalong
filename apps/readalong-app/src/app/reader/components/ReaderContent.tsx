@@ -10,8 +10,6 @@ import { flushPendingLibrarySave, useBookDataStore } from '@/store/bookDataStore
 import { useLibraryStore } from '@/store/libraryStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSidebarStore } from '@/store/sidebarStore';
-import { useAndroidGamepadConnection } from '@/hooks/useAndroidGamepadConnection';
-import { useGamepad } from '@/hooks/useGamepad';
 import { useTranslation } from '@/hooks/useTranslation';
 import { SystemSettings } from '@/types/settings';
 import { parseOpenWithFiles } from '@/helpers/openWith';
@@ -30,13 +28,10 @@ import {
   navigateToLibrary,
   takeReaderPushedFromLibrary,
 } from '@/utils/nav';
-import { clearDiscordPresence } from '@/utils/discord';
 import { getLockedPanX } from '../utils/lockedPan';
 import { BOOK_IDS_SEPARATOR } from '@/services/constants';
 import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
 import { BookDetailModal } from '@/components/metadata';
-import ShareBookDialog from '@/app/library/components/ShareBookDialog';
-import { useAuth } from '@/context/AuthContext';
 import { useNotebookDocumentStore } from '@/store/notebookDocumentStore';
 import { canTransitionWithNotebookRecovery } from '../services/notebookDocumentCoordinator';
 import {
@@ -50,12 +45,9 @@ import useBookShortcuts from '../hooks/useBookShortcuts';
 import Spinner from '@/components/Spinner';
 import SideBar from './sidebar/SideBar';
 import Notebook from './notebook/Notebook';
-import LocalSendManager from '@/components/localsend/LocalSendManager';
 import BooksGrid from './BooksGrid';
 import SettingsDialog from '@/components/settings/SettingsDialog';
 import AudiobookPairingDialog from './audiobook/AudiobookPairingDialog';
-import HardcoverLinkDialog from './hardcover/HardcoverLinkDialog';
-import PageboundLinkDialog from './pagebound/PageboundLinkDialog';
 import ModalPortal from '@/components/ModalPortal';
 import NotebookTransitionAlert from './notebook/NotebookTransitionAlert';
 
@@ -88,18 +80,11 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const { isSettingsDialogOpen, settingsDialogBookKey } = useSettingsStore();
   const [showDetailsBook, setShowDetailsBook] = useState<Book | null>(null);
   const [audiobookBookKey, setAudiobookBookKey] = useState<string | null>(null);
-  const [hardcoverLinkBookKey, setHardcoverLinkBookKey] = useState<string | null>(null);
-  const [pageboundLinkBookKey, setPageboundLinkBookKey] = useState<string | null>(null);
   // What the render reads from the book data: which books are loaded, not their configs, which
   // change on every page turn.
   useBookDataStore((s) => s.getBookData(bookKeys?.[0] ?? '')?.book);
   useBookDataStore((s) => s.getBookData(bookKeys?.[0] ?? '')?.bookDoc);
   useBookDataStore((s) => (audiobookBookKey ? s.getBookData(audiobookBookKey)?.bookDoc : null));
-  const [shareDialogState, setShareDialogState] = useState<{
-    book: Book;
-    cfi: string | null;
-  } | null>(null);
-  const { user } = useAuth();
   const isInitiating = useRef(false);
   const [loading, setLoading] = useState(false);
   const [errorLoading, setErrorLoading] = useState(false);
@@ -107,16 +92,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const pendingNotebookTransitionRef = useRef<(() => Promise<void>) | null>(null);
 
   useBookShortcuts({ sideBarBookKey, bookKeys });
-  const isAndroidApp = appService?.isAndroidApp === true;
-  // Settings > Behavior > Device > Gamepad Support. Off when the device's own
-  // remapper already binds the controller to keys (issue #5979).
-  const gamepadEnabled = useSettingsStore((state) => state.settings.gamepadEnabled) !== false;
-  const androidGamepadConnected = useAndroidGamepadConnection(isAndroidApp && gamepadEnabled);
-  // Android's native bridge gates the Web Gamepad API so Chromium polls only
-  // while a controller exists. Other platforms retain the existing behavior.
-  useGamepad({
-    enabled: appService !== null && gamepadEnabled && (!isAndroidApp || androidGamepadConnected),
-  });
 
   useEffect(() => {
     if (isInitiating.current) return;
@@ -178,21 +153,9 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
       const detail = event.detail as { bookKey?: string } | undefined;
       if (detail?.bookKey) setAudiobookBookKey(detail.bookKey);
     };
-    const handleLinkHardcoverBook = (event: CustomEvent) => {
-      const detail = event.detail as { bookKey?: string } | undefined;
-      if (detail?.bookKey) setHardcoverLinkBookKey(detail.bookKey);
-    };
-    const handleLinkPageboundBook = (event: CustomEvent) => {
-      const detail = event.detail as { bookKey?: string } | undefined;
-      if (detail?.bookKey) setPageboundLinkBookKey(detail.bookKey);
-    };
     eventDispatcher.on('manage-audiobook', handleManageAudiobook);
-    eventDispatcher.on('hardcover-link-book', handleLinkHardcoverBook);
-    eventDispatcher.on('pagebound-link-book', handleLinkPageboundBook);
     return () => {
       eventDispatcher.off('manage-audiobook', handleManageAudiobook);
-      eventDispatcher.off('hardcover-link-book', handleLinkHardcoverBook);
-      eventDispatcher.off('pagebound-link-book', handleLinkPageboundBook);
     };
   }, []);
 
@@ -207,29 +170,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
       eventDispatcher.offSync('show-book-details', handleShowBookDetails);
     };
   }, []);
-
-  useEffect(() => {
-    const handleShareIntent = (event: CustomEvent) => {
-      const detail = event.detail as { book: Book; cfi?: string | null } | undefined;
-      if (!detail?.book) return;
-      if (!user) {
-        eventDispatcher.dispatch('toast', {
-          type: 'info',
-          message: _('Sign in to share books'),
-          timeout: 2500,
-        });
-        return;
-      }
-      setShareDialogState({
-        book: detail.book,
-        cfi: detail.cfi ?? null,
-      });
-    };
-    eventDispatcher.on('show-share-dialog', handleShareIntent);
-    return () => {
-      eventDispatcher.off('show-share-dialog', handleShareIntent);
-    };
-  }, [user, _]);
 
   useEffect(() => {
     if (bookKeys && bookKeys.length > 0) {
@@ -293,13 +233,9 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const saveConfigAndCloseBook = async (bookKey: string, keepTTSAlive = false) => {
     console.log('Closing book', bookKey);
 
-    const viewState = getViewState(bookKey);
-    if (viewState?.isPrimary && appService?.isDesktopApp) {
-      await clearDiscordPresence(appService);
-    }
-
     // Read before close() tears the pages down: a pan made since the last
     // page turn hasn't reached the config yet. Primary only, like the location.
+    const viewState = getViewState(bookKey);
     const panX = getLockedPanX(getView(bookKey), getViewSettings(bookKey));
     if (viewState?.isPrimary && panX !== undefined) setConfig(bookKey, { panX });
     try {
@@ -506,36 +442,17 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
           onClose={() => setAudiobookBookKey(null)}
         />
       )}
-      {hardcoverLinkBookKey && (
-        <HardcoverLinkDialog
-          bookKey={hardcoverLinkBookKey}
-          onClose={() => setHardcoverLinkBookKey(null)}
-        />
-      )}
-      {pageboundLinkBookKey && (
-        <PageboundLinkDialog
-          bookKey={pageboundLinkBookKey}
-          onClose={() => setPageboundLinkBookKey(null)}
-        />
-      )}
       <Notebook />
-      <LocalSendManager />
       {showDetailsBook && (
         <BookDetailModal
           isOpen={!!showDetailsBook}
           book={showDetailsBook}
           onClose={() => setShowDetailsBook(null)}
           handleBookMetadataUpdate={(book, metadata, tags) =>
-            saveBookMetadataEdit(envConfig, book, metadata, tags, !!user)
+            saveBookMetadataEdit(envConfig, book, metadata, tags)
           }
         />
       )}
-      <ShareBookDialog
-        isOpen={!!shareDialogState}
-        book={shareDialogState?.book ?? null}
-        cfi={shareDialogState?.cfi ?? null}
-        onClose={() => setShareDialogState(null)}
-      />
       {blockedNotebookBookKey && (
         <ModalPortal>
           <NotebookTransitionAlert

@@ -13,7 +13,7 @@ vi.mock('@/store/themeStore', () => ({
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: () => ({
     hoveredBookKey: '',
-    getViewSettings: () => ({ isEink: false, rtl: false }),
+    getViewSettings: () => ({ rtl: false }),
   }),
 }));
 

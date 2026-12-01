@@ -22,11 +22,7 @@ export type BookFormat =
   | 'MD'
   | 'HTML'
   // Streaming audiobook from an Audiobookshelf server; filePath is abs://<serverId>/<itemId>
-  | 'ABS'
-  // Streaming audiobook from an OPDS catalog; filePath is opdsaudio://<encoded entry> (#6224)
-  | 'OPDSAUDIO'
-  // Streaming audiobook from BookOrbit's audiobook API; filePath is bookorbit://<bookId> (#6224)
-  | 'BOOKORBIT';
+  | 'ABS';
 export type BookNoteType = 'bookmark' | 'annotation' | 'excerpt' | 'notebook' | 'ink';
 export type ReadingStatus = 'unread' | 'reading' | 'finished' | 'abandoned';
 export type HighlightStyle = 'highlight' | 'underline' | 'squiggly';
@@ -425,22 +421,6 @@ export interface BookFont {
   textStrokePx: number;
 }
 
-export type ConvertChineseVariant =
-  | 'none'
-  | 's2t'
-  | 't2s'
-  | 's2tw'
-  | 's2hk'
-  | 's2twp'
-  | 'tw2s'
-  | 'hk2s'
-  | 'tw2sp';
-
-export interface BookLanguage {
-  replaceQuotationMarks: boolean;
-  convertChineseVariant: ConvertChineseVariant;
-}
-
 // 'push' slides the whole strip; 'slide' and 'curl' layer the outgoing page
 // over the still incoming page (Apple Books style, needs View Transitions).
 // 'flip' lifts the whole sheet over the spine. The apps' captured and native
@@ -491,14 +471,6 @@ export interface ViewConfig {
 
   animated: boolean;
   pageTurnStyle: PageTurnStyle;
-  isEink: boolean;
-  isColorEink: boolean;
-  /**
-   * Number of page turns between automatic deep full refreshes in e-ink mode.
-   * 0 disables it. Manual refresh bindings are unusable on readers with no
-   * spare buttons, so this clears accumulated ghosting on its own.
-   */
-  einkAutoRefreshInterval: number;
 
   paragraphMode: ParagraphModeConfig;
 
@@ -538,27 +510,6 @@ export interface TTSConfig {
   // Sentence-by-sentence Read Aloud: pause after every sentence (#5233).
   ttsPauseAfterSentence: boolean;
 }
-
-export interface TranslatorConfig {
-  translateSourceLang?: string;
-  translationEnabled: boolean;
-  translationProvider: string;
-  /** Prompt library entry for LLM translators; `'default'` or a prompt id. */
-  translationPromptId?: string;
-  translateTargetLang: string;
-  showTranslateSource: boolean;
-  ttsReadAloudText: string;
-  /** Translated text font: '' follows the book, else the reader's serif/sans/mono font. */
-  translationFont: TranslationFont;
-  translationFontStyle: TranslationFontStyle;
-  /** Translated text size relative to the paragraph, in em. */
-  translationFontSize: number;
-  /** Translated text color as a hex string; '' follows the book. */
-  translationColor: string;
-}
-
-export type TranslationFont = '' | 'serif' | 'sans-serif' | 'monospace';
-export type TranslationFontStyle = 'normal' | 'italic' | 'bold' | 'bold-italic';
 
 // Markdown and plain text render the note template; JSON emits the
 // machine-readable file that Readalong itself can import back (#5400).
@@ -605,18 +556,6 @@ export interface AnnotatorConfig {
   noteExportConfig: NoteExportConfig;
 }
 
-export interface WordLensConfig {
-  wordLensEnabled: boolean;
-  /** Difficulty slider, 1 (fewest hints) .. 5 (most hints). */
-  wordLensLevel: number;
-  /** Hint (target) language; '' = auto (app UI language). */
-  wordLensHintLang: string;
-  /** Gloss (<rt>) font size relative to the word, in em (default 0.5). */
-  wordLensGlossFontSize: number;
-  /** Gloss (<rt>) color as a hex string; '' = default (muted, theme-adaptive). */
-  wordLensGlossColor: string;
-}
-
 export interface ScreenConfig {
   screenOrientation: 'auto' | 'portrait' | 'landscape';
 }
@@ -657,14 +596,11 @@ export interface ViewSettings
   extends BookLayout,
     BookStyle,
     BookFont,
-    BookLanguage,
     ViewConfig,
     TTSConfig,
-    TranslatorConfig,
     ScreenConfig,
     ProofreadRulesConfig,
     AnnotatorConfig,
-    WordLensConfig,
     ViewSettingsConfig {}
 
 export interface BookProgress {
@@ -866,23 +802,6 @@ export interface PairedAudiobookAbsSource {
   }[];
 }
 
-/**
- * An audiobook streamed from a BookOrbit server. One BookOrbit book owns both
- * the ebook and the audio, so the pairing needs only that book's id; the
- * virtual file is `bookorbit://<bookId>` and the tracks map its global
- * timeline onto the server's assets, exactly as the ABS variant does.
- */
-export interface PairedAudiobookBookOrbitSource {
-  kind: 'bookorbit';
-  bookId: number;
-  tracks: {
-    index: number;
-    startOffset: number; // global seconds
-    duration: number; // seconds
-    contentUrl: string; // server-relative
-  }[];
-}
-
 export interface PairedAudiobook {
   version: 1;
   title?: string;
@@ -891,7 +810,7 @@ export interface PairedAudiobook {
   chapters: AudiobookChapter[];
   mappings: AudiobookChapterMapping[];
   createdAt: number;
-  source?: PairedAudiobookAbsSource | PairedAudiobookBookOrbitSource;
+  source?: PairedAudiobookAbsSource;
 }
 
 export interface BookDataRecord {

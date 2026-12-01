@@ -22,7 +22,6 @@ import { ttsSessionManager, TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSe
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
-import { useSettingsStore } from '@/store/settingsStore';
 import { eventDispatcher } from '@/utils/event';
 import { formatPlaybackTime } from '@/utils/time';
 import TTSScrubber from '@/app/reader/components/tts/TTSScrubber';
@@ -64,8 +63,6 @@ const PlayerView = ({
 }: PlayerViewProps) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
-  const { settings } = useSettingsStore();
-  const isEink = settings.globalViewSettings?.isEink ?? false;
   const iconSize18 = useResponsiveSize(18);
   const iconSize24 = useResponsiveSize(24);
   const iconSize28 = useResponsiveSize(28);
@@ -263,11 +260,11 @@ const PlayerView = ({
           <img
             src={book.coverImageUrl}
             alt=''
-            className='not-eink:shadow-lg eink-bordered mt-4 h-56 w-56 rounded-2xl object-cover'
+            className='shadow-lg mt-4 h-56 w-56 rounded-2xl object-cover'
             onError={() => setCoverFailed(true)}
           />
         ) : (
-          <div className='eink-bordered bg-base-200 text-base-content/40 mt-4 flex h-56 w-56 items-center justify-center rounded-2xl'>
+          <div className='bg-base-200 text-base-content/40 mt-4 flex h-56 w-56 items-center justify-center rounded-2xl'>
             <MdMenuBook size={iconSize32 * 1.5} />
           </div>
         )}
@@ -283,7 +280,6 @@ const PlayerView = ({
         <div className='w-full max-w-md'>
           <TTSScrubber
             bookKey={bookKey}
-            isEink={isEink}
             onSeek={handleSeek}
             onGetPlaybackInfo={() => controller.getPlaybackInfo()}
           />
@@ -339,7 +335,7 @@ const PlayerView = ({
             type='button'
             aria-label={_('Speed')}
             onClick={() => setView('speed')}
-            className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+            className='bg-base-200 flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
           >
             <span className='text-sm font-semibold tabular-nums'>{formatRate(rate)}</span>
             <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
@@ -350,7 +346,7 @@ const PlayerView = ({
             type='button'
             aria-label={_('Sleep Timer')}
             onClick={() => setView('timer')}
-            className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+            className='bg-base-200 flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
           >
             <MdAlarm size={iconSize18} />
             <span className='text-base-content/60 max-w-full truncate px-1 text-xs tabular-nums'>
@@ -362,7 +358,7 @@ const PlayerView = ({
               type='button'
               aria-label={_('Chapters')}
               onClick={() => setView('chapters')}
-              className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+              className='bg-base-200 flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
             >
               <MdChevronRight size={iconSize18} />
               <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
@@ -375,7 +371,7 @@ const PlayerView = ({
               type='button'
               aria-label={_('Episodes')}
               onClick={() => setView('episodes')}
-              className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+              className='bg-base-200 flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
             >
               <MdPodcasts size={iconSize18} />
               <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
@@ -425,7 +421,7 @@ const PlayerView = ({
                   onClick={() => handleSelectChapter(index)}
                   className={clsx(
                     'flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-start',
-                    isActive && 'eink-bordered not-eink:bg-base-200',
+                    isActive && 'bg-base-200',
                   )}
                 >
                   {isActive && (

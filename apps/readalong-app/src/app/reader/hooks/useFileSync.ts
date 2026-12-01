@@ -5,12 +5,10 @@ import { useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { useQuotaStats } from '@/hooks/useQuotaStats';
 import { useTranslation } from '@/hooks/useTranslation';
 import { debounce } from '@/utils/debounce';
 import { eventDispatcher } from '@/utils/event';
 import type { BookNote } from '@/types/book';
-import { recordFlow } from '@/services/sync/dataFlow/log';
 import { FileSyncEngine } from '@/services/sync/file/engine';
 import { FileSyncError } from '@/services/sync/file/provider';
 import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
@@ -102,13 +100,6 @@ export const remoteProgressApplied = (
   mergedLocation: string | null | undefined,
 ): boolean => !!mergedLocation && mergedLocation !== localLocation;
 
-const describeError = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-// A book's config file carries its progress and notes together, so one sync
-// is one entry, shown as progress unless this backend syncs notes alone.
-const flowOf = (connector: FileSyncBackendKind, wantProgress: boolean) =>
-  ({ connector, kind: wantProgress ? 'progress' : 'notes' }) as const;
-
 export const useFileSync = (bookKey: string) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -122,14 +113,7 @@ export const useFileSync = (bookKey: string) => {
   // Reactive: triggers the auto-push effect on page turns.
   const progress = useBookProgress(bookKey);
 
-  const { userProfilePlan } = useQuotaStats();
-  // Every enabled third-party backend syncs this book in parallel (#5062);
-  // Readalong Cloud's native progress sync is useProgressSync's job, not this
-  // hook's, and runs independently.
-  const activeKinds = useMemo(
-    () => getActiveFileSyncBackends(settings, userProfilePlan ?? 'free'),
-    [settings, userProfilePlan],
-  );
+  const activeKinds = useMemo(() => getActiveFileSyncBackends(settings), [settings]);
 
   /** Flips true on the first local change after a push, false right before each push. */
   const dirtyRef = useRef(false);
@@ -211,22 +195,8 @@ export const useFileSync = (bookKey: string) => {
         // A switch (rather than a generically-keyed write) keeps each
         // branch's settings slice type intact; `next[key] = { ...slice, ts }`
         // does not typecheck when `key` is a union of literal keys.
-        switch (kind) {
-          case 'webdav':
-            next = { ...next, webdav: { ...next.webdav, lastSyncedAt: ts } };
-            break;
-          case 'gdrive':
-            next = { ...next, googleDrive: { ...next.googleDrive, lastSyncedAt: ts } };
-            break;
-          case 's3':
-            next = { ...next, s3: { ...next.s3, lastSyncedAt: ts } };
-            break;
-          case 'onedrive':
-            next = { ...next, onedrive: { ...next.onedrive, lastSyncedAt: ts } };
-            break;
-          case 'icloud':
-            next = { ...next, icloud: { ...next.icloud, lastSyncedAt: ts } };
-            break;
+        if (kind === 'gdrive') {
+          next = { ...next, googleDrive: { ...next.googleDrive, lastSyncedAt: ts } };
         }
       }
       setSettings(next);
@@ -239,17 +209,10 @@ export const useFileSync = (bookKey: string) => {
   // keychain to assemble its token store. Keyed on the connection-relevant
   // settings (not the whole settings object) so a `lastSyncedAt` write doesn't
   // rebuild it — which for Drive would re-probe the keychain on every push.
-  const engineKey = useMemo(() => {
-    const w = settings.webdav;
-    const c = settings.s3;
-    return [
-      activeKindsKey,
-      `webdav:${w?.serverUrl}:${w?.username}:${w?.password}:${w?.rootPath}`,
-      `gdrive:${settings.googleDrive?.enabled}`,
-      `s3:${c?.endpoint}:${c?.region}:${c?.bucket}:${c?.accessKeyId}:${c?.secretAccessKey}`,
-      `onedrive:${settings.onedrive?.enabled}`,
-    ].join('|');
-  }, [activeKindsKey, settings.webdav, settings.googleDrive, settings.s3, settings.onedrive]);
+  const engineKey = useMemo(
+    () => `${activeKindsKey}|gdrive:${settings.googleDrive?.enabled}`,
+    [activeKindsKey, settings.googleDrive],
+  );
 
   const [engines, setEngines] = useState<
     Array<{ kind: FileSyncBackendKind; engine: FileSyncEngine }>
@@ -331,18 +294,11 @@ export const useFileSync = (bookKey: string) => {
       if (!wantProgress && !wantNotes) continue;
       try {
         await engine.pushBookConfig(book, config, ensureDeviceId(kind));
-        recordFlow({ ...flowOf(kind, wantProgress), direction: 'push', bookTitle: book.title });
         // This backend's session is proven live — clear its own expired-auth
         // notice without touching a sibling's (still-expired) one.
         authNotifiedRef.current.delete(kind);
         pushedKinds.push(kind);
       } catch (e) {
-        recordFlow({
-          ...flowOf(kind, wantProgress),
-          direction: 'push',
-          bookTitle: book.title,
-          error: describeError(e),
-        });
         handleSyncError(kind, 'file sync push failed', e);
       }
     }
@@ -381,23 +337,9 @@ export const useFileSync = (bookKey: string) => {
       try {
         const result = await engine.pushBookFile(book);
         if (result.uploaded) uploadedKinds.push(kind);
-        recordFlow({
-          connector: kind,
-          direction: 'push',
-          kind: 'books',
-          bookTitle: book.title,
-          count: result.uploaded ? 1 : 0,
-        });
       } catch (e) {
         // Reset this backend's lock so a later trigger retries it.
         fileSyncedRef.current.delete(kind);
-        recordFlow({
-          connector: kind,
-          direction: 'push',
-          kind: 'books',
-          bookTitle: book.title,
-          error: describeError(e),
-        });
         handleSyncError(kind, 'file sync book push failed', e);
       }
     }
@@ -472,12 +414,6 @@ export const useFileSync = (bookKey: string) => {
       const before = working;
       try {
         const result = await engine.pullBookConfig(book, working);
-        recordFlow({
-          ...flowOf(kind, wantProgress),
-          direction: 'pull',
-          bookTitle: book.title,
-          count: result.changed ? 1 : 0,
-        });
         lastPulledAtRef.current = Date.now();
         // This backend's getAccessToken succeeded — clear its own
         // expired-session notice without touching a sibling's.
@@ -503,12 +439,6 @@ export const useFileSync = (bookKey: string) => {
         }
         working = merged;
       } catch (e) {
-        recordFlow({
-          ...flowOf(kind, wantProgress),
-          direction: 'pull',
-          bookTitle: book.title,
-          error: describeError(e),
-        });
         handleSyncError(kind, 'file sync pull failed', e);
       }
     }

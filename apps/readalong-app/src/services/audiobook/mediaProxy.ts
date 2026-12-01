@@ -65,22 +65,6 @@ const absServerOrigins = (): { origins: Set<string>; strict: Set<string> } => {
   return { origins, strict };
 };
 
-/** The BookOrbit server's origin when the user verifies its certificate. */
-const strictBookOrbitOrigin = (): string | null => {
-  const bookorbit = useSettingsStore.getState().settings?.bookorbit;
-  if (
-    !bookorbit?.serverUrl ||
-    !(bookorbit.password || bookorbit.apiKey) ||
-    allowsSelfSignedCert(bookorbit)
-  )
-    return null;
-  try {
-    return new URL(bookorbit.serverUrl).origin;
-  } catch {
-    return null;
-  }
-};
-
 /** A server the proxy may reach that is not an Audiobookshelf instance. */
 export interface MediaProxyGrant {
   /** `scheme://host:port` of the upstream server. */
@@ -113,8 +97,6 @@ export const getMediaProxyBase = async (grant?: MediaProxyGrant): Promise<string
     // policy: an origin any of them verifies is verified for all of them, in
     // every call, so one server's opt-in never loosens another's.
     const { origins, strict } = absServerOrigins();
-    const bookOrbitStrict = strictBookOrbitOrigin();
-    if (bookOrbitStrict) strict.add(bookOrbitStrict);
     if (grant) {
       origins.add(grant.origin);
       if (!allowsSelfSignedCert(grant)) strict.add(grant.origin);

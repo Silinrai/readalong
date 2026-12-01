@@ -8,26 +8,13 @@ import { eventDispatcher } from '@/utils/event';
 
 const env = vi.hoisted(() => ({ appService: {}, envConfig: {} }));
 const db = vi.hoisted(() => ({ open: vi.fn() }));
-const sync = vi.hoisted(() => ({
-  user: null as object | null,
-  pullStats: vi.fn(),
-  deleteBookStats: vi.fn(),
-  mergeBookStats: vi.fn(),
-}));
+const sync = vi.hoisted(() => ({ mergeBook: vi.fn() }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => env }));
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string, p?: Record<string, unknown>) =>
     p ? s.replace(/\{\{(\w+)\}\}/g, (_m, k: string) => String(p[k] ?? '')) : s,
 }));
 vi.mock('@/services/statistics/statisticsDb', () => ({ StatisticsDb: db }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: sync.user }) }));
-vi.mock('@/services/sync/syncCategories', () => ({ isSyncCategoryEnabled: () => true }));
-vi.mock('@/services/statistics/statsSync', () => ({
-  pullStats: sync.pullStats,
-  deleteBookStats: sync.deleteBookStats,
-  mergeBookStats: sync.mergeBookStats,
-}));
-vi.mock('@/libs/sync', () => ({ SyncClient: class SyncClient {} }));
 vi.mock('@/helpers/settings', () => ({ saveSysSettings: vi.fn() }));
 
 const entry = (md5: string, title: string, seconds: number, lastRead: number): BookStats => ({
@@ -39,25 +26,24 @@ const entry = (md5: string, title: string, seconds: number, lastRead: number): B
   lastRead,
 });
 
-// A fake StatisticsDb that mergeBookStats really merges.
+// A fake StatisticsDb whose mergeBook really merges.
 const fakeDb = (books: BookStats[]) => {
   let left = books;
-  sync.mergeBookStats.mockImplementation(
-    async (_db, _client, source: StatBook, target: StatBook) => {
-      const from = left.find((b) => b.md5 === source.bookMd5)!;
-      const into = left.find((b) => b.md5 === target.bookMd5);
-      left = left.filter((b) => b !== from && b !== into);
-      left.unshift({
-        ...(into ?? entry(target.bookMd5, target.title, 0, from.lastRead)),
-        seconds: (into?.seconds ?? 0) + from.seconds,
-      });
-    },
-  );
+  sync.mergeBook.mockImplementation(async (sourceMd5: string, target: StatBook) => {
+    const from = left.find((b) => b.md5 === sourceMd5)!;
+    const into = left.find((b) => b.md5 === target.bookMd5);
+    left = left.filter((b) => b !== from && b !== into);
+    left.unshift({
+      ...(into ?? entry(target.bookMd5, target.title, 0, from.lastRead)),
+      seconds: (into?.seconds ?? 0) + from.seconds,
+    });
+  });
   const fake = {
     getQuarterHourDurations: async () => [],
     getBookQuarterHourDurations: async () => [],
     getReadingTotals: async () => ({ seconds: 0, books: left.length, pages: 0 }),
     getBookStats: vi.fn(async (md5?: string) => left.filter((b) => !md5 || b.md5 === md5)),
+    mergeBook: sync.mergeBook,
   };
   db.open.mockResolvedValue(fake);
   return fake;
@@ -71,9 +57,7 @@ const LIBRARY = () => [
 ];
 
 beforeEach(() => {
-  sync.user = null;
-  sync.pullStats.mockReset().mockResolvedValue(undefined);
-  sync.mergeBookStats.mockReset();
+  sync.mergeBook.mockReset();
 });
 afterEach(() => cleanup());
 
@@ -92,7 +76,7 @@ describe('Statistics by Book: Merge', () => {
   };
 
   it('merges an entry into another, offering same-title entries first', async () => {
-    const fake = fakeDb(LIBRARY());
+    fakeDb(LIBRARY());
     await openBooksPage();
     const [, oldRow] = screen.getAllByRole('button', { name: 'Merge statistics of Dune' });
     fireEvent.click(oldRow!);
@@ -111,12 +95,11 @@ describe('Statistics by Book: Merge', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Merge' }));
 
     await waitFor(() => expect(screen.getAllByText('Dune')).toHaveLength(1));
-    expect(sync.mergeBookStats).toHaveBeenCalledWith(
-      fake,
-      null,
-      { bookMd5: 'old', title: 'Dune', authors: 'Author' },
-      { bookMd5: 'new', title: 'Dune', authors: 'Author' },
-    );
+    expect(sync.mergeBook).toHaveBeenCalledWith('old', {
+      bookMd5: 'new',
+      title: 'Dune',
+      authors: 'Author',
+    });
     expect(screen.getByText(/^3h 30m · /)).toBeTruthy();
   });
 
@@ -131,7 +114,7 @@ describe('Statistics by Book: Merge', () => {
 
   it('keeps both entries and says so when the merge fails', async () => {
     fakeDb(LIBRARY());
-    sync.mergeBookStats.mockRejectedValue(new Error('offline'));
+    sync.mergeBook.mockRejectedValue(new Error('offline'));
     const toast = vi.spyOn(eventDispatcher, 'dispatch');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await openBooksPage();
@@ -161,7 +144,6 @@ describe('Book Details: Merge', () => {
   };
 
   it('merges another entry into this book', async () => {
-    sync.user = { id: 'u' };
     await renderSection(LIBRARY());
     fireEvent.click(await screen.findByRole('button', { name: 'Merge Statistics' }));
 
@@ -173,13 +155,12 @@ describe('Book Details: Merge', () => {
     ]);
     fireEvent.click(pickerRows()[0]!);
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(/on all your devices/)).toBeTruthy();
+    expect(within(alert).getByText(/on this device/)).toBeTruthy();
     fireEvent.click(within(alert).getByRole('button', { name: 'Merge' }));
 
     expect(await screen.findByText('3h 30m')).toBeTruthy();
-    const [, client, source, target] = sync.mergeBookStats.mock.calls[0]!;
-    expect(client.constructor.name).toBe('SyncClient');
-    expect(source).toEqual({ bookMd5: 'old', title: 'Dune', authors: 'Author' });
+    const [source, target] = sync.mergeBook.mock.calls[0]!;
+    expect(source).toBe('old');
     // the target keeps its statistics' title and authors
     expect(target).toEqual({ bookMd5: 'new', title: 'Dune', authors: 'Author' });
   });
@@ -194,7 +175,7 @@ describe('Book Details: Merge', () => {
     );
 
     expect(await screen.findByText('10m')).toBeTruthy();
-    expect(sync.mergeBookStats.mock.calls[0]![3]).toEqual({
+    expect(sync.mergeBook.mock.calls[0]![1]).toEqual({
       bookMd5: 'reimported',
       title: 'Dune',
       authors: 'Frank Herbert',

@@ -17,11 +17,6 @@ vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string, values?: Record<string, unknown>) =>
     s.replace(/\{\{(\w+)\}\}/g, (_, key: string) => String(values?.[key] ?? '')),
 }));
-vi.mock('@/utils/access', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/access')>()),
-  getUserID: async () => null,
-}));
-vi.mock('@/services/sync/replicaSync', () => ({ getReplicaSync: () => null }));
 vi.mock('@/utils/nav', () => ({ navigateToLibrary }));
 vi.mock('@/helpers/settings', () => ({
   saveSysSettings: async (_env: unknown, key: string, value: unknown) => {

@@ -9,7 +9,6 @@ interface StatusInfoProps {
   showBatteryPercentage: boolean;
   use24Hour?: boolean;
   isVertical?: boolean;
-  isEink?: boolean;
   className?: string;
   /** A custom header/footer text color is set: the percentage inherits it. */
   inheritTextColor?: boolean;
@@ -23,7 +22,6 @@ const StatusInfo: React.FC<StatusInfoProps> = ({
   showBattery,
   showBatteryPercentage,
   isVertical,
-  isEink,
   className,
   inheritTextColor,
   style,
@@ -34,8 +32,6 @@ const StatusInfo: React.FC<StatusInfoProps> = ({
   if (!showTime && !showBattery) return null;
 
   const fillWidth = ((batteryLevel ?? 0) / 100) * 21;
-  // The fill rect starts at x=0.5 of the 25px-wide icon.
-  const fillClipRight = (25 - 0.5 - fillWidth).toFixed(2);
   const renderPercentage = (colorClass?: string) => (
     <span
       className={clsx(
@@ -75,7 +71,7 @@ const StatusInfo: React.FC<StatusInfoProps> = ({
               rx='2'
               stroke='currentColor'
               strokeWidth='1'
-              opacity={isEink ? 1.0 : 0.75}
+              opacity={0.75}
             />
             <rect
               x='0.5'
@@ -84,29 +80,18 @@ const StatusInfo: React.FC<StatusInfoProps> = ({
               height='11'
               rx='1'
               fill='currentColor'
-              opacity={isEink ? 1.0 : 0.3}
+              opacity={0.3}
             />
             <path
               d='M23 4V8C23.8 8 24 7 24 6C24 5 23.8 4 23 4Z'
               fill='currentColor'
-              opacity={isEink ? 1.0 : 0.75}
+              opacity={0.75}
             />
           </svg>
           {/* The fill behind the number is currentColor at 30% opacity -- a
-              mid tone in any theme, which themed text reads against. In eink
-              the fill is opaque base-content but covers only the charged part,
-              so a page-colored copy clipped to the fill is knocked out of it
-              while the rest of the number stays base-content. */}
+              mid tone in any theme, which themed text reads against. */}
           {showBatteryPercentage &&
-            renderPercentage(inheritTextColor && !isEink ? undefined : 'text-base-content')}
-          {showBatteryPercentage && isEink && (
-            <span
-              className='absolute inset-0 flex items-center justify-center'
-              style={{ clipPath: `inset(0px ${fillClipRight}px 0px 0px)` }}
-            >
-              {renderPercentage('text-base-100')}
-            </span>
-          )}
+            renderPercentage(inheritTextColor ? undefined : 'text-base-content')}
         </span>
       )}
     </div>

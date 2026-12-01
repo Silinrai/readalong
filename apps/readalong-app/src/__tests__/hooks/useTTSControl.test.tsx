@@ -62,7 +62,6 @@ const mockViewSettings = {
   ttsParagraphGap: 0.3,
   ttsHighlightOptions: { style: 'highlight', color: '#ffff00' },
   ttsSkipInlineAnnotations: false,
-  isEink: false,
   ttsMediaMetadata: 'sentence',
   translationEnabled: false,
   ttsReadAloudText: 'source',
@@ -313,12 +312,12 @@ vi.mock('@/utils/ttsTime', () => ({
 
 // Imports must come AFTER vi.mock calls so they pick up the mocked modules.
 import { useTTSControl } from '@/app/reader/hooks/useTTSControl';
-import { TTSController } from '@/services/tts';
 import { ttsMediaBridge } from '@/services/tts/ttsMediaBridge';
 import { eventDispatcher } from '@/utils/event';
 import { pageBreakFraction } from '@/utils/ttsPageFollow';
 import { useReaderStore } from '@/store/readerStore';
 import { useNotebookDocumentStore } from '@/store/notebookDocumentStore';
+import { TTSController } from '@/services/tts';
 import NotebookEditor from '@/app/reader/components/notebook/NotebookEditor';
 import AnnotationNoteEditor from '@/app/reader/components/annotator/AnnotationNoteEditor';
 
@@ -1349,7 +1348,7 @@ describe('useTTSControl handleHighlightMark cross-section navigation', () => {
 
     it('does not move the view to the next section the voice starts', async () => {
       await setupAndCaptureHighlightHandler();
-      const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![4] as (
+      const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![3] as (
         index: number,
       ) => Promise<void>;
       mockView.renderer.goTo.mockClear();

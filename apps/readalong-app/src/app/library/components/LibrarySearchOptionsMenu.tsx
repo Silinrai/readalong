@@ -72,7 +72,7 @@ const LibrarySearchOptionsMenu: React.FC<LibrarySearchOptionsMenuProps> = ({
     <div
       role='menu'
       className={clsx(
-        'search-options dropdown-content border-base-200 bg-base-100 eink-bordered z-20 rounded-lg border p-1 shadow-2xl',
+        'search-options dropdown-content border-base-200 bg-base-100 z-20 rounded-lg border p-1 shadow-2xl',
         // No fixed width: a device text scale (Android system font size) scales
         // every font-size but not a `w-56` box, so labels wrapped and the menu
         // outgrew the landscape viewport. `.dropdown-content` already sizes the

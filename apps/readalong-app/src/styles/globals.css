@@ -9,8 +9,6 @@
 /* The built-in Readalong themes, compiled from themes.ts (see daisyui-themes.ts). */
 @plugin './daisyui-themes.ts';
 
-@custom-variant eink (html[data-eink='true'] &);
-@custom-variant not-eink (html:not([data-eink='true']) &);
 /* Theme names are `${color}-light` / `${color}-dark` (see themeStore
    applyDataTheme). Tailwind's built-in `dark:` follows prefers-color-scheme,
    which does not track the in-app theme, so branch on the attribute. */
@@ -876,14 +874,12 @@
   /* daisyUI 5 ships every `.loading-*` mask twice: a slowed-down base rule that
      stands in for reduced motion, then an `@media (prefers-reduced-motion:
      no-preference)` override at full speed. Tailwind emits the media block
-     *before* the base rule for `loading-dots` and `loading-infinity` (and for the
-     `not-eink:` copy `Spinner` renders), so the slow mask wins for everyone and
-     the dots drift instead of bouncing. Re-apply the full-speed masks from here,
-     where source order no longer decides -- the variant copy stays gated on the
-     e-ink attribute so e-ink still swaps in `loading-spinner`. */
+     *before* the base rule for `loading-dots` and `loading-infinity`, so the
+     slow mask wins for everyone and the dots drift instead of bouncing.
+     Re-apply the full-speed masks from here, where source order no longer
+     decides. */
   @media (prefers-reduced-motion: no-preference) {
-    :where(.loading-dots),
-    :where(html:not([data-eink='true'])) :where(.not-eink\:loading-dots) {
+    :where(.loading-dots) {
       mask-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='4' cy='12' r='3'%3E%3Canimate attributeName='cy' values='12;6;12;12' keyTimes='0;0.286;0.571;1' dur='1.05s' repeatCount='indefinite' keySplines='.33,0,.66,.33;.33,.66,.66,1'/%3E%3C/circle%3E%3Ccircle cx='12' cy='12' r='3'%3E%3Canimate attributeName='cy' values='12;6;12;12' keyTimes='0;0.286;0.571;1' dur='1.05s' repeatCount='indefinite' keySplines='.33,0,.66,.33;.33,.66,.66,1' begin='0.1s'/%3E%3C/circle%3E%3Ccircle cx='20' cy='12' r='3'%3E%3Canimate attributeName='cy' values='12;6;12;12' keyTimes='0;0.286;0.571;1' dur='1.05s' repeatCount='indefinite' keySplines='.33,0,.66,.33;.33,.66,.66,1' begin='0.2s'/%3E%3C/circle%3E%3C/svg%3E");
     }
 
@@ -975,74 +971,11 @@
     animation: spin-counterclockwise 1s linear;
   }
 
-  [data-eink='true'] [class*='shadow-'] {
-    box-shadow: none !important;
-  }
-
-  [data-eink='true'] [class*='text-base-content'] {
-    color: var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] [class*='text-blue'] {
-    color: var(--color-base-content) !important;
-    font-weight: normal;
-  }
-
-  [data-eink='true'] [class*='text-red'] {
-    color: var(--color-base-content) !important;
-    font-weight: normal;
-  }
-
-  [data-eink='true'] [class*='text-neutral-content'] {
-    color: var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] [class*='placeholder']::placeholder {
-    color: var(--color-base-content) !important;
-  }
-
-  /* E-ink cannot render a translucent wash, so a tinted base-content surface is
-     flattened to solid ink. `[class*=…]` matches the class attribute as plain
-     text, so skip elements whose only match is variant-prefixed: `hover:`,
-     `not-eink:hover:`, `group-hover:` and friends were painted solid at rest, on
-     every screen, which swallowed the footer bar's page indicator whole (#5667)
-     and forced `eink-inverted` workarounds elsewhere (#4454). A variant that
-     really does want ink on e-ink (`eink:bg-base-content`) emits its own rule. */
-  [data-eink='true'] [class*='bg-base-content']:not([class*=':bg-base-content']) {
-    background-color: var(--color-base-content) !important;
-  }
-
-  /* Inverted chip for e-ink: base-content fill, base-100 content. Declared after
-     the substring matchers above so the content color wins the cascade. */
-  [data-eink='true'] .eink-inverted {
-    background-color: var(--color-base-content) !important;
-    color: var(--color-base-100) !important;
-  }
-
-  [data-eink='true'] [class*='font-light'] {
-    font-weight: normal !important;
-  }
-
-  [data-eink='true'] [class*='text-bold-in-eink'] {
-    font-weight: bold;
-  }
-
   /* Emphasized query term inside search result excerpts — shared by the library
      results and the reader sidebar so custom CSS can restyle both at once. */
   .search-term-highlight {
     color: var(--color-red-500);
     font-weight: 600;
-  }
-
-  [data-eink='true'] .search-term-highlight {
-    color: var(--color-base-content) !important;
-    font-weight: bold;
-  }
-
-  [data-eink='true'] .eink-bordered {
-    border-width: 1px !important;
-    border-color: var(--color-base-content) !important;
-    background-color: var(--color-base-100) !important;
   }
 
   /* Hide the horizontal scrollbar on the virtualized OPDS group carousels. */
@@ -1077,51 +1010,9 @@
     cursor: default;
   }
 
-  [data-eink='true'] input.search-input,
-  [data-eink='true'] input.search-input:focus {
-    border-width: 1px !important;
-    border-radius: 9999px;
-    border-color: var(--color-base-content) !important;
-    background-color: var(--color-base-100) !important;
-  }
-
-  [data-eink='true'] .modal-box {
-    box-shadow: none !important;
-    border-width: 1px !important;
-    border-color: var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] .dialog-overlay {
-    background-color: transparent !important;
-  }
-
-  /* Master scrim switch: a capture-blocking overlay must not paint a dark
-     veil on e-ink — the panel would refresh that large dark area and ghost
-     for seconds. Keyed on the shared capture-blocking attribute plus the
-     bg-black/<alpha> scrim classes (substring match covers every opacity and
-     the responsive variants), so themed fullscreen surfaces that paint their
-     own background (RSVP's inline style, the popup panel) survive. */
-  [data-eink='true'] [data-capture-blocking-overlay='true'][class*='bg-black/'] {
-    background-color: transparent !important;
-  }
-
-  [data-eink='true'] .menu-container {
-    background-color: var(--color-base-100) !important;
-    border: 1px solid var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] hr {
-    border-color: color-mix(in oklab, var(--color-base-content) 75%, transparent) !important;
-  }
-
-  [data-eink='true'] button,
-  [data-eink='true'] .btn {
-    color: var(--color-base-content) !important;
-  }
-
   /* btn-contrast — a solid, high-contrast CTA: base-content background with a
      base-100 label. Theme-neutral (unlike the colored btn-primary); fits the
-     minimalist themes and is already e-ink-correct. */
+     minimalist themes. */
   .btn-contrast {
     background-color: var(--color-base-content) !important;
     border: 1px solid var(--color-base-content) !important;
@@ -1129,79 +1020,6 @@
   }
   .btn-contrast:hover {
     opacity: 0.9;
-  }
-
-  [data-eink='true'] .btn-primary,
-  [data-eink='true'] .btn-outline,
-  [data-eink='true'] .btn-contrast,
-  [data-eink='true'] .eink-contrast {
-    background-color: var(--color-base-content) !important;
-    border: 1px solid var(--color-base-content) !important;
-    color: var(--color-base-100) !important;
-  }
-
-  [data-eink='true'] .bg-primary {
-    background-color: var(--color-base-100) !important;
-    border: 1px solid var(--color-base-content) !important;
-    color: var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] .dropdown-toggle {
-    background-color: transparent !important;
-    /* A toggle that also carries a fill class (e.g. btn-outline) gets its label
-       inverted to base-100 by the rule above; with the background neutralized to
-       transparent that leaves white-on-white. Keep the text base-content so the
-       label stays legible (issue #4435). */
-    color: var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] .opds-navigation .card {
-    background-color: var(--color-base-100) !important;
-    border: 1px solid var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] .booknote-item {
-    background-color: var(--color-base-100) !important;
-    border: 1px solid var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] .booknote-text {
-    background-color: var(--color-base-100) !important;
-  }
-
-  [data-eink='true'] .bookitem-main,
-  [data-eink='true'] .groupitem-main {
-    border: 1px solid var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] .popup-container {
-    border: 1px solid var(--color-base-content) !important;
-    background-color: var(--color-base-100) !important;
-  }
-
-  [data-eink='true'] .popup-triangle-outer {
-    color: var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] .popup-triangle-inner {
-    color: var(--color-base-100) !important;
-  }
-
-  [data-eink='true'] .alert {
-    color: var(--color-base-content) !important;
-    border: 1px solid var(--color-base-content) !important;
-    background-color: var(--color-base-100) !important;
-  }
-
-  /* DaisyUI checkboxes on e-ink: the default unchecked border is a ~20%-opacity
-   * theme color that barely registers on a grayscale panel, so a configured-but-
-   * disabled control (e.g. a cloud sync provider's enable box, #5141) reads as
-   * empty space. Give the box a crisp 1px base-content outline so it stays
-   * visible when unchecked. Scoped to `.checkbox` so the `.toggle` switch keeps
-   * its own treatment. */
-  [data-eink='true'] input[type='checkbox'].checkbox {
-    border-width: 1px !important;
-    border-color: var(--color-base-content) !important;
   }
 
   /* Dictionary popup font size (#4443).
@@ -1558,14 +1376,6 @@
     opacity: 0.5;
   }
 
-  /* E-ink: the gradient's grey stops wash out, so a crisp 1px border marks the
-     track's extent while the solid currentColor fill and thumb carry the
-     position. Slightly taller so the fill stays visible inside the border. */
-  [data-eink='true'] .tts-scrubber {
-    height: 6px;
-    border: 1px solid currentColor;
-  }
-
   /* Nearby BookDrop radar view: scanning ripples behind the self chip and a
      pop-in for newly discovered peer tiles. Decorative motion only — the
      transfer progress ring is drawn with SVG stroke offsets and keeps
@@ -1609,14 +1419,6 @@
       animation: none;
     }
   }
-  /* E-ink refreshes can't animate; the bordered static tiles carry the UI. */
-  [data-eink='true'] .animate-localsend-ripple {
-    animation: none;
-    display: none;
-  }
-  [data-eink='true'] .animate-localsend-pop-in {
-    animation: none;
-  }
 }
 
 /* Tailwind emits `.tabular-nums` as a chain of empty-fallback var() calls over
@@ -1624,7 +1426,7 @@
    declaration containing such a var() as invalid at computed-value time
    (fixed by "CSS Variables: Persistent guaranteed-invalid values",
    chromestatus.com/feature/6265214410424320), so on those WebViews — our
-   e-ink fleet sits on 109/113 — the utility silently computes to `normal`
+   older WebViews sit on 109/113 — the utility silently computes to `normal`
    and the readout digits render with Inter's proportional widths, reflowing
    the footer on every value change. This unlayered duplicate wins the
    cascade over the layered utility on every engine and is a no-op where the
@@ -1757,49 +1559,4 @@
   .bookshelf-drag-cover {
     box-shadow: 0 14px 32px rgb(0 0 0 / 0.22);
   }
-}
-[data-eink='true'] .bookshelf-drag-item,
-[data-eink='true'] .bookshelf-drag-item > :first-child,
-[data-eink='true'] .bookshelf-drag-preview {
-  transition: none;
-  transform: none !important;
-  opacity: 1;
-}
-[data-eink='true'] .bookshelf-drag-item[data-drag-source] > :first-child {
-  opacity: 0;
-}
-[data-eink='true'] .bookshelf-drag-cover {
-  animation: none;
-  box-shadow: none;
-  border: 1px solid var(--color-base-content);
-}
-[data-eink='true'] .bookshelf-drag-slot {
-  animation: none;
-  background: transparent;
-  border: 1px dashed var(--color-base-content);
-}
-[data-eink='true'] .bookshelf-drop-marker {
-  animation: none;
-  opacity: 1;
-}
-[data-eink='true'] .bookshelf-parent-drop {
-  box-shadow: none;
-  border-color: var(--color-base-content);
-}
-[data-eink='true'] .bookshelf-group-target {
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--color-base-content);
-}
-[data-eink='true'] [data-drop-intent='group'] .bookshelf-group-target {
-  border-style: solid;
-  border-width: 2px;
-}
-[data-eink='true'] .bookshelf-parent-name {
-  opacity: 1;
-}
-[data-eink='true'] .bookshelf-parent-drop,
-[data-eink='true'] .bookshelf-group-target {
-  animation: none;
-  transition: none;
 }

@@ -46,10 +46,8 @@ const PageThumbnail: React.FC<{
     >
       <div
         className={clsx(
-          'bg-base-100 eink:border-base-content w-full overflow-hidden rounded-sm border',
-          isCurrent
-            ? 'eink:ring-base-content border-transparent ring-2 ring-blue-500'
-            : 'border-base-300',
+          'bg-base-100 w-full overflow-hidden rounded-sm border',
+          isCurrent ? 'border-transparent ring-2 ring-blue-500' : 'border-base-300',
         )}
         // Every page holds the first page's shape until its image arrives, so
         // rows keep a stable height for the virtualized list.
@@ -73,12 +71,7 @@ const PageThumbnail: React.FC<{
       </div>
       <span
         aria-hidden='true'
-        className={clsx(
-          'text-xs',
-          isCurrent
-            ? 'text-bold-in-eink eink:text-base-content text-blue-500'
-            : 'text-base-content/50',
-        )}
+        className={clsx('text-xs', isCurrent ? 'text-blue-500' : 'text-base-content/50')}
       >
         {page + 1}
       </span>

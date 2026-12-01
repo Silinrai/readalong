@@ -1104,20 +1104,9 @@ const ReadingRuler: React.FC<ReadingRulerProps> = ({
     WebkitBackdropFilter: cssFilter,
   };
 
-  // Black-and-white e-ink renders every hue as the same gray, so the band's
-  // backdrop tint buys no color there and only costs contrast on the very text
-  // being read. Fall back to the colorless band on those panels; color e-ink
-  // can still show the tint the reader picked.
-  const isEink = !!viewSettings.isEink;
-  const tintBand = color !== 'transparent' && !(isEink && !viewSettings.isColorEink);
+  const tintBand = color !== 'transparent';
   const bandStyle = tintBand ? backdropFilterStyle : { backgroundColor: 'transparent' };
-  // E-ink has no hover or shadow cues, so the band always needs a crisp 1px
-  // boundary; the translucent outline used on color displays washes out there.
-  const bandOutlineClass = isEink
-    ? 'border-base-content border'
-    : tintBand
-      ? ''
-      : 'border-base-content/55 border';
+  const bandOutlineClass = tintBand ? '' : 'border-base-content/55 border';
 
   // Animation transition for smooth auto-positioning
   const getTransitionStyle = (property: 'left' | 'top' | 'width' | 'height') =>
@@ -1177,11 +1166,8 @@ const ReadingRuler: React.FC<ReadingRulerProps> = ({
           <div
             className='ruler-line pointer-events-none absolute'
             style={{
-              backgroundColor:
-                isEink && !viewSettings.isColorEink
-                  ? 'var(--color-base-content)'
-                  : (viewSettings.readingRulerLineColor ?? '#808080'),
-              opacity: isEink ? 1 : opacity,
+              backgroundColor: viewSettings.readingRulerLineColor ?? '#808080',
+              opacity: opacity,
               ...(isVertical
                 ? {
                     top: 0,

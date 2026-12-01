@@ -34,24 +34,7 @@ const useShortcuts = (
     requireModifierInInputs?: boolean;
   } = {},
 ) => {
-  const [shortcuts, setShortcuts] = useState<ShortcutConfig>(loadShortcuts);
-
-  useEffect(() => {
-    const handleShortcutUpdate = () => {
-      setShortcuts(loadShortcuts());
-    };
-    const handleStorage = (event: StorageEvent) => {
-      // `key` is null when another tab called localStorage.clear().
-      if (event.key === null || event.key === 'customShortcuts') handleShortcutUpdate();
-    };
-
-    window.addEventListener('shortcutUpdate', handleShortcutUpdate);
-    window.addEventListener('storage', handleStorage);
-    return () => {
-      window.removeEventListener('shortcutUpdate', handleShortcutUpdate);
-      window.removeEventListener('storage', handleStorage);
-    };
-  }, []);
+  const [shortcuts] = useState<ShortcutConfig>(loadShortcuts);
 
   const processKeyEvent = (
     eventLike: ShortcutEventLike,

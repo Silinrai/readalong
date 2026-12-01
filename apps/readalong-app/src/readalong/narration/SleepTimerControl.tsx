@@ -103,9 +103,9 @@ export const SleepTimerControl = ({
         className={clsx(
           'flex h-10 min-w-10 items-center justify-center gap-1 rounded-full',
           'focus-visible:ring-base-content/15 outline-none focus-visible:ring-2',
-          'eink:focus-visible:outline eink:focus-visible:outline-2',
+          '',
           active
-            ? 'bg-base-content/10 text-base-content eink-bordered px-2'
+            ? 'bg-base-content/10 text-base-content px-2'
             : 'text-base-content/60 hover:text-base-content px-1',
         )}
       >
@@ -137,7 +137,7 @@ export const SleepTimerControl = ({
           onKeyDown={handleMenuKeyDown}
           className={clsx(
             'absolute bottom-full end-2 z-50 mb-2 w-52 py-1.5',
-            'bg-base-200 text-base-content eink-bordered rounded-xl shadow-xl',
+            'bg-base-200 text-base-content rounded-xl shadow-xl',
             'ring-base-content/10 ring-1',
           )}
         >
@@ -156,7 +156,7 @@ export const SleepTimerControl = ({
                 className={clsx(
                   'flex min-h-10 w-full items-center gap-2 px-3 text-start text-sm',
                   'hover:bg-base-content/5 focus-visible:bg-base-content/10 outline-none',
-                  'eink:focus-visible:outline eink:focus-visible:outline-2 eink:-outline-offset-2',
+                  '',
                   // A rule between "off / chapter end" and the durations.
                   i === 2 && 'border-base-content/10 mt-1 border-t pt-1',
                 )}

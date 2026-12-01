@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { eventDispatcher } from '@/utils/event';
 
 export type TTSPlaybackInfo = {
   position: number;
@@ -16,11 +15,10 @@ const MONOTONIC_SLACK_SEC = 3;
 
 type UsePlaybackInfoOptions = {
   bookKey: string;
-  isEink: boolean;
   onGetPlaybackInfo: () => TTSPlaybackInfo | null;
 };
 
-export const usePlaybackInfo = ({ bookKey, isEink, onGetPlaybackInfo }: UsePlaybackInfoOptions) => {
+export const usePlaybackInfo = ({ onGetPlaybackInfo }: UsePlaybackInfoOptions) => {
   const [info, setInfo] = useState<TTSPlaybackInfo | null>(null);
   const [stale, setStale] = useState(true);
   const [displayTotal, setDisplayTotal] = useState<number | null>(null);
@@ -57,18 +55,9 @@ export const usePlaybackInfo = ({ bookKey, isEink, onGetPlaybackInfo }: UsePlayb
 
   useEffect(() => {
     refresh();
-    if (isEink) {
-      // No 1s repaints on e-ink: follow sentence-level position events only.
-      const handler = (event: CustomEvent) => {
-        const detail = event.detail as { bookKey?: string; kind?: string };
-        if (detail.bookKey === bookKey && detail.kind === 'sentence') refresh();
-      };
-      eventDispatcher.on('tts-position', handler);
-      return () => eventDispatcher.off('tts-position', handler);
-    }
     const interval = setInterval(refresh, 1000);
     return () => clearInterval(interval);
-  }, [refresh, isEink, bookKey]);
+  }, [refresh]);
 
   const setRefreshPaused = useCallback((paused: boolean) => {
     pausedRef.current = paused;

@@ -24,7 +24,6 @@ interface RecentShelfProps {
   onOpenBook: (book: Book) => void;
   toggleSelection: (hash: string) => void;
   handleSetSelectMode: (selectMode: boolean) => void;
-  handleBookUpload: (book: Book) => void;
   handleBookDownload: (book: Book, options?: { redownload?: boolean; queued?: boolean }) => void;
   showBookDetailsModal: (book: Book) => void;
   showTimeRemaining: boolean;
@@ -53,7 +52,6 @@ type RecentSlideProps = Pick<
   | 'onOpenBook'
   | 'toggleSelection'
   | 'handleSetSelectMode'
-  | 'handleBookUpload'
   | 'handleBookDownload'
   | 'showBookDetailsModal'
   | 'showTimeRemaining'
@@ -67,7 +65,6 @@ const RecentSlide: React.FC<RecentSlideProps> = ({
   onOpenBook,
   toggleSelection,
   handleSetSelectMode,
-  handleBookUpload,
   handleBookDownload,
   showBookDetailsModal,
   showTimeRemaining,
@@ -112,7 +109,7 @@ const RecentSlide: React.FC<RecentSlideProps> = ({
         className={clsx(
           'visible-focus-inset-2 group flex h-full cursor-pointer select-none flex-col',
           'sm:hover:bg-base-300/50 px-0 py-2 sm:rounded-md sm:px-4 sm:py-4',
-          pressing ? 'not-eink:scale-95' : 'scale-100',
+          pressing ? 'scale-95' : 'scale-100',
         )}
         role='button'
         tabIndex={0}
@@ -129,7 +126,6 @@ const RecentSlide: React.FC<RecentSlideProps> = ({
             isSelectMode={isSelectMode}
             bookSelected={bookSelected}
             transferProgress={transferProgress}
-            handleBookUpload={handleBookUpload}
             handleBookDownload={handleBookDownload}
             showBookDetailsModal={showBookDetailsModal}
             showTimeRemaining={showTimeRemaining}
@@ -157,7 +153,6 @@ const RecentShelf: React.FC<RecentShelfProps> = ({
   onOpenBook,
   toggleSelection,
   handleSetSelectMode,
-  handleBookUpload,
   handleBookDownload,
   showBookDetailsModal,
   showTimeRemaining,
@@ -247,7 +242,6 @@ const RecentShelf: React.FC<RecentShelfProps> = ({
                 onOpenBook={onOpenBook}
                 toggleSelection={toggleSelection}
                 handleSetSelectMode={handleSetSelectMode}
-                handleBookUpload={handleBookUpload}
                 handleBookDownload={handleBookDownload}
                 showBookDetailsModal={showBookDetailsModal}
                 showTimeRemaining={showTimeRemaining}
@@ -262,7 +256,7 @@ const RecentShelf: React.FC<RecentShelfProps> = ({
             aria-label={_('Scroll left')}
             onClick={() => scrollByPage(-1)}
             style={{ top: coverCenter ?? '50%' }}
-            className='eink-bordered bg-base-100 border-base-content/10 hover:border-base-content/30 absolute start-2 -translate-y-1/2 rounded-full border p-1 shadow-xs transition-colors duration-200'
+            className='bg-base-100 border-base-content/10 hover:border-base-content/30 absolute start-2 -translate-y-1/2 rounded-full border p-1 shadow-xs transition-colors duration-200'
           >
             <MdChevronLeft
               size={20}
@@ -276,7 +270,7 @@ const RecentShelf: React.FC<RecentShelfProps> = ({
             aria-label={_('Scroll right')}
             onClick={() => scrollByPage(1)}
             style={{ top: coverCenter ?? '50%' }}
-            className='eink-bordered bg-base-100 border-base-content/10 hover:border-base-content/30 absolute end-2 -translate-y-1/2 rounded-full border p-1 shadow-xs transition-colors duration-200'
+            className='bg-base-100 border-base-content/10 hover:border-base-content/30 absolute end-2 -translate-y-1/2 rounded-full border p-1 shadow-xs transition-colors duration-200'
           >
             <MdChevronRight
               size={20}

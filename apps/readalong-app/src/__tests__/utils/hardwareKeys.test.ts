@@ -241,10 +241,6 @@ describe('resolvePageTurn', () => {
     expect(resolvePageTurn(settings, { source: 'dom', id: 'PageDown' })).toBe('sectionNext');
   });
 
-  test('returns "refresh" for the refresh binding', () => {
-    expect(resolvePageTurn(settings, { source: 'native', id: 'MediaPlayPause' })).toBe('refresh');
-  });
-
   test('returns null for an unbound key', () => {
     expect(resolvePageTurn(settings, { source: 'native', id: 'MediaFastForward' })).toBeNull();
   });

@@ -58,7 +58,6 @@ import DictionaryPopup from '@/app/reader/components/annotator/DictionaryPopup';
 import DictionarySheet from '@/app/reader/components/annotator/DictionarySheet';
 import DictionaryView from '@/app/reader/components/notebook/DictionaryView';
 
-const passage = { before: 'It was pure ', after: '.', bookTitle: 'Luck' };
 const capture = {
   lang: 'en',
   occurrence: { sentence: 'It was pure serendipity.', at: 100, bookHash: 'b1', cfi: 'c1' },
@@ -92,7 +91,6 @@ describe.each([
         <DictionaryPopup
           word='serendipity'
           lang='en'
-          selection={passage}
           capture={capture}
           position={{ point: { x: 100, y: 100 }, dir: 'up' }}
           trianglePosition={{ point: { x: 200, y: 460 }, dir: 'up' }}
@@ -109,7 +107,6 @@ describe.each([
         <DictionarySheet
           word='serendipity'
           lang='en'
-          selection={passage}
           capture={capture}
           onDismiss={vi.fn()}
           onPin={onPin}
@@ -117,21 +114,6 @@ describe.each([
       ),
   ],
 ])('Pin to Notebook in the dictionary %s', (_kind, renderPopup) => {
-  it('hands the lookup to the Notebook with its passage and sentence', () => {
-    const onPin = vi.fn();
-    renderPopup(onPin);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Pin to Notebook' }));
-
-    expect(onPin).toHaveBeenCalledWith({
-      word: 'serendipity',
-      lang: 'en',
-      selection: passage,
-      capture,
-      contextOnly: undefined,
-    });
-  });
-
   it('hands over the word a link led to, without the passage it was not selected in', async () => {
     const onPin = vi.fn();
     renderPopup(onPin);
@@ -147,7 +129,6 @@ describe.each([
       word: 'luck',
       lang: 'en',
       capture: { lang: 'en' },
-      contextOnly: undefined,
     });
   });
 });

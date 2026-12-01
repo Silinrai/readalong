@@ -19,12 +19,6 @@ import ModalPortal from '@/components/ModalPortal';
 import ImageViewer from '@/app/reader/components/ImageViewer';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
 import { getEnabledProviders } from '@/services/dictionaries/registry';
-import {
-  contextProvider,
-  getContextTranslator,
-} from '@/services/dictionaries/providers/contextProvider';
-import { getLLMTranslators } from '@/store/customTranslatorStore';
-import Select from '@/components/Select';
 import { buildLookupCandidates } from '@/services/dictionaries/lookupCandidates';
 import { isTauriAppPlatform } from '@/services/environment';
 import { cancelWordPronounce, pronounceWord, warmWordAudio } from '@/services/tts/wordPronouncer';
@@ -35,10 +29,8 @@ import {
 import type {
   DictionaryLookupOutcome,
   DictionaryProvider,
-  DictionarySelectionContext,
   WebSearchEntry,
 } from '@/services/dictionaries/types';
-import { BUILTIN_PROVIDER_IDS } from '@/services/dictionaries/types';
 import type { Insets } from '@/types/misc';
 import type { VocabularyOccurrence, VocabularyState } from '@/services/vocabulary/types';
 import { entryId, normalizeWordKey } from '@/services/vocabulary/entry';
@@ -77,24 +69,20 @@ interface CardState {
 export interface UseDictionaryResultsArgs {
   word: string;
   lang?: string;
-  /** Where `word` was selected in the book, for the AI context dictionary (#5544). */
-  selection?: DictionarySelectionContext;
   /** Save the lookup to the vocabulary builder (#789); also enables the header chips. */
   capture?: VocabularyCapture;
-  /** Ask the AI context dictionary alone, on or off in the list (#7497). */
-  contextOnly?: boolean;
 }
 
 // The lookup Pin to Notebook hands over. A word reached through a link wasn't
 // selected in the passage or sentence, so it goes without them, as the popup
 // itself asks and saves it.
 export const lookupToPin = (
-  { word, lang, selection, capture, contextOnly }: UseDictionaryResultsArgs,
+  { word, lang, capture }: UseDictionaryResultsArgs,
   { canGoBack, currentWord }: Pick<DictionaryResultsState, 'canGoBack' | 'currentWord'>,
 ): UseDictionaryResultsArgs =>
   canGoBack
-    ? { word: currentWord, lang, capture: capture && { lang: capture.lang }, contextOnly }
-    : { word, lang, selection, capture, contextOnly };
+    ? { word: currentWord, lang, capture: capture && { lang: capture.lang } }
+    : { word, lang, capture };
 
 export interface VocabularyCapture {
   /** Vocabulary language of the book (see `vocabularyLang`). */
@@ -118,8 +106,6 @@ export interface DictionaryResultsState {
   resolveWebSearchUrl: (id: string) => string | undefined;
   onWebSearchClickTauri: (e: React.MouseEvent<HTMLAnchorElement>, id: string) => void;
   noProvidersAtAll: boolean;
-  /** Ask the context dictionary card again with another AI translator (#7669). */
-  setContextTranslator: (id: string) => void;
   /** Dictionary popup font-size multiplier (#4443); `1` = default sizes. */
   fontScale: number;
   /** Data URL of the entry image being shown full screen, or `null` (#6018). */
@@ -150,26 +136,21 @@ export interface DictionaryResultsState {
 export function useDictionaryResults({
   word,
   lang,
-  selection,
   capture,
-  contextOnly,
 }: UseDictionaryResultsArgs): DictionaryResultsState {
-  const { appService, envConfig } = useEnv();
-  const { dictionaries, settings, setContextTranslatorId, saveCustomDictionaries } =
-    useCustomDictionaryStore();
+  const { appService } = useEnv();
+  const { dictionaries, settings } = useCustomDictionaryStore();
   const isDarkMode = useThemeStore((s) => s.isDarkMode);
   const themeCode = useThemeStore((s) => s.themeCode);
   // Speak the entry as soon as it renders, for dictionaries that carry their
   // own recordings (#6265). Providers without bundled audio ignore it.
   const autoPlayPronunciation = settings.autoPlayPronunciation ?? false;
 
-  const computedProviders = contextOnly
-    ? [contextProvider]
-    : getEnabledProviders({
-        settings,
-        dictionaries,
-        fs: appService ?? undefined,
-      });
+  const computedProviders = getEnabledProviders({
+    settings,
+    dictionaries,
+    fs: appService ?? undefined,
+  });
   const providersSignature = computedProviders.map((p) => p.id).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const providers = useMemo<DictionaryProvider[]>(() => computedProviders, [providersSignature]);
@@ -192,15 +173,6 @@ export function useDictionaryResults({
 
   const [historyStack, setHistoryStack] = useState<string[]>([word.trim()]);
   const currentWord = historyStack[historyStack.length - 1] ?? word.trim();
-  // Compared by value: the reader republishes the same selection as a new
-  // object (e.g. after shedding native handles), which must not restart the
-  // lookups and re-send a paid AI request.
-  const selectionKey = selection ? JSON.stringify(selection) : '';
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const stableSelection = useMemo(() => selection, [selectionKey]);
-  // The passage only describes the selected word, not words reached through
-  // in-popup links.
-  const currentSelection = historyStack.length === 1 ? stableSelection : undefined;
 
   // Automatic capture: the word selected in the book, with its sentence.
   // Words reached through in-entry links have no sentence and aren't saved.
@@ -415,7 +387,6 @@ export function useDictionaryResults({
                 bg: themeCode.bg,
                 fg: themeCode.fg,
                 autoPlayPronunciation: autoPlayPronunciation && provider.id === autoPlayProviderId,
-                selection: currentSelection,
                 onUpdate: () => {
                   if (controller.signal.aborted) return;
                   setCards((prev) => {
@@ -466,7 +437,6 @@ export function useDictionaryResults({
       themeCode.fg,
       autoPlayPronunciation,
       autoPlayProviderId,
-      currentSelection,
     ],
   );
 
@@ -492,23 +462,6 @@ export function useDictionaryResults({
     const controllers = controllersRef.current;
     return () => controllers.forEach((c) => c.abort());
   }, [definitionProviders, lookupProvider]);
-
-  // Switching the AI translator re-asks the context dictionary card only.
-  const setContextTranslator = useCallback(
-    (id: string) => {
-      setContextTranslatorId(id);
-      void saveCustomDictionaries(envConfig);
-      const provider = definitionProviders.find((p) => p.id === BUILTIN_PROVIDER_IDS.context);
-      if (!provider) return;
-      setCards((prev) => {
-        const old = prev[provider.id];
-        if (!old) return prev;
-        return { ...prev, [provider.id]: { ...old, refreshing: true } };
-      });
-      lookupProvider(provider);
-    },
-    [definitionProviders, lookupProvider, envConfig],
-  );
 
   // Visible cards = providers that are still loading or finished with a
   // result. Empty/unsupported/error cards are removed entirely.
@@ -564,7 +517,6 @@ export function useDictionaryResults({
     resolveWebSearchUrl,
     onWebSearchClickTauri,
     noProvidersAtAll,
-    setContextTranslator,
     fontScale: settings.fontScale ?? 1,
     zoomedImageSrc,
     closeZoomedImage,
@@ -631,7 +583,7 @@ export const VocabularyChips: React.FC<{
               'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-base-content/15',
               active
                 ? 'btn-contrast'
-                : 'eink-bordered border-base-content/20 text-base-content/70 not-eink:hover:bg-base-200/60',
+                : 'border-base-content/20 text-base-content/70 hover:bg-base-200/60',
             )}
           >
             {chip.label}
@@ -690,7 +642,7 @@ const LearningHintField: React.FC<{ word: string; lang: string }> = ({ word, lan
           if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) save();
         }}
         placeholder={_('Short hint shown above the word')}
-        className='eink-bordered input input-sm border-base-content/20 w-full'
+        className='input input-sm border-base-content/20 w-full'
       />
     </div>
   );
@@ -712,7 +664,7 @@ export const DictionaryResultsHeader: React.FC<DictionaryResultsHeaderProps> = (
   const _ = useTranslation();
   const slotClassName = 'flex h-8 w-8 items-center justify-center';
   const iconButtonClassName =
-    'btn btn-ghost btn-square btn-xs text-base-content/60 hover:text-base-content not-eink:hover:bg-base-200/60';
+    'btn btn-ghost btn-square btn-xs text-base-content/60 hover:text-base-content hover:bg-base-200/60';
   return (
     <div className={clsx('w-full', headerClassName)}>
       <div
@@ -748,8 +700,8 @@ export const DictionaryResultsHeader: React.FC<DictionaryResultsHeaderProps> = (
               className={clsx(
                 'btn btn-ghost btn-square btn-xs shrink-0',
                 speaking
-                  ? 'text-base-content not-eink:animate-pulse'
-                  : 'text-base-content/60 hover:text-base-content not-eink:hover:bg-base-200/60',
+                  ? 'text-base-content animate-pulse'
+                  : 'text-base-content/60 hover:text-base-content hover:bg-base-200/60',
               )}
             >
               <MdVolumeUp size={18} />
@@ -819,7 +771,6 @@ export const DictionaryResultsBody: React.FC<DictionaryResultsBodyProps> = ({
   resolveWebSearchUrl,
   onWebSearchClickTauri,
   noProvidersAtAll,
-  setContextTranslator,
   fontScale,
   zoomedImageSrc,
   closeZoomedImage,
@@ -827,7 +778,6 @@ export const DictionaryResultsBody: React.FC<DictionaryResultsBodyProps> = ({
 }) => {
   const _ = useTranslation();
   const safeAreaInsets = useThemeStore((s) => s.safeAreaInsets);
-  const contextTranslators = getLLMTranslators();
 
   // `first:pt-2` keeps the leading section's tighter top padding whichever of
   // the two comes first.
@@ -835,7 +785,7 @@ export const DictionaryResultsBody: React.FC<DictionaryResultsBodyProps> = ({
 
   const definitionsSection = visibleDefinitionProviders.length > 0 && (
     <section className={sectionClassName}>
-      <h3 className='not-eink:opacity-60 mb-2 text-xs font-medium uppercase tracking-wide'>
+      <h3 className='opacity-60 mb-2 text-xs font-medium uppercase tracking-wide'>
         {_('Dictionaries')}
       </h3>
       <ul className='flex flex-col gap-3'>
@@ -902,17 +852,7 @@ export const DictionaryResultsBody: React.FC<DictionaryResultsBodyProps> = ({
                 />
                 {!isLoading && (
                   <div className='border-base-content/10 -me-4 mt-2 border-b pb-2'>
-                    {p.id === BUILTIN_PROVIDER_IDS.context && contextTranslators.length > 1 ? (
-                      <Select
-                        ariaLabel={_('AI Translator')}
-                        value={getContextTranslator()?.id ?? ''}
-                        onChange={(e) => setContextTranslator(e.target.value)}
-                        options={contextTranslators.map((t) => ({ value: t.id, label: t.name }))}
-                        className='not-eink:opacity-60 focus-visible:ring-base-content/15 -ms-3 h-6 min-h-6 text-xs focus-visible:ring-2'
-                      />
-                    ) : (
-                      <span className='not-eink:opacity-60 text-xs'>{sourceLabel}</span>
-                    )}
+                    <span className='opacity-60 text-xs'>{sourceLabel}</span>
                   </div>
                 )}
               </div>
@@ -925,7 +865,7 @@ export const DictionaryResultsBody: React.FC<DictionaryResultsBodyProps> = ({
 
   const webSearchSection = webSearchProviders.length > 0 && (
     <section className={sectionClassName}>
-      <h3 className='not-eink:opacity-60 mb-2 text-xs font-medium uppercase tracking-wide'>
+      <h3 className='opacity-60 mb-2 text-xs font-medium uppercase tracking-wide'>
         {_('Search the web')}
       </h3>
       <ul className='flex flex-col'>
@@ -941,7 +881,7 @@ export const DictionaryResultsBody: React.FC<DictionaryResultsBodyProps> = ({
                 className='hover:bg-base-200/40 flex w-full items-center justify-between rounded-md px-2 py-3 text-left text-sm no-underline'
               >
                 <span>{_(p.label)}</span>
-                <MdChevronRight className='not-eink:opacity-60' size={18} />
+                <MdChevronRight className='opacity-60' size={18} />
               </a>
             </li>
           );
@@ -956,7 +896,7 @@ export const DictionaryResultsBody: React.FC<DictionaryResultsBodyProps> = ({
         {noProvidersAtAll ? (
           <div className='flex h-full flex-col items-center justify-center px-6 text-center'>
             <h1 className='text-base font-bold'>{_('No dictionaries enabled')}</h1>
-            <p className='not-eink:opacity-70 mt-2 text-sm'>
+            <p className='opacity-70 mt-2 text-sm'>
               {_('Enable a dictionary in Settings → Language → Dictionaries.')}
             </p>
           </div>

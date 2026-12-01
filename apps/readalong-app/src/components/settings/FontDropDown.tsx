@@ -168,7 +168,7 @@ const FontDropdown: React.FC<DropdownProps> = ({
               aria-label={_('Search...')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className='input input-sm eink-bordered w-full'
+              className='input input-sm w-full'
             />
           </div>
         )}

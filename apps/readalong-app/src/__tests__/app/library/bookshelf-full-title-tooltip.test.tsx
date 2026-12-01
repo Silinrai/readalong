@@ -51,7 +51,6 @@ describe.each(['grid', 'list'] as const)('full title on hover in %s mode', (mode
         isSelectMode={false}
         bookSelected={false}
         transferProgress={null}
-        handleBookUpload={vi.fn()}
         handleBookDownload={vi.fn()}
         showBookDetailsModal={vi.fn()}
         showTimeRemaining={false}

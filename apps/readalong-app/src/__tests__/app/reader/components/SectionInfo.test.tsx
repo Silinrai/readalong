@@ -55,7 +55,6 @@ const baseProps = {
   showDoubleBorder: false,
   isScrolled: true,
   isVertical: false,
-  isEink: false,
   horizontalGap: 5,
   contentInsets: { top: 89, right: 0, bottom: 0, left: 0 },
   gridInsets: { top: 45, right: 0, bottom: 0, left: 0 },
@@ -204,7 +203,7 @@ describe('SectionInfo contrast against the page (#4901)', () => {
   // instead of the blend.
   it('blends the section title over a fixed-layout page in non-eink mode', () => {
     currentBookData = { isFixedLayout: true };
-    const { container } = render(<SectionInfo {...baseProps} isEink={false} />);
+    const { container } = render(<SectionInfo {...baseProps} />);
     const info = container.querySelector('.sectioninfo') as HTMLElement;
 
     expect(info.classList.contains('mix-blend-difference')).toBe(true);
@@ -213,20 +212,12 @@ describe('SectionInfo contrast against the page (#4901)', () => {
 
   it('uses themed base-content text for reflowable books in non-eink mode', () => {
     currentBookData = { isFixedLayout: false };
-    const { container } = render(<SectionInfo {...baseProps} isEink={false} />);
+    const { container } = render(<SectionInfo {...baseProps} />);
     const info = container.querySelector('.sectioninfo') as HTMLElement;
 
     expect(info.classList.contains('mix-blend-difference')).toBe(false);
     expect(info.classList.contains('text-white/75')).toBe(false);
     expect(info.classList.contains('text-base-content')).toBe(true);
-  });
-
-  it('does not blend in eink mode (base-content text on the e-ink page)', () => {
-    currentBookData = { isFixedLayout: true };
-    const { container } = render(<SectionInfo {...baseProps} isEink={true} />);
-    const info = container.querySelector('.sectioninfo') as HTMLElement;
-
-    expect(info.classList.contains('mix-blend-difference')).toBe(false);
   });
 });
 

@@ -64,7 +64,6 @@ const renderCard = (width: number, height: number, gridInsets: Insets) => {
         bookKey='b1'
         isPlaying
         buffering={false}
-        isEink={false}
         visible
         hasTimeline
         audioTransport={false}

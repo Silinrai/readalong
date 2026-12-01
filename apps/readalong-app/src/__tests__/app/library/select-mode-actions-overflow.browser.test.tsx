@@ -20,7 +20,6 @@ const renderActions = () =>
       selectedBooks={['0123456789abcdef0123456789abcdef']}
       safeAreaBottom={0}
       sendEnabled
-      sendNearbyEnabled
       canDownload
       onOpen={noop}
       onGroup={noop}
@@ -29,7 +28,6 @@ const renderActions = () =>
       onStatus={noop}
       onDownload={noop}
       onSend={noop}
-      onSendNearby={noop}
       onDelete={noop}
       onCancel={noop}
     />,

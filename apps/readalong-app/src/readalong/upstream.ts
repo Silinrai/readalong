@@ -2,19 +2,8 @@
 // fork. Its updater and release notes would offer the original app's
 // releases, its analytics would report to the original project's server, and
 // its account, cloud sync, share links, "send by email", uploads, metadata
-// search and web relays all run on the original project's servers. Nothing
-// there is the user's. Integrations with the user's own servers (KOSync,
-// OPDS catalogues, WebDAV, Google Drive, OneDrive, Audiobookshelf, Notion…)
-// talk to those servers directly from the app and keep working.
-
-/** Check for, download or announce new versions of the app. */
-export const UPSTREAM_UPDATES = false;
-
-/** Usage analytics (PostHog) and the consent prompt asking for it. */
-export const UPSTREAM_TELEMETRY = false;
-
-/** Account, cloud sync, sharing, send-by-email, uploads and web relays. */
-export const UPSTREAM_ONLINE = false;
+// search and web relays all ran on the original project's servers; that code
+// is gone, and this guard makes sure nothing left over can reach them.
 
 // The upstream servers' addresses now end in ".invalid" (a reserved name that
 // never resolves); blocking them here makes any leftover call fail fast.
@@ -29,9 +18,6 @@ export const isUpstreamUrl = (url: string | URL): boolean => {
     return false;
   }
 };
-
-/** Book menu entries that need the upstream account (removed while off). */
-export const UPSTREAM_BOOK_ACTIONS = new Set(['upload', 'share']);
 
 export class UpstreamBlockedError extends Error {
   constructor(url: string) {
@@ -49,7 +35,7 @@ let installed = false;
  * app wraps the same way (see queueFetch / httpFetch callers).
  */
 export const installUpstreamBlock = () => {
-  if (UPSTREAM_ONLINE || installed || typeof window === 'undefined') return;
+  if (installed || typeof window === 'undefined') return;
   installed = true;
   const realFetch = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {

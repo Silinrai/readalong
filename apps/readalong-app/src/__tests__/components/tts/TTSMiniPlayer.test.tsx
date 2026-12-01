@@ -56,7 +56,6 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
   bookKey: 'b1',
   isPlaying: true,
   buffering: false,
-  isEink: false,
   visible: true,
   hasTimeline: true,
   audioTransport: false,

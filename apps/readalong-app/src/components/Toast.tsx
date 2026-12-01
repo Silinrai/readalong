@@ -45,9 +45,9 @@ export const Toast = () => {
 
   const alertClassMap = {
     info: 'alert-primary border-base-300',
-    success: 'alert-success not-eink:from-green-500 not-eink:to-emerald-500',
-    warning: 'alert-warning not-eink:from-amber-500 not-eink:to-orange-500',
-    error: 'alert-error not-eink:from-red-500 not-eink:to-rose-500',
+    success: 'alert-success from-green-500 to-emerald-500',
+    warning: 'alert-warning from-amber-500 to-orange-500',
+    error: 'alert-error from-red-500 to-rose-500',
   };
 
   const iconMap = {
@@ -201,9 +201,9 @@ export const Toast = () => {
             'alert flex items-center gap-3 shadow-2xl backdrop-blur-xs',
             'min-h-0 rounded-2xl px-5 py-4',
             toastAction && 'flex-wrap gap-y-2 py-3 pe-3',
-            'not-eink:bg-linear-to-r border-0',
+            'bg-linear-to-r border-0',
             alertClassMap[toastType],
-            'eink:bg-base-100 eink:border eink:border-base-content',
+            '',
             toastType !== 'info' && 'text-white',
           )}
         >
@@ -243,7 +243,7 @@ export const Toast = () => {
                 toastType === 'info'
                   ? 'bg-base-content/10 hover:bg-base-content/20 active:bg-base-content/25'
                   : 'bg-white/20 hover:bg-white/30 active:bg-white/40',
-                'eink:border eink:border-base-content eink:bg-base-100',
+                '',
               )}
             >
               {toastAction.label}

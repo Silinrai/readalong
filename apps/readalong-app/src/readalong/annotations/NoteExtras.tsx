@@ -95,7 +95,6 @@ export const NoteActions: React.FC<{ bookKey: string; item: BookNote; revealClas
       )}
       {editing ? (
         <input
-          // biome-ignore lint/a11y/noAutofocus: opened by the reader's own tap
           autoFocus
           inputMode='numeric'
           aria-label={_('Printed Page')}

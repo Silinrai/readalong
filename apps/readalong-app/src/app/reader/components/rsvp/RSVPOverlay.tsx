@@ -142,7 +142,7 @@ const WpmEntry: React.FC<WpmEntryProps> = ({ controller, wpm, bgColor }) => {
         enterKeyHint='done'
         aria-label={_('Words per minute')}
         value={draft ?? String(wpm)}
-        className='eink-bordered w-14 rounded-md border border-gray-500/20 bg-gray-500/10 px-1 py-0.5 text-center text-sm font-semibold tabular-nums focus:outline-hidden'
+        className='w-14 rounded-md border border-gray-500/20 bg-gray-500/10 px-1 py-0.5 text-center text-sm font-semibold tabular-nums focus:outline-hidden'
         onFocus={(e) => e.target.select()}
         onChange={(e) => {
           if (/^\d*$/.test(e.target.value)) setDraft(e.target.value);
@@ -895,7 +895,7 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
         <div className='relative shrink-0'>
           {ttsDriven ? (
             <button
-              className='eink-bordered flex items-center gap-1.5 rounded-full border border-gray-500/20 bg-gray-500/10 px-3 py-1.5 text-sm transition-colors hover:bg-gray-500/20'
+              className='flex items-center gap-1.5 rounded-full border border-gray-500/20 bg-gray-500/10 px-3 py-1.5 text-sm transition-colors hover:bg-gray-500/20'
               onClick={() => setShowRateDropdown(!showRateDropdown)}
               aria-label={_('Audio pace')}
               title={_('Speed follows audio')}
@@ -1249,14 +1249,14 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
           {/* Audio (TTS) read-along toggle — starts TTS from the displayed word,
               or stops it when engaged (decision 5, #3235). Far-left peer of the
               transport so the centered play button stays centered and nothing
-              overlaps on mobile. Active state uses a filled glyph + eink-bordered
+              overlaps on mobile. Active state uses a filled glyph +
               surface so it reads in e-ink without relying on color. */}
           <button
             aria-label={ttsActive ? _('Pause audio') : _('Play audio')}
             className={clsx(
               'touch-target flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none transition-colors active:scale-95 md:h-9 md:w-9',
               ttsActive
-                ? 'eink-bordered bg-[color-mix(in_srgb,var(--rsvp-accent)_18%,transparent)]'
+                ? 'bg-[color-mix(in_srgb,var(--rsvp-accent)_18%,transparent)]'
                 : 'bg-transparent hover:bg-gray-500/20',
             )}
             onClick={() => onToggleTtsAudio?.()}
@@ -1370,7 +1370,7 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
             <label className='flex cursor-pointer items-center gap-1.5 font-medium opacity-80'>
               <span className='me-0.5 font-medium opacity-50'>{_('Punctuation Delay')}</span>
               <select
-                className='eink-bordered cursor-pointer rounded-sm border border-gray-500/30 bg-gray-500/20 px-1.5 py-1 text-xs font-medium transition-colors hover:border-gray-500/40 hover:bg-gray-500/30'
+                className='cursor-pointer rounded-sm border border-gray-500/30 bg-gray-500/20 px-1.5 py-1 text-xs font-medium transition-colors hover:border-gray-500/40 hover:bg-gray-500/30'
                 style={{ color: 'inherit' }}
                 value={state.punctuationPauseMs}
                 onChange={(e) => controller.setPunctuationPause(parseInt(e.target.value, 10))}
@@ -1388,7 +1388,7 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
               <span className='me-0.5 font-medium opacity-50'>{_('Start Delay')}</span>
               <select
                 data-testid='rsvp-start-delay-select'
-                className='eink-bordered cursor-pointer rounded-sm border border-gray-500/30 bg-gray-500/20 px-1.5 py-1 text-xs font-medium transition-colors hover:border-gray-500/40 hover:bg-gray-500/30'
+                className='cursor-pointer rounded-sm border border-gray-500/30 bg-gray-500/20 px-1.5 py-1 text-xs font-medium transition-colors hover:border-gray-500/40 hover:bg-gray-500/30'
                 style={{ color: 'inherit' }}
                 value={state.startDelaySeconds}
                 onChange={(e) => controller.setStartDelay(parseInt(e.target.value, 10))}
@@ -1407,7 +1407,7 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
                 <span className='me-0.5 font-medium opacity-50'>{_('Words per Flash')}</span>
                 <select
                   data-testid='rsvp-chunk-size-select'
-                  className='eink-bordered cursor-pointer rounded-sm border border-gray-500/30 bg-gray-500/20 px-1.5 py-1 text-xs font-medium transition-colors hover:border-gray-500/40 hover:bg-gray-500/30'
+                  className='cursor-pointer rounded-sm border border-gray-500/30 bg-gray-500/20 px-1.5 py-1 text-xs font-medium transition-colors hover:border-gray-500/40 hover:bg-gray-500/30'
                   style={{ color: 'inherit' }}
                   value={state.chunkSize}
                   disabled={ttsDriven}
@@ -1526,7 +1526,7 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
       {lookup && (
         <button
           aria-label={_('Look up')}
-          className='eink-bordered fixed z-[101] flex -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold shadow-lg'
+          className='fixed z-[101] flex -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold shadow-lg'
           style={{
             left: `${lookup.left}px`,
             top: `${lookup.top}px`,

@@ -41,8 +41,6 @@ serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 semver = "1"
 base64 = "0.22"
-psl = "2" # Validate response cookie domains before updating the browser session.
-minisign-verify = "0.2"
 log = "0.4"
 thiserror = "2"
 walkdir = "2"
@@ -105,9 +103,7 @@ tauri-plugin-webdriver = { version = "0.2", optional = true }
 # pulls the whole Flutter SDK (552 MB checked out) and blows past MAX_PATH on
 # Windows. The fork's `readalong` branch tracks the same upstream rev
 # (ff2995c9523c5fae407f7d444d0986b2c6ae568e); rebase it when bumping.
-localsend = { git = "https://github.com/readest/localsend", rev = "1609ca7cd5689e10cc4703e7ce178513e5d95b11", default-features = false, features = ["discovery"] }
 uuid = { version = "1", features = ["v4"] }
-pem = "4"
 anyhow = "1"
 bytes = "1"
 # Loopback media proxy (media_proxy.rs). All three already ship inside reqwest;
@@ -115,8 +111,6 @@ bytes = "1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
-tokio-stream = "0.1"
-if-addrs = "0.15"
 
 # Native EPUB import path (Q1): zip + quick-xml + md5.
 # Used by `epub_parser::parse_epub_metadata` (partialMD5 + downscaled
@@ -222,7 +216,6 @@ tauri-plugin-cli = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
-discord-rich-presence = "1.0.0"
 
 [target.'cfg(windows)'.dependencies]
 # Registry reads for the default-browser lookup in the cold-browser

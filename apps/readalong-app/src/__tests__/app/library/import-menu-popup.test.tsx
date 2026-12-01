@@ -3,22 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ImportMenuPopup, { getMenuPosition } from '@/app/library/components/ImportMenuPopup';
 
-// These tests cover upstream features and paid-plan gates that Readalong
-// hides or opens up (readalong/features.ts, readalong/upstream.ts); run them
-// the upstream way.
-vi.mock('@/readalong/features', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/features')>()),
-  SHOW_TRANSLATION: true,
-  SHOW_WEB_IMPORTS: true,
-  SHOW_INTEGRATIONS: true,
-  SHOW_DESKTOP_CONTROLS: true,
-}));
-vi.mock('@/readalong/upstream', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/upstream')>()),
-  UPSTREAM_ONLINE: true,
-  UPSTREAM_TELEMETRY: true,
-}));
-
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
@@ -37,8 +21,6 @@ const renderPopup = (props: Partial<React.ComponentProps<typeof ImportMenuPopup>
       anchor={anchor}
       onClose={onClose}
       onImportBooksFromFiles={vi.fn()}
-      onOpenCatalogManager={vi.fn()}
-      onOpenFeeds={vi.fn()}
       {...props}
     />,
   );
@@ -56,37 +38,6 @@ afterEach(() => {
 });
 
 describe('ImportMenuPopup', () => {
-  it('shows the same always-available options as the library header menu', () => {
-    renderPopup();
-
-    expect(screen.getByRole('menuitem', { name: 'From Local File' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'From Feed URL' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Online Library' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'From Directory' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'From Web Browser' })).toBeNull();
-  });
-
-  it('adds the platform-dependent options when their callbacks are available', () => {
-    const onImportBooksFromDirectory = vi.fn();
-    const onImportFromWebBrowser = vi.fn();
-    const { onClose } = renderPopup({ onImportBooksFromDirectory, onImportFromWebBrowser });
-
-    fireEvent.click(screen.getByRole('menuitem', { name: 'From Directory' }));
-    expect(onImportBooksFromDirectory).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('menuitem', { name: 'From Web Browser' }));
-    expect(onImportFromWebBrowser).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('menuitem', { name: 'From Web URL' })).toBeNull();
-    expect(onClose).toHaveBeenCalledTimes(2);
-  });
-
-  it('uses the OPDS label when curated online catalogs are unavailable', () => {
-    useEnvMock.mockReturnValue({ appService: { isOnlineCatalogsAccessible: false } });
-    renderPopup();
-
-    expect(screen.getByRole('menuitem', { name: 'OPDS Catalogs' })).toBeTruthy();
-  });
-
   it('runs the selected action and dismisses the popup', () => {
     const onImportBooksFromFiles = vi.fn();
     const { onClose } = renderPopup({ onImportBooksFromFiles });
@@ -94,16 +45,6 @@ describe('ImportMenuPopup', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'From Local File' }));
 
     expect(onImportBooksFromFiles).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('offers pasted text import from the bookshelf add menu', () => {
-    const onImportPastedText = vi.fn();
-    const { onClose } = renderPopup({ onImportPastedText });
-
-    fireEvent.click(screen.getByRole('menuitem', { name: 'From Pasted Text' }));
-
-    expect(onImportPastedText).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

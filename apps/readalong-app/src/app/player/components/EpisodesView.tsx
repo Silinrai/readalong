@@ -63,7 +63,7 @@ const EpisodesView = ({
             onClick={() => onSelectEpisode(episode)}
             className={clsx(
               'flex w-full flex-col gap-0.5 rounded-lg px-2 py-2.5 text-start',
-              (isActive || isPending) && 'eink-bordered not-eink:bg-base-200',
+              (isActive || isPending) && 'bg-base-200',
             )}
           >
             <div className='flex w-full items-center gap-2'>
@@ -76,10 +76,7 @@ const EpisodesView = ({
                 {episode.title}
               </span>
               {isPending && (
-                <span
-                  aria-hidden='true'
-                  className='loading loading-xs not-eink:loading-dots eink:loading-spinner shrink-0'
-                />
+                <span aria-hidden='true' className='loading loading-xs loading-dots shrink-0' />
               )}
             </div>
             <div className='text-base-content/60 flex w-full items-center gap-2 text-xs tabular-nums'>

@@ -62,7 +62,7 @@ const AnnotationsFilterPanel: React.FC<AnnotationsFilterPanelProps> = ({
   return (
     <div
       className={clsx(
-        'annotations-filter-panel dropdown-content eink-bordered bg-base-100 z-20 min-w-56 max-w-72 rounded-lg p-3 shadow-2xl',
+        'annotations-filter-panel dropdown-content bg-base-100 z-20 min-w-56 max-w-72 rounded-lg p-3 shadow-2xl',
         menuClassName,
       )}
       role='group'
@@ -76,7 +76,7 @@ const AnnotationsFilterPanel: React.FC<AnnotationsFilterPanelProps> = ({
             aria-pressed={filterKind === kind}
             onClick={() => onFilterKindChange(kind)}
             className={clsx(
-              'eink-bordered btn btn-ghost h-7 min-h-7 rounded-full px-3 text-xs font-normal',
+              'btn btn-ghost h-7 min-h-7 rounded-full px-3 text-xs font-normal',
               filterKind === kind ? 'bg-base-300 hover:bg-base-300' : 'bg-base-200/60',
             )}
           >
@@ -99,7 +99,7 @@ const AnnotationsFilterPanel: React.FC<AnnotationsFilterPanelProps> = ({
                   title={_(style)}
                   onClick={() => onToggleStyle(style)}
                   className={clsx(
-                    'eink-bordered bg-base-200/60 flex h-7 w-7 items-center justify-center rounded-full p-0',
+                    'bg-base-200/60 flex h-7 w-7 items-center justify-center rounded-full p-0',
                     !included && 'opacity-40',
                   )}
                 >
@@ -141,7 +141,7 @@ const AnnotationsFilterPanel: React.FC<AnnotationsFilterPanelProps> = ({
                   aria-label={label}
                   title={label}
                   onClick={() => onToggleColor(color)}
-                  className='eink-bordered btn btn-ghost h-6 min-h-6 w-6 rounded-full p-0'
+                  className='btn btn-ghost h-6 min-h-6 w-6 rounded-full p-0'
                 >
                   <span
                     className='h-3.5 w-3.5 rounded-full border-2'
@@ -162,7 +162,7 @@ const AnnotationsFilterPanel: React.FC<AnnotationsFilterPanelProps> = ({
           type='button'
           disabled={!hasActiveFilters}
           onClick={onResetFilters}
-          className='eink-bordered btn btn-ghost h-7 min-h-7 rounded-full px-3 text-xs font-normal'
+          className='btn btn-ghost h-7 min-h-7 rounded-full px-3 text-xs font-normal'
         >
           {_('Reset')}
         </button>
@@ -244,7 +244,7 @@ const AnnotationsToolbar: React.FC<AnnotationsToolbarProps> = ({
         </div>
       )}
       {isSearchVisible && (
-        <div className='eink-bordered bg-base-100 flex h-8 min-w-0 flex-1 items-center rounded-lg'>
+        <div className='bg-base-100 flex h-8 min-w-0 flex-1 items-center rounded-lg'>
           <div className='ps-3'>
             <FaSearch size={iconSize14} className='text-base-content/50' />
           </div>

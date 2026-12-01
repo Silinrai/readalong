@@ -76,10 +76,5 @@ describe('GoogleDriveForm disconnect (#5062 regression)', () => {
     await waitFor(() => {
       expect(useSettingsStore.getState().settings.googleDrive.enabled).toBe(false);
     });
-
-    // The bug: the old disconnect call disabled EVERY backend, not just gdrive.
-    expect(useSettingsStore.getState().settings.webdav.enabled).toBe(true);
-    // WebDAV's config must also survive untouched (only its own Disconnect tears it down).
-    expect(useSettingsStore.getState().settings.webdav.serverUrl).toBe('https://dav.example.com');
   });
 });

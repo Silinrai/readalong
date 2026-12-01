@@ -473,14 +473,6 @@ describe('useBookShortcuts', () => {
       expect(event.defaultPrevented).toBe(true);
     });
 
-    it('leaves a button bound to another action to that action', () => {
-      localStorage.setItem('customShortcuts', JSON.stringify({ onToggleSideBar: ['MouseX1'] }));
-      render(<Harness />);
-      release(3);
-
-      expect(mockView.history.back).not.toHaveBeenCalled();
-    });
-
     it('lets the webview handle the button while no book is focused', () => {
       const NoBook = () => {
         useBookShortcuts({ sideBarBookKey: null, bookKeys: [] });

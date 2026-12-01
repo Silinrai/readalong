@@ -1,8 +1,5 @@
 packages:
   - apps/*
-  - apps/readalong-app/workers/send-email
-  - apps/readalong-app/workers/iap-reconcile
-  - apps/readalong-app/extensions/*
   - packages/foliate-js
 
 allowBuilds:

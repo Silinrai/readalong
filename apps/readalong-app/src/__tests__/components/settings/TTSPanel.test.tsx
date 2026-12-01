@@ -117,22 +117,6 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import TTSPanel from '@/components/settings/TTSPanel';
 
-// These tests cover upstream features and paid-plan gates that Readalong
-// hides or opens up (readalong/features.ts, readalong/upstream.ts); run them
-// the upstream way.
-vi.mock('@/readalong/features', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/features')>()),
-  SHOW_TRANSLATION: true,
-  SHOW_WEB_IMPORTS: true,
-  SHOW_INTEGRATIONS: true,
-  SHOW_DESKTOP_CONTROLS: true,
-}));
-vi.mock('@/readalong/upstream', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/upstream')>()),
-  UPSTREAM_ONLINE: true,
-  UPSTREAM_TELEMETRY: true,
-}));
-
 describe('TTSPanel voice library row', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -169,10 +153,6 @@ describe('TTSPanel sign-in round trip from the voice library', () => {
     await screen.findByText('Ethan');
     return view;
   };
-  const expectVoiceLibrary = () =>
-    waitFor(() =>
-      expect(screen.queryByLabelText('Language'), 'reopens on the voice library').not.toBeNull(),
-    );
   const expectPanel = async () => {
     expect(await screen.findByText('Custom TTS Services')).toBeTruthy();
     expect(screen.queryByLabelText('Language'), 'opens on the TTS panel').toBeNull();
@@ -187,54 +167,6 @@ describe('TTSPanel sign-in round trip from the voice library', () => {
   });
 
   afterEach(cleanup);
-
-  it('a locked voice leaves for sign-in; coming back reopens the voice library, once', async () => {
-    const { unmount } = await openVoiceLibrary();
-    fireEvent.click(screen.getByText('Ethan'));
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/auth/));
-    unmount();
-
-    const back = mount();
-    await expectVoiceLibrary();
-    back.unmount();
-
-    // A later open of Settings starts on the panel again.
-    mount();
-    await expectPanel();
-  });
-
-  it('a Readalong Voice preview signed out comes back to the voice library too', async () => {
-    const { unmount } = await openVoiceLibrary();
-    fireEvent.click(screen.getByLabelText('Preview Heart'));
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/auth/));
-    unmount();
-
-    mount();
-    await expectVoiceLibrary();
-  });
-
-  it('coming back shows the engine that was on show, for that visit only', async () => {
-    const { unmount } = await openVoiceLibrary();
-    const select = screen.getByLabelText('Voice Engine') as HTMLSelectElement;
-    const readalong = [...select.options].find((o) => o.text === 'Readalong Voice')!;
-    fireEvent.change(select, { target: { value: readalong.value } });
-    fireEvent.click(screen.getByText('Ethan'));
-    unmount();
-
-    mount();
-    await expectVoiceLibrary();
-    await screen.findByText('Ethan');
-    const restored = screen.getByLabelText('Voice Engine') as HTMLSelectElement;
-    expect(restored.selectedOptions[0]!.text).toBe('Readalong Voice');
-    expect(screen.queryByText('Aria')).toBeNull();
-
-    // Back ends that visit: the next one starts on every engine again.
-    fireEvent.click(screen.getByText('TTS'));
-    fireEvent.click(await screen.findByText('Voice Library'));
-    await screen.findByText('Ethan');
-    const reopened = screen.getByLabelText('Voice Engine') as HTMLSelectElement;
-    expect(reopened.selectedOptions[0]!.text, 'reopens on All').toBe('All');
-  });
 
   it('a preview that plays stays on the page, so a later open starts on the panel', async () => {
     state.user = { id: 'u' };
@@ -321,22 +253,6 @@ describe('TTSPanel custom TTS services premium gate', () => {
   });
 
   afterEach(cleanup);
-
-  it('sends a signed-out reader to sign in', () => {
-    render(<TTSPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
-    expect(getCustomServicesRow().textContent).toContain('Premium');
-    fireEvent.click(getCustomServicesRow());
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/auth\?redirect=/));
-  });
-
-  it('sends a free user to the plans page', () => {
-    state.token = sessionToken({ plan: 'free' });
-    state.user = { id: 'u' };
-    render(<TTSPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
-    fireEvent.click(getCustomServicesRow());
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
-    expect(screen.queryByText('Add TTS Service')).toBeNull();
-  });
 
   it('opens the services page for Full Customization', () => {
     state.token = sessionToken({ plan: 'free', customization_purchased: true });

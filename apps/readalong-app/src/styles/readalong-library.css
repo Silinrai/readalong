@@ -26,8 +26,8 @@ html[data-theme$='-dark'] .library-page[data-library-look='cozy'] {
   --ra-veil: rgba(36, 26, 19, 0.6);
 }
 
-html:not([data-eink='true']) .library-page[data-library-look='shelf'],
-html:not([data-eink='true']) .library-page[data-library-look='cozy'] {
+.library-page[data-library-look='shelf'],
+.library-page[data-library-look='cozy'] {
   background-color: var(--ra-wall);
   background-image: linear-gradient(var(--ra-veil), var(--ra-veil)), var(--ra-texture);
   background-size:
@@ -180,15 +180,6 @@ html[data-theme$='-dark'] .library-page[data-library-look='shelf'] {
   border-radius: inherit;
   background: var(--ra-brass);
 }
-html[data-eink='true'] .library-page[data-library-look='shelf'] .ra-cover-progress {
-  background: var(--color-base-100, #fff);
-  border: 1px solid currentColor;
-  box-shadow: none;
-  height: 5px;
-}
-html[data-eink='true'] .library-page[data-library-look='shelf'] .ra-cover-progress-fill {
-  background: currentColor;
-}
 
 /* Continue card (readalong/library/ContinueCard.tsx): the book read most
    recently, above the shelves. */
@@ -209,11 +200,6 @@ html[data-eink='true'] .library-page[data-library-look='shelf'] .ra-cover-progre
 .ra-continue-card:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-}
-html[data-eink='true'] .ra-continue-card {
-  background: var(--color-base-100);
-  border: 1px solid var(--color-base-content);
-  box-shadow: none;
 }
 .ra-continue-cover {
   flex: none;

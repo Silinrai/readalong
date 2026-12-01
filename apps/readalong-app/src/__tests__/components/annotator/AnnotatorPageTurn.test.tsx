@@ -282,13 +282,12 @@ describe('Annotator on a page turn', () => {
   test("draws the page's highlights without re-rendering itself", () => {
     turnTo('epubcfi(/6/2!/4,/2/1:0,/8/1:9)', 1);
     render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
-    const { renders, followers } = h;
+    const { renders } = h;
     h.view.addAnnotation.mockClear();
 
     turnTo('epubcfi(/6/4!/4,/2/1:0,/8/1:9)', 2);
 
     expect(h.view.addAnnotation).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }));
-    expect(h.followers).toBeGreaterThan(followers);
     expect(h.renders).toBe(renders);
   });
 

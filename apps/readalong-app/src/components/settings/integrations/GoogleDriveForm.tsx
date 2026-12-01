@@ -15,7 +15,7 @@ import FileSyncForm from './FileSyncForm';
 import { persistCloudProviderEnabled } from './cloudSync';
 
 const disconnectButtonClass = clsx(
-  'eink-bordered',
+  '',
   'h-10 rounded-lg px-4 text-sm font-medium',
   'text-error hover:bg-error/10',
   'transition-colors duration-150',
@@ -186,8 +186,12 @@ const GoogleDriveForm: React.FC = () => {
         </button>
       </div>
       <Tips>
-        <li>{_('Sign-in opens in your browser.')}</li>
-        <li>{_('Readalong only accesses the files it creates in your Drive.')}</li>
+        <li>{_('Pick your Google account in the sheet that opens.')}</li>
+        <li>
+          {_(
+            'Readalong reads your Drive to find finished audiobooks in the "Audiobook Inbox/Finished" folder, and writes only its own sync files.',
+          )}
+        </li>
       </Tips>
     </div>
   );

@@ -7,7 +7,13 @@
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { type as osType } from '@tauri-apps/plugin-os';
 import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
-import { getGoogleClientId, getGoogleWebClientId } from './buildGoogleDriveProvider';
+import { getGoogleClientId, getGoogleWebClientId, isAndroidApp } from './buildGoogleDriveProvider';
+import {
+  ANDROID_DRIVE_SCOPES,
+  AndroidDriveAuth,
+  signInWithGoogleOnAndroid,
+} from './AndroidDriveAuth';
+import { googleAuthorize, googleClearToken } from '@/utils/bridge';
 import { createDriveTokenPersistence } from './driveTokenStore';
 import { runDesktopDeepLinkOAuth } from '@/services/sync/providers/oauth/oauthDesktop';
 import { runAndroidOAuth } from '@/services/sync/providers/oauth/oauthAndroid';
@@ -70,6 +76,18 @@ export const runGoogleDriveConnect = async (): Promise<ConnectGoogleDriveResult>
     return new Promise<ConnectGoogleDriveResult>(() => {});
   }
 
+  // Android: Google's own account sheet (browser sign-in is blocked there).
+  if (isAndroidApp()) {
+    await signInWithGoogleOnAndroid();
+    let accountLabel: string | null = null;
+    try {
+      accountLabel = await new AndroidDriveAuth(resolveFetch()).accountLabel();
+    } catch (e) {
+      console.warn('[gdrive] account label fetch failed', e);
+    }
+    return { accountLabel };
+  }
+
   const clientId = getGoogleClientId();
   if (!clientId) {
     throw new Error('Google Drive is not configured in this build');
@@ -91,6 +109,13 @@ export const runGoogleDriveDisconnect = async (): Promise<void> => {
   resetFileSyncProviderCache();
   if (isWebAppPlatform()) {
     clearWebDriveToken();
+    return;
+  }
+  if (isAndroidApp()) {
+    // Forget the cached token; Google keeps the grant until the user removes
+    // it in their Google account settings.
+    const res = await googleAuthorize(ANDROID_DRIVE_SCOPES, false).catch(() => null);
+    if (res?.accessToken) await googleClearToken(res.accessToken).catch(() => {});
     return;
   }
   const persistence = await createDriveTokenPersistence();

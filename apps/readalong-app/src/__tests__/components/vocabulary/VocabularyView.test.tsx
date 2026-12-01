@@ -13,22 +13,6 @@ import type { VocabularyEntry } from '@/services/vocabulary/types';
 import type { Book } from '@/types/book';
 import { eventDispatcher } from '@/utils/event';
 
-// These tests cover upstream features and paid-plan gates that Readalong
-// hides or opens up (readalong/features.ts, readalong/upstream.ts); run them
-// the upstream way.
-vi.mock('@/readalong/features', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/features')>()),
-  SHOW_TRANSLATION: true,
-  SHOW_WEB_IMPORTS: true,
-  SHOW_INTEGRATIONS: true,
-  SHOW_DESKTOP_CONTROLS: true,
-}));
-vi.mock('@/readalong/upstream', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/upstream')>()),
-  UPSTREAM_ONLINE: true,
-  UPSTREAM_TELEMETRY: true,
-}));
-
 const FIELDS = ['Front', 'Back', 'Word', 'Language', 'Entry'];
 const saveFile = vi.fn(async () => true);
 const push = vi.fn();
@@ -57,9 +41,6 @@ vi.mock('@/context/EnvContext', () => ({
 }));
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ user: account.user, token: account.user ? 'token' : null }),
-}));
-vi.mock('@/hooks/useQuotaStats', () => ({
-  useQuotaStats: () => ({ userProfilePlan: account.plan, customizationPurchased: false }),
 }));
 // Android-only hooks (back-key interception) call the native bridge.
 vi.mock('@/utils/bridge', async (importOriginal) => ({
@@ -887,39 +868,6 @@ describe('VocabularyView Anki link', () => {
     dispatch.mockRestore();
   });
 
-  it('does not pull on open without access, or for a free account', async () => {
-    anki.ankiStatus.mockResolvedValue({ installed: true, granted: false });
-    renderWithMenu();
-    await syncButton();
-    await settle();
-    cleanup();
-    anki.ankiStatus.mockResolvedValue({ installed: true, granted: true });
-    account.plan = 'free';
-    renderWithMenu();
-    await syncButton();
-    await settle();
-    expect(anki.ankiListDecks).not.toHaveBeenCalled();
-    expect(anki.ankiRequestPermission).not.toHaveBeenCalled();
-  });
-
-  it('pulls once on open when the plan arrives after AnkiDroid answers', async () => {
-    account.plan = undefined;
-    const view = renderWithMenu();
-    await syncButton();
-    await settle();
-    expect(anki.ankiListDecks).not.toHaveBeenCalled();
-    account.plan = 'plus';
-    for (let i = 0; i < 2; i++) {
-      view.rerender(
-        <DropdownProvider>
-          <VocabularyView />
-        </DropdownProvider>,
-      );
-      await settle();
-    }
-    expect(anki.ankiListDecks).toHaveBeenCalledTimes(1);
-  });
-
   it('reads AnkiDroid status again on every sync', async () => {
     renderWithMenu();
     const sync = (await syncButton()) as HTMLButtonElement;
@@ -930,20 +878,6 @@ describe('VocabularyView Anki link', () => {
     }
     // Once on open, then once per sync.
     expect(anki.ankiStatus).toHaveBeenCalledTimes(3);
-  });
-
-  it('sends a free account to the plans page instead of syncing', async () => {
-    account.plan = 'free';
-    renderWithMenu();
-    const sync = await syncButton();
-    expect(sync.textContent).not.toContain('Premium');
-    fireEvent.click(sync);
-    expect(push).toHaveBeenCalledWith(expect.stringContaining('/user?redirect='));
-    openMenu('More');
-    expect(screen.getByRole('menuitem', { name: /Import Anki Deck/ }).textContent).toContain(
-      'Premium',
-    );
-    expect(anki.ankiStatus).toHaveBeenCalledTimes(1);
   });
 
   it('imports a deck from the menu, bringing a mature new word in as Mastered', async () => {
@@ -1024,16 +958,6 @@ describe('VocabularyView Anki link', () => {
     );
   });
 
-  it('gates the Anki file export behind premium', () => {
-    appService.isAndroidApp = false;
-    account.plan = 'free';
-    renderWithMenu();
-    openMenu('Export');
-    fireEvent.click(screen.getByRole('menuitem', { name: /Export to Anki/ }));
-    expect(push).toHaveBeenCalledWith(expect.stringContaining('/user?redirect='));
-    expect(saveFile).not.toHaveBeenCalled();
-  });
-
   it('reads the Readalong deck together with its subdecks', async () => {
     anki.ankiListDecks.mockResolvedValue([
       { id: 7, name: 'Readalong Vocabulary' },
@@ -1045,18 +969,6 @@ describe('VocabularyView Anki link', () => {
     fireEvent.click(await syncButton());
     await waitFor(() => expect(anki.ankiReadDeck).toHaveBeenCalledTimes(2));
     expect(anki.ankiReadDeck).toHaveBeenLastCalledWith([7, 8], true);
-  });
-
-  it('lets an entitled account sync while its plan is still loading', async () => {
-    account.plan = undefined;
-    const quota = await import('@/hooks/useQuotaStats');
-    const spy = vi
-      .spyOn(quota, 'useQuotaStats')
-      .mockReturnValue({ userProfilePlan: undefined, customizationPurchased: true } as never);
-    renderWithMenu();
-    fireEvent.click(await syncButton());
-    await waitFor(() => expect(anki.ankiAddNotes).toHaveBeenCalled());
-    spy.mockRestore();
   });
 
   it('lets a signed-out reader on a self-hosted server use it', async () => {

@@ -6,7 +6,6 @@ import { useBookDataStore, useBookData, useBookConfig } from '@/store/bookDataSt
 import { useReaderStore } from '@/store/readerStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { NotebookTab, useNotebookStore } from '@/store/notebookStore';
-import { useAIChatStore } from '@/store/aiChatStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useThemeStore } from '@/store/themeStore';
 import { useEnv } from '@/context/EnvContext';
@@ -24,7 +23,6 @@ import {
   flushNotebookDocument,
   useNotebookDocumentCoordinator,
 } from '../../hooks/useNotebookDocumentCoordinator';
-import AIAssistant from './AIAssistant';
 import DictionaryView from './DictionaryView';
 import NotebookHeader from './Header';
 import NotebookEditor from './NotebookEditor';
@@ -58,7 +56,6 @@ const Notebook: React.FC = () => {
   const updateBooknotes = useBookDataStore((s) => s.updateBooknotes);
   const saveConfig = useBookDataStore((s) => s.saveConfig);
   const { getViewSettings } = useReaderStore();
-  const { activeConversationId } = useAIChatStore();
 
   useNotebookDocumentCoordinator(sideBarBookKey);
 
@@ -196,7 +193,7 @@ const Notebook: React.FC = () => {
     <>
       {!isNotebookPinned && (
         <Overlay
-          className={clsx('z-[45]', viewSettings?.isEink ? '' : 'bg-black/50 sm:bg-black/20')}
+          className={clsx('z-[45]', 'bg-black/50 sm:bg-black/20')}
           onDismiss={hideNotebook}
         />
       )}
@@ -205,10 +202,9 @@ const Notebook: React.FC = () => {
         className={clsx(
           'notebook-container right-0 flex min-w-60 select-none flex-col',
           'full-height font-sans text-base font-normal transition-[padding-top] duration-300 sm:text-sm',
-          viewSettings?.isEink ? 'bg-base-100' : 'bg-base-200',
+          'bg-base-200',
           appService?.hasRoundedWindow && 'rounded-window-top-right rounded-window-bottom-right',
           isNotebookPinned ? 'z-20' : 'z-[45] shadow-2xl',
-          !isNotebookPinned && viewSettings?.isEink && 'border-base-content border-s',
         )}
         role='group'
         aria-label={_('Notebook')}
@@ -273,11 +269,7 @@ const Notebook: React.FC = () => {
             handleTogglePin={handleTogglePin}
           />
         </div>
-        {notebookActiveTab === 'ai' ? (
-          <div className='flex min-h-0 flex-1 flex-col'>
-            <AIAssistant key={activeConversationId ?? 'new'} bookKey={sideBarBookKey} />
-          </div>
-        ) : notebookActiveTab === 'dictionary' ? (
+        {notebookActiveTab === 'dictionary' ? (
           <DictionaryView bookKey={sideBarBookKey} />
         ) : (
           <NotebookEditor

@@ -94,7 +94,7 @@ const AutoScrollControl: React.FC<AutoScrollControlProps> = ({
   const buttonClass = clsx(
     'flex items-center justify-center rounded-full p-1.5',
     'transition-all duration-200 ease-out',
-    'not-eink:hover:bg-base-200 active:scale-90',
+    'hover:bg-base-200 active:scale-90',
   );
 
   return (
@@ -130,8 +130,8 @@ const AutoScrollControl: React.FC<AutoScrollControlProps> = ({
       <div
         className={clsx(
           'text-base-content flex items-center gap-1 rounded-full px-3 py-1.5',
-          'not-eink:bg-base-300 eink-bordered',
-          'not-eink:border-base-content/10 not-eink:border',
+          'bg-base-300',
+          'border-base-content/10 border',
           'shadow-xs backdrop-blur-md',
         )}
       >

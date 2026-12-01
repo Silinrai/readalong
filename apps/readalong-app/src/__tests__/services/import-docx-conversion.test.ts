@@ -22,7 +22,7 @@ vi.mock('@/libs/document', async () => {
   return { ...actual, DocumentLoader: MockDocumentLoader };
 });
 
-vi.mock('@/services/send/conversion/conversionWorker', () => ({
+vi.mock('@/services/conversion/conversionWorker', () => ({
   convertToEpubWithWorker: mockConvertDocx,
 }));
 vi.mock('@/utils/svg', () => ({ svg2png: vi.fn() }));

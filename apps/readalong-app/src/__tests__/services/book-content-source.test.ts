@@ -94,13 +94,6 @@ describe('book content source resolution', () => {
     });
   });
 
-  test('isBookAvailable treats PSE streams as available content sources', async () => {
-    const book = makeBook({ format: 'CBZ', url: 'pse://encoded-stream' });
-    const fs = makeFs({});
-
-    await expect(isBookAvailable(fs, book)).resolves.toBe(true);
-  });
-
   test('isBookAvailable treats an ABS book as available without probing the filesystem', async () => {
     const book = makeBook({
       format: 'ABS',

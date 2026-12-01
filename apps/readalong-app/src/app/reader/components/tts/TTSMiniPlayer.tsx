@@ -70,7 +70,6 @@ type TTSMiniPlayerProps = {
   narrating?: boolean;
   // Playing, but nothing audible yet — the play/pause button wears a ring.
   buffering: boolean;
-  isEink: boolean;
   visible: boolean;
   hasTimeline: boolean;
   // A paired audiobook has no sentences to step by: the small step is the
@@ -106,7 +105,6 @@ const TTSMiniPlayer = ({
   bookKey,
   isPlaying,
   buffering,
-  isEink,
   visible,
   hasTimeline,
   audioTransport,
@@ -128,7 +126,7 @@ const TTSMiniPlayer = ({
   const isIPhoneDuo = useThemeStore((s) => s.isIPhoneDuo);
   const { hoveredBookKey, setHoveredBookKey, getViewSettings, bottomBarTab } = useReaderStore();
   const progress = useBookProgress(bookKey);
-  const playback = usePlaybackInfo({ bookKey, isEink, onGetPlaybackInfo });
+  const playback = usePlaybackInfo({ bookKey, onGetPlaybackInfo });
   const timerLabel = useCountdownLabel(timeoutTimestamp);
   const iconSize14 = useResponsiveSize(14);
   const iconSize20 = useResponsiveSize(20);
@@ -252,7 +250,7 @@ const TTSMiniPlayer = ({
       {/* Readalong: no overflow-hidden on the card itself, so the sleep timer
           menu can open above it; the progress line is clipped by its own
           rounded wrapper instead. */}
-      <div className='not-eink:bg-base-300 eink-bordered relative rounded-2xl shadow-lg'>
+      <div className='bg-base-300 relative rounded-2xl shadow-lg'>
         {hasTimeline && (
           <div
             aria-hidden='true'
@@ -262,16 +260,15 @@ const TTSMiniPlayer = ({
                 1px hairline, drop the buffer fill, and paint progress solid. */}
             <div
               className={clsx(
-                'audio-track not-eink:bg-neutral-content/15 absolute inset-x-0 bottom-0 h-[3px]',
-                'eink:bg-base-100 eink:border-base-content eink:border-t eink:h-[5px]',
+                'audio-track bg-neutral-content/15 absolute inset-x-0 bottom-0 h-[3px]',
               )}
             >
               <div
-                className='audio-buffered-part bg-base-content/35 eink:hidden absolute inset-y-0 left-0'
+                className='audio-buffered-part bg-base-content/35 absolute inset-y-0 left-0'
                 style={{ width: `${bufferedPct}%` }}
               />
               <div
-                className='audio-played-part not-eink:bg-primary eink:bg-base-content absolute inset-y-0 left-0'
+                className='audio-played-part bg-primary absolute inset-y-0 left-0'
                 style={{ width: `${playedPct}%` }}
               />
             </div>
@@ -357,7 +354,7 @@ const TTSMiniPlayer = ({
                 {/* Hugging the filled glyph: the drawn circle only fills about
                     five sixths of the icon box, so the ring tracks the box
                     rather than standing off from it. */}
-                {buffering && <BufferingRing size={iconSize40 - 2} isEink={isEink} />}
+                {buffering && <BufferingRing size={iconSize40 - 2} />}
               </button>
               <button
                 type='button'
@@ -441,7 +438,7 @@ const TTSMiniPlayer = ({
             >
               {/* Same canvas size for both glyphs, or the row shifts on toggle. */}
               {isPlaying ? <MdOutlinePause size={iconSize26} /> : <MdPlayArrow size={iconSize26} />}
-              {buffering && <BufferingRing size={iconSize26 + 8} isEink={isEink} />}
+              {buffering && <BufferingRing size={iconSize26 + 8} />}
             </button>
             <button
               type='button'

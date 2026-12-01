@@ -10,7 +10,6 @@ import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 interface TTSChaptersViewProps {
   downloads: UseTTSDownloadsResult;
   activeSectionIndex: number | null;
-  isEink: boolean;
 }
 
 // Podcast-style episode list: every chapter is a row with a download badge.
@@ -18,11 +17,7 @@ interface TTSChaptersViewProps {
 // (Spotify-style: tapping a queued chapter removes it from the queue, tapping
 // a partial/failed one resumes it); the badge reflects the queue row on top
 // of what is already cached on the device.
-const TTSChaptersView: React.FC<TTSChaptersViewProps> = ({
-  downloads,
-  activeSectionIndex,
-  isEink,
-}) => {
+const TTSChaptersView: React.FC<TTSChaptersViewProps> = ({ downloads, activeSectionIndex }) => {
   const _ = useTranslation();
   const {
     chapters,
@@ -133,10 +128,7 @@ const TTSChaptersView: React.FC<TTSChaptersViewProps> = ({
               <div className='flex min-w-0 flex-1 flex-col'>
                 <div className='flex items-center gap-1.5'>
                   {isPlaying && (
-                    <MdGraphicEq
-                      className={isEink ? 'text-base-content' : 'text-primary'}
-                      aria-label={_('Now playing')}
-                    />
+                    <MdGraphicEq className={'text-primary'} aria-label={_('Now playing')} />
                   )}
                   <span
                     className={clsx(
@@ -161,7 +153,6 @@ const TTSChaptersView: React.FC<TTSChaptersViewProps> = ({
                 progress={
                   item?.status === 'in_progress' && item.total > 0 ? item.done / item.total : 0
                 }
-                isEink={isEink}
                 chapterLabel={chapter.label}
                 disabled={clearing}
                 onDownload={() => void downloadChapter(chapter)}

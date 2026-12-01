@@ -811,27 +811,6 @@ describe('ReadingRuler', () => {
       ).toHaveLength(1);
     });
 
-    it('keeps a monochrome e-ink line in the theme foreground', () => {
-      const { container } = render(
-        <ReadingRuler
-          bookKey='book-1'
-          isVertical={false}
-          rtl={false}
-          lines={1}
-          position={33}
-          opacity={0.5}
-          color='yellow'
-          bookFormat='EPUB'
-          viewSettings={{ ...viewSettings, readingRulerStyle: 'line', isEink: true }}
-          gridInsets={{ top: 0, right: 0, bottom: 0, left: 0 }}
-        />,
-      );
-      const line = container.querySelector('.ruler-line') as HTMLDivElement;
-      expect(line).not.toBeNull();
-      expect(line.style.backgroundColor).toBe('var(--color-base-content)');
-      expect(line.style.opacity).toBe('1');
-    });
-
     it('follows the active column and advances to the next text line', async () => {
       mockColumnCount = 2;
       const left = makePaginatedContent(
@@ -911,29 +890,6 @@ describe('ReadingRuler', () => {
 
       expect(ruler.getAttribute('style')).not.toContain('sepia');
       expect(ruler.className).toContain('border-base-content/55');
-    });
-
-    it('drops the backdrop tint and outlines the band on e-ink', () => {
-      const einkSettings = { ...viewSettings, isEink: true } as ViewSettings;
-      const { container } = renderRuler(einkSettings, 'yellow');
-      const ruler = container.querySelector('.ruler') as HTMLDivElement;
-
-      expect(ruler.getAttribute('style')).not.toContain('sepia');
-      expect(ruler.className).toContain('border-base-content');
-      expect(ruler.className).not.toContain('border-base-content/55');
-    });
-
-    it('keeps the tint on color e-ink, still outlining the band', () => {
-      const colorEinkSettings = {
-        ...viewSettings,
-        isEink: true,
-        isColorEink: true,
-      } as ViewSettings;
-      const { container } = renderRuler(colorEinkSettings, 'yellow');
-      const ruler = container.querySelector('.ruler') as HTMLDivElement;
-
-      expect(ruler.getAttribute('style')).toContain('sepia');
-      expect(ruler.className).toContain('border-base-content');
     });
   });
 });

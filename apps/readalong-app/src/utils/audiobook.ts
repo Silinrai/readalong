@@ -13,10 +13,7 @@ export const ABS_FILE_SCHEME = 'abs://';
 export const isAudiobook = (book: {
   format: Book['format'];
   metadata?: Book['metadata'];
-}): boolean =>
-  book.format === 'OPDSAUDIO' ||
-  book.format === 'BOOKORBIT' ||
-  (book.format === 'ABS' && book.metadata?.absMediaType !== 'ebook');
+}): boolean => book.format === 'ABS' && book.metadata?.absMediaType !== 'ebook';
 
 /** True when `book` is an ebook streamed from an Audiobookshelf server. */
 export const isAbsEbook = (book: {

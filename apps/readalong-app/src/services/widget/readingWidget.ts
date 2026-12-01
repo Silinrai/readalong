@@ -93,7 +93,6 @@ const refreshReadingWidgetImpl = async (
 
   const library = useLibraryStore.getState().library;
   const { settings } = useSettingsStore.getState();
-  const isEink = !!settings.globalViewSettings?.isEink;
   const book = selectRecentShelfBooks(library, 1)[0];
 
   let hash = '';
@@ -168,7 +167,6 @@ const refreshReadingWidgetImpl = async (
         stats,
         headerText,
         emptyTitle: _('Nothing being read right now'),
-        isEink,
         ...(tts ? { tts } : {}),
       };
       const fingerprint = JSON.stringify(request);

@@ -67,10 +67,8 @@ const DictionaryView: React.FC<{ bookKey: string }> = ({ bookKey }) => {
         <DockedLookup key={lookup.id} lookup={lookup} onManage={handleManage} />
       ) : (
         <div className='flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center'>
-          <LuBookA size={32} className='not-eink:opacity-50' />
-          <p className='not-eink:opacity-70 text-sm'>
-            {_('Look up a word to see its definitions here.')}
-          </p>
+          <LuBookA size={32} className='opacity-50' />
+          <p className='opacity-70 text-sm'>{_('Look up a word to see its definitions here.')}</p>
         </div>
       )}
     </div>

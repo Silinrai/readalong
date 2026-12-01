@@ -7,19 +7,35 @@ downloads). The PC is the authority: the phone only asks and displays.
 from __future__ import annotations
 
 import json
+import logging
 import mimetypes
+import os
 import secrets
 import threading
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import intake
 from .progress import RATE_KEY, job_progress, queue_summary
 from .store import FINISHED, PENDING_LIKE, Job, JobStore, StateError
 from .worker import Settings, Worker
+
+log = logging.getLogger(__name__)
+
+# Files go out in pieces this size, so a download never holds a whole
+# narrated EPUB (often hundreds of MB) in memory.
+FILE_CHUNK = 1 << 20
+
+
+def content_disposition(name: str) -> str:
+    """An attachment header for any file name. HTTP headers are Latin-1, so a
+    title with other characters (an em dash, CJK...) made send_header fail
+    half way through the response; the RFC 6266 filename* form carries it."""
+    plain = name.encode("ascii", "replace").decode("ascii").replace("?", "_").replace('"', "'")
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 VERSION = "1"
 MAX_UPLOAD = 300 * 1024 * 1024
@@ -195,15 +211,39 @@ def make_handler(api: Api, token: str):
             self.wfile.write(data)
 
         def _file(self, path: Path, ctype: str | None = None, name: str | None = None):
-            data = path.read_bytes()
-            self.send_response(200)
-            self._cors()
-            self.send_header("Content-Type", ctype or mimetypes.guess_type(path.name)[0] or "application/octet-stream")
-            self.send_header("Content-Length", str(len(data)))
-            if name:
-                self.send_header("Content-Disposition", f'attachment; filename="{name}"')
-            self.end_headers()
-            self.wfile.write(data)
+            """Send a file in bounded chunks: a narrated EPUB can be hundreds of
+            MB, and several phones may download at once. Errors before the
+            headers go out are ordinary JSON errors; after that, the only
+            safe move is to drop the connection (never a second response)."""
+            try:
+                f = path.open("rb")
+                size = os.fstat(f.fileno()).st_size
+            except OSError:
+                return self._send(404, {"error": "File not found"})
+            with f:
+                self.send_response(200)
+                self._cors()
+                self.send_header("Content-Type",
+                                 ctype or mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+                self.send_header("Content-Length", str(size))
+                if name:
+                    self.send_header("Content-Disposition", content_disposition(name))
+                self.end_headers()
+                remaining = size
+                try:
+                    while remaining > 0:
+                        chunk = f.read(min(FILE_CHUNK, remaining))
+                        if not chunk:
+                            break  # the file shrank: the short body tells the client
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    remaining = remaining or 1  # the phone went away
+                except OSError as e:
+                    log.warning("reading %s failed mid-download: %s", path.name, e)
+                    remaining = remaining or 1
+                if remaining:
+                    self.close_connection = True
 
         def _authorized(self, query: dict) -> bool:
             auth = self.headers.get("Authorization", "")
@@ -309,6 +349,13 @@ def make_handler(api: Api, token: str):
                         job = api.store.update(job.id, priority=int(body.get("priority", 0)))
                     elif action == "move":
                         api.move(job.id, str(body.get("to", "top")))
+                    elif action == "revoice":
+                        new, created = intake.revoice(api.store, api.data_dir, job.id,
+                                                      str(body.get("profile") or ""),
+                                                      int(body.get("priority") or 0))
+                        api.worker.nudge()
+                        return self._send(201 if created else 200, {
+                            **api.status(), "job": job_view(new, None, None), "created": created})
                     elif action == "hide":
                         if job.state not in FINISHED:
                             raise StateError("Only finished books can be removed from the list")

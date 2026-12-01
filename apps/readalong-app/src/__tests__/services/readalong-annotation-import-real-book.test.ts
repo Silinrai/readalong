@@ -8,7 +8,7 @@ import type { BookNote } from '@/types/book';
 import {
   convertAnnotationExportToBookNotes,
   parseAnnotationExport,
-  type ReadalongAnnotationExport as ReadalongAnnotationExport,
+  ReadalongAnnotationExport,
 } from '@/services/annotation/providers/readalong';
 
 /**

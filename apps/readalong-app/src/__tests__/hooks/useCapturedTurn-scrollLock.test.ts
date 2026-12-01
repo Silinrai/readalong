@@ -108,7 +108,6 @@ const h = vi.hoisted(() => ({
     animated: true,
     scrolled: false,
     disableSwipe: false,
-    isEink: false,
     rtl: false,
   } as ViewSettings,
 }));

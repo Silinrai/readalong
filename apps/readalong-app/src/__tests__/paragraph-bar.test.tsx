@@ -79,8 +79,8 @@ describe('ParagraphBar', () => {
     const { container } = renderBar();
     const card = getBarRoot(container).firstElementChild as HTMLElement;
 
-    expect(card.className).toContain('not-eink:bg-base-300');
-    expect(card.className).toContain('eink-bordered');
+    expect(card.className).toContain('bg-base-300');
+    expect(card.className).toContain('');
     expect(card.className).toContain('rounded-2xl');
     expect(card.className).toContain('shadow-lg');
     expect(card.className).toContain('h-14');

@@ -21,14 +21,7 @@ describe('TTSScrubber', () => {
   });
 
   test('scrubs continuously in 1-second steps regardless of duration', () => {
-    render(
-      <TTSScrubber
-        bookKey='b1'
-        isEink={false}
-        onSeek={vi.fn()}
-        onGetPlaybackInfo={makeGet(10, 900)}
-      />,
-    );
+    render(<TTSScrubber bookKey='b1' onSeek={vi.fn()} onGetPlaybackInfo={makeGet(10, 900)} />);
     const slider = screen.getByRole('slider') as HTMLInputElement;
     expect(slider.getAttribute('step')).toBe('1');
   });
@@ -40,7 +33,6 @@ describe('TTSScrubber', () => {
     render(
       <TTSScrubber
         bookKey='b1'
-        isEink={false}
         onSeek={onSeek}
         onSeekPreview={onSeekPreview}
         onGetPlaybackInfo={makeGet(10)}
@@ -68,22 +60,13 @@ describe('TTSScrubber', () => {
   });
 
   test('renders elapsed and remaining labels', () => {
-    render(
-      <TTSScrubber bookKey='b1' isEink={false} onSeek={vi.fn()} onGetPlaybackInfo={makeGet(10)} />,
-    );
+    render(<TTSScrubber bookKey='b1' onSeek={vi.fn()} onGetPlaybackInfo={makeGet(10)} />);
     expect(screen.getByText('0:10')).toBeTruthy();
     expect(screen.getByText('-1:30')).toBeTruthy();
   });
 
   test('paints played and buffered regions into the track gradient', () => {
-    render(
-      <TTSScrubber
-        bookKey='b1'
-        isEink={false}
-        onSeek={vi.fn()}
-        onGetPlaybackInfo={makeGet(10, 100, 0.4)}
-      />,
-    );
+    render(<TTSScrubber bookKey='b1' onSeek={vi.fn()} onGetPlaybackInfo={makeGet(10, 100, 0.4)} />);
     const slider = screen.getByRole('slider') as HTMLInputElement;
     expect(slider.style.background).toContain('10%');
     expect(slider.style.background).toContain('40%');
@@ -91,9 +74,7 @@ describe('TTSScrubber', () => {
 
   test('commits a seek on release and holds the thumb optimistically', () => {
     const onSeek = vi.fn().mockReturnValue(new Promise<void>(() => {}));
-    render(
-      <TTSScrubber bookKey='b1' isEink={false} onSeek={onSeek} onGetPlaybackInfo={makeGet(10)} />,
-    );
+    render(<TTSScrubber bookKey='b1' onSeek={onSeek} onGetPlaybackInfo={makeGet(10)} />);
     const slider = screen.getByRole('slider') as HTMLInputElement;
     fireEvent.change(slider, { target: { value: '50' } });
     expect(onSeek).not.toHaveBeenCalled(); // drag in progress, no seek yet
@@ -106,9 +87,7 @@ describe('TTSScrubber', () => {
     const onSeek = vi.fn().mockRejectedValue(new Error('offline'));
     const onToast = vi.fn();
     eventDispatcher.on('toast', onToast);
-    render(
-      <TTSScrubber bookKey='b1' isEink={false} onSeek={onSeek} onGetPlaybackInfo={makeGet(10)} />,
-    );
+    render(<TTSScrubber bookKey='b1' onSeek={onSeek} onGetPlaybackInfo={makeGet(10)} />);
     const slider = screen.getByRole('slider') as HTMLInputElement;
     fireEvent.change(slider, { target: { value: '50' } });
     await act(async () => {

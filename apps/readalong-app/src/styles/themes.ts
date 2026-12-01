@@ -238,9 +238,8 @@ export const themes = [
   },
 ] as Theme[];
 
-// The reader theme until one is picked: Contrast on e-ink devices.
-export const getDefaultThemeColor = () =>
-  typeof window !== 'undefined' && window.__READALONG_IS_EINK ? 'contrast' : 'default';
+// The reader theme until one is picked.
+export const getDefaultThemeColor = () => 'default';
 
 const themeBlock = (name: string, palette: Palette, scheme: ColorScheme): string => {
   const declarations = Object.entries(themeVariables(palette, scheme))

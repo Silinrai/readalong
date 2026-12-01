@@ -19,9 +19,7 @@ const Spinner: React.FC<{
       }}
       role='status'
     >
-      <span
-        className={clsx('loading loading-lg not-eink:loading-dots eink:loading-spinner', className)}
-      ></span>
+      <span className={clsx('loading loading-lg loading-dots', className)}></span>
       <span className='sr-only'>{_('Loading...')}</span>
     </div>
   );

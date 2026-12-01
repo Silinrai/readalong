@@ -53,10 +53,9 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
   const getConfig = useBookDataStore((s) => s.getConfig);
   const setConfig = useBookDataStore((s) => s.setConfig);
   const saveConfig = useBookDataStore((s) => s.saveConfig);
-  const { getView, getViewSettings } = useReaderStore();
+  const { getView } = useReaderStore();
   const { setSearchTerm, setSearchResults, setSearchProgress, setSearchError } = useSidebarStore();
   const { getSearchNavState, getSearchStatus, setSearchStatus } = useSidebarStore();
-  const viewSettings = getViewSettings(bookKey);
   const searchNavState = getSearchNavState(bookKey);
 
   const { searchTerm, searchError } = searchNavState;
@@ -450,10 +449,7 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
         )}
 
         <div
-          className={clsx(
-            'absolute end-2 flex h-8 w-8 items-center rounded-r-lg',
-            viewSettings?.isEink ? 'bg-transparent' : 'bg-base-300',
-          )}
+          className={clsx('absolute end-2 flex h-8 w-8 items-center rounded-r-lg', 'bg-base-300')}
         >
           <Dropdown
             label={_('Search Options')}
@@ -464,12 +460,11 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
             menuClassName={clsx('no-triangle mt-1', window.innerWidth < 640 ? '' : 'relative!')}
             buttonClassName={clsx(
               'btn btn-ghost h-8 min-h-8 w-8 p-0 rounded-none rounded-r-lg',
-              viewSettings?.isEink ? 'bg-transparent! hover:bg-transparent!' : '',
+              '',
             )}
             toggleButton={<FaChevronDown size={iconSize12} className='text-base-content/50' />}
           >
             <SearchOptions
-              isEink={!!viewSettings?.isEink}
               searchConfig={config.searchConfig as BookSearchConfig}
               onSearchConfigChanged={handleSearchConfigChange}
             />
@@ -484,7 +479,7 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
           <div
             className={clsx(
               'from-base-200 pointer-events-none absolute left-0 top-0 h-full w-3 bg-linear-to-r to-transparent',
-              viewSettings?.isEink ? 'hidden' : '',
+              '',
             )}
             aria-hidden='true'
           />
@@ -505,7 +500,7 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
           <div
             className={clsx(
               'from-base-200 pointer-events-none absolute right-6 top-0 h-full w-6 bg-linear-to-l to-transparent',
-              viewSettings?.isEink ? 'hidden' : '',
+              '',
             )}
             aria-hidden='true'
           />

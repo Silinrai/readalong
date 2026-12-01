@@ -2,13 +2,10 @@ import { v4 as uuidv4 } from 'uuid';
 import { formatSyncFailure } from './syncResult';
 
 import type { Book } from '@/types/book';
-import { recordFlow } from '@/services/sync/dataFlow/log';
-import type { FlowDirection, FlowKind } from '@/services/sync/dataFlow/types';
 import type { EnvConfigType } from '@/services/environment';
 import type { ProgressHandler } from '@/utils/transfer';
 import type { TranslationFunc } from '@/hooks/useTranslation';
 import type { SystemSettings } from '@/types/settings';
-import type { UserPlan } from '@/types/quota';
 import type { CustomFont } from '@/styles/fonts';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -16,7 +13,6 @@ import { useFileSyncStore } from '@/store/fileSyncStore';
 import { useCustomFontStore } from '@/store/customFontStore';
 import { isWebAppPlatform } from '@/services/environment';
 import { hasValidWebDriveToken } from '@/services/sync/providers/gdrive/auth/webTokenStore';
-import { isICloudSupportedPlatform } from '@/services/sync/providers/icloud/buildICloudProvider';
 import {
   getActiveFileSyncBackends,
   settingsKeyForBackend,
@@ -45,7 +41,6 @@ import { downloadFont, syncFonts } from '@/services/sync/file/fonts';
  */
 export const canBackendRun = (kind: FileSyncBackendKind): boolean => {
   if (kind === 'gdrive' && isWebAppPlatform() && !hasValidWebDriveToken()) return false;
-  if (kind === 'icloud' && !isICloudSupportedPlatform()) return false;
   return true;
 };
 
@@ -58,9 +53,7 @@ export const canBackendRun = (kind: FileSyncBackendKind): boolean => {
  */
 export const getReadyFileSyncBackends = (
   settings: SystemSettings | null | undefined,
-  plan?: UserPlan,
-): FileSyncBackendKind[] =>
-  getActiveFileSyncBackends(settings, plan).filter((k) => canBackendRun(k));
+): FileSyncBackendKind[] => getActiveFileSyncBackends(settings).filter((k) => canBackendRun(k));
 
 /** Build one backend's engine, or null when it cannot run here. */
 const buildEngine = async (
@@ -75,31 +68,6 @@ const buildEngine = async (
   if (!fileProvider) return null;
   const store = createAppLocalStore({ appService, settings, envConfig });
   return new FileSyncEngine(fileProvider, store);
-};
-
-const bookFile = (connector: FileSyncBackendKind, direction: FlowDirection) =>
-  ({ connector, direction, kind: 'books' }) as const;
-
-export const recordLibraryPass = (connector: FileSyncBackendKind, result: SyncLibraryResult) => {
-  const add = (direction: FlowDirection, kind: FlowKind, count: number) =>
-    recordFlow({ connector, direction, kind, count });
-  add('push', 'progress', result.configsUploaded ?? 0);
-  add('pull', 'progress', result.configsDownloaded ?? 0);
-  add('push', 'books', result.filesUploaded ?? 0);
-  // booksAdded are shelf rows: their files download on demand.
-  add('pull', 'books', 0);
-  for (const { title, hash, reason, phase } of result.failedBooks) {
-    const direction = phase === 'download' ? 'pull' : 'push';
-    recordFlow({ ...bookFile(connector, direction), bookTitle: title || hash, error: reason });
-  }
-  if (result.indexPushFailed)
-    recordFlow({ ...bookFile(connector, 'push'), error: 'Failed to upload the library index' });
-};
-
-/** A pass that stopped partway doesn't say which side broke, so both are flagged. */
-export const recordLibraryPassFailure = (connector: FileSyncBackendKind, error: string) => {
-  recordFlow({ ...bookFile(connector, 'pull'), error });
-  recordFlow({ ...bookFile(connector, 'push'), error });
 };
 
 /** One backend's library sync. Throws; the caller isolates the failure. */
@@ -141,7 +109,6 @@ const syncOneBackend = async (
     },
   });
 
-  recordLibraryPass(kind, result);
   // Custom fonts ride the same pass (#7793); a font failure is not a library one.
   try {
     const provider = await createFileSyncProvider(kind, useSettingsStore.getState().settings);
@@ -217,7 +184,6 @@ export const runFileLibrarySyncPass = async (
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         useFileSyncStore.getState().setLastError(kind, message);
-        recordLibraryPassFailure(kind, message);
         console.warn('[cloudSync] library file sync failed', kind, e);
       }
     }
@@ -244,7 +210,6 @@ export const runFileBookUpload = async (envConfig: EnvConfigType, book: Book): P
       const engine = await buildEngine(envConfig, kind);
       if (!engine) continue;
       const result = await engine.pushBookFile(book);
-      if (result.uploaded) recordFlow({ ...bookFile(kind, 'push'), bookTitle: book.title });
       if (!result.uploaded && result.reason !== 'remote-matches') continue;
       anyUploaded = true;
       try {
@@ -254,11 +219,6 @@ export const runFileBookUpload = async (envConfig: EnvConfigType, book: Book): P
       }
     } catch (e) {
       console.warn('[cloudSync] book upload failed', kind, book.hash, e);
-      recordFlow({
-        ...bookFile(kind, 'push'),
-        bookTitle: book.title,
-        error: e instanceof Error ? e.message : String(e),
-      });
     }
   }
   return anyUploaded;
@@ -283,17 +243,11 @@ export const runFileBookDownload = async (
       const engine = await buildEngine(envConfig, kind, parentTransferId);
       if (!engine) continue;
       if (!(await engine.downloadBookFile(book, onProgress))) continue;
-      recordFlow({ ...bookFile(kind, 'pull'), bookTitle: book.title });
       book.downloadedAt = Date.now();
       if (!book.coverDownloadedAt) book.coverDownloadedAt = Date.now();
       return true;
     } catch (e) {
       console.warn('[cloudSync] book download failed', kind, book.hash, e);
-      recordFlow({
-        ...bookFile(kind, 'pull'),
-        bookTitle: book.title,
-        error: e instanceof Error ? e.message : String(e),
-      });
     }
   }
   return false;

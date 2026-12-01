@@ -7,7 +7,6 @@ import {
   MdInfoOutline,
   MdCheckCircleOutline,
   MdOutlineCloudDownload,
-  MdWifiTethering,
   MdLabelOutline,
   MdOutlineArchive,
   MdHeadphones,
@@ -45,8 +44,6 @@ interface SelectModeActionsProps {
   // Hidden unless the LocalSend integration is enabled on this device.
   // Sends the selected books to a nearby LocalSend peer; unlike onSend it
   // works on every Tauri platform (no OS share sheet involved).
-  sendNearbyEnabled?: boolean;
-  onSendNearby?: () => void;
   onPack?: () => void;
   /** Readalong: send the selection to the PC to be voiced. */
   onAudiobook?: () => void;
@@ -70,8 +67,6 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
   onStatus,
   onDownload,
   onSend,
-  sendNearbyEnabled = false,
-  onSendNearby,
   onPack,
   onAudiobook,
   onDelete,
@@ -114,7 +109,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
       <div
         className={clsx(
           'text-base-content text-xs shadow-lg',
-          'not-eink:bg-base-300 eink:bg-base-100 eink:border eink:border-base-content',
+          'bg-base-300',
           'mx-auto w-fit max-w-[calc(100vw-1rem)] rounded-lg p-4',
           'flex flex-wrap items-center justify-center gap-x-6 gap-y-3',
           'max-[500px]:grid max-[500px]:grid-cols-4 max-[500px]:gap-x-6 max-[500px]:gap-y-3',
@@ -191,18 +186,6 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
           >
             <IoShareSocialOutline />
             <div>{_('Send')}</div>
-          </button>
-        )}
-        {sendNearbyEnabled && (
-          <button
-            onClick={onSendNearby}
-            className={clsx(
-              'flex flex-col items-center justify-center gap-1',
-              (!hasSelection || !hasValidBooks) && 'btn-disabled opacity-50',
-            )}
-          >
-            <MdWifiTethering />
-            <div>{_('Nearby')}</div>
           </button>
         )}
         {onAudiobook && (

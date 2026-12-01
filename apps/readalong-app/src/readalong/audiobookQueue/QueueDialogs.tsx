@@ -4,7 +4,7 @@ import type { SelectedFile } from '@/hooks/useFileSelector';
 import AudiobookQueueDialog from './AudiobookQueueDialog';
 import GenerateAudiobooksDialog from './GenerateAudiobooksDialog';
 import { useQueueUi } from './queueUi';
-import { useAudiobookAutoImport } from './useQueueConnection';
+import { useAudiobookAutoImport, useDriveInboxImport } from './useQueueConnection';
 
 type ImportBooks = (
   files: SelectedFile[],
@@ -16,14 +16,17 @@ const QueueDialogs: React.FC<{ libraryLoaded: boolean; importBooks: ImportBooks 
   libraryLoaded,
   importBooks,
 }) => {
-  const { queueOpen, generateBooks, openQueue, closeQueue, closeGenerate } = useQueueUi();
+  const { queueOpen, generateBooks, revoiceJob, openQueue, closeQueue, closeGenerate } =
+    useQueueUi();
   useAudiobookAutoImport(libraryLoaded, importBooks);
+  useDriveInboxImport(libraryLoaded, importBooks);
   return (
     <>
       <AudiobookQueueDialog isOpen={queueOpen} onClose={closeQueue} />
       <GenerateAudiobooksDialog
-        isOpen={!!generateBooks}
+        isOpen={!!generateBooks || !!revoiceJob}
         books={generateBooks ?? []}
+        revoice={revoiceJob}
         onClose={closeGenerate}
         onOpenQueue={openQueue}
       />

@@ -95,7 +95,7 @@ describe('BookmarkPullDown', () => {
     });
     vi.stubGlobal('cancelAnimationFrame', () => {});
     rafQueue = [];
-    currentViewSettings = { scrolled: false, vertical: false, isEink: false };
+    currentViewSettings = { scrolled: false, vertical: false };
     currentRibbonVisible = false;
     currentHoveredBookKey = null;
     hoverCalls = [];
@@ -142,7 +142,7 @@ describe('BookmarkPullDown', () => {
 
   it('does not engage in scrolled mode', () => {
     const { container } = renderComponent();
-    currentViewSettings = { scrolled: true, vertical: false, isEink: false };
+    currentViewSettings = { scrolled: true, vertical: false };
     dispatchTouch('touchstart', 300);
     dispatchTouch('touchmove', 400);
     expect(container.querySelector('.bookmark-pull-band')).toBeNull();
@@ -281,7 +281,6 @@ describe('BookmarkPullDown', () => {
     currentViewSettings = {
       scrolled: false,
       vertical: false,
-      isEink: false,
       zoomLevel: 100,
       zoomMode: 'fit-page',
     };
@@ -298,7 +297,6 @@ describe('BookmarkPullDown', () => {
     currentViewSettings = {
       scrolled: false,
       vertical: false,
-      isEink: false,
       zoomLevel: 100,
       zoomMode: 'fit-width',
     };
@@ -345,26 +343,6 @@ describe('BookmarkPullDown', () => {
       doc.dispatchEvent(move);
     });
     expect(move.defaultPrevented).toBe(false);
-  });
-
-  it('toggles on e-ink without animating the pull (#6599)', () => {
-    currentViewSettings = { scrolled: false, vertical: false, isEink: true };
-    const { container } = renderComponent();
-    const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
-
-    dispatchTouch('touchstart', 300);
-    const move = touchEvent('touchmove', 300 + BOOKMARK_PULL_TRIGGER_PX + 20);
-    act(() => {
-      doc.dispatchEvent(move);
-    });
-    act(() => flushRaf(0));
-    // The gesture owns the drag, but nothing slides or draws.
-    expect(move.defaultPrevented).toBe(true);
-    expect(container.querySelector('.bookmark-pull-band')).toBeNull();
-    expect(slide.style.transform).toBe('');
-
-    dispatchTouch('touchend', 300 + BOOKMARK_PULL_TRIGGER_PX + 20);
-    expect(dispatchSpy).toHaveBeenCalledWith('toggle-bookmark', { bookKey: BOOK_KEY });
   });
 
   it('shows remove wording while bookmarked', () => {

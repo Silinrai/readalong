@@ -144,7 +144,7 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
               // in the page's own colour.
               className={clsx(
                 'annotation-note-editor popup-container text-base-content absolute rounded-lg border',
-                'not-eink:border-base-content/20 not-eink:shadow-2xl',
+                'border-base-content/20 shadow-2xl',
                 'bg-base-300 theme-dark:bg-base-100',
               )}
               // Anchored to the popup's triangle edge and grown away from it,

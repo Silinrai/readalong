@@ -189,7 +189,7 @@ const BookCover: React.FC<BookCoverProps> = memo<BookCoverProps>(
             'text-center font-serif font-medium',
             plainFallback
               ? ['text-neutral-content p-2', isPreview ? 'bg-base-200/50' : 'bg-base-100']
-              : 'eink-bordered eink:text-base-content flex flex-col overflow-hidden border border-current/35 p-[10%] ps-[14%]',
+              : 'flex flex-col overflow-hidden border border-current/35 p-[10%] ps-[14%]',
             imageClassName,
           )}
           style={
@@ -230,16 +230,13 @@ const BookCover: React.FC<BookCoverProps> = memo<BookCoverProps>(
             <>
               <div
                 aria-hidden='true'
-                className='fallback-cover-spine eink:opacity-100 absolute inset-y-0 start-[4%] border-s border-current opacity-35'
+                className='fallback-cover-spine absolute inset-y-0 start-[4%] border-s border-current opacity-35'
               />
-              {mode === 'grid' &&
-                !isPreview &&
-                book.format &&
-                !['ABS', 'OPDSAUDIO', 'BOOKORBIT'].includes(book.format) && (
-                  <span className='fallback-cover-format shrink-0 font-sans text-[10px] leading-none tracking-widest'>
-                    {book.format.toUpperCase()}
-                  </span>
-                )}
+              {mode === 'grid' && !isPreview && book.format && book.format !== 'ABS' && (
+                <span className='fallback-cover-format shrink-0 font-sans text-[10px] leading-none tracking-widest'>
+                  {book.format.toUpperCase()}
+                </span>
+              )}
               <div className='flex min-h-0 flex-1 items-center justify-center py-[8%]'>
                 <span
                   dir='auto'
@@ -254,10 +251,7 @@ const BookCover: React.FC<BookCoverProps> = memo<BookCoverProps>(
               {mode === 'grid' && author && (
                 <div className='flex shrink-0 flex-col items-center gap-2'>
                   {!isPreview && (
-                    <div
-                      aria-hidden='true'
-                      className='eink:opacity-100 h-px w-6 bg-current opacity-55'
-                    />
+                    <div aria-hidden='true' className='h-px w-6 bg-current opacity-55' />
                   )}
                   <span
                     dir='auto'

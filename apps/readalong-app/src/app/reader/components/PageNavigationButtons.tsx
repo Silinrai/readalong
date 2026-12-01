@@ -112,7 +112,7 @@ const PageNavigationButtons: React.FC<PageNavigationButtonsProps> = ({
             className={clsx(
               'flex h-12 w-12 items-center justify-center rounded-full',
               'bg-base-100/90 shadow-lg backdrop-blur-xs',
-              'eink:border eink:border-base-content not-eink:group-hover:bg-base-200',
+              'group-hover:bg-base-200',
               'transition-transform active:scale-95',
             )}
           >
@@ -133,7 +133,7 @@ const PageNavigationButtons: React.FC<PageNavigationButtonsProps> = ({
             className={clsx(
               'flex h-12 w-12 items-center justify-center rounded-full',
               'bg-base-100/90 shadow-lg backdrop-blur-xs',
-              'eink:border eink:border-base-content not-eink:group-hover:bg-base-200',
+              'group-hover:bg-base-200',
               'transition-transform active:scale-95',
             )}
           >
@@ -164,7 +164,7 @@ const PageNavigationButtons: React.FC<PageNavigationButtonsProps> = ({
             className={clsx(
               'flex h-12 w-12 items-center justify-center rounded-full',
               'bg-base-100/90 shadow-lg backdrop-blur-xs',
-              'eink:border eink:border-base-content not-eink:group-hover:bg-base-200',
+              'group-hover:bg-base-200',
               'transition-transform active:scale-95',
             )}
           >
@@ -185,7 +185,7 @@ const PageNavigationButtons: React.FC<PageNavigationButtonsProps> = ({
             className={clsx(
               'flex h-12 w-12 items-center justify-center rounded-full',
               'bg-base-100/90 shadow-lg backdrop-blur-xs',
-              'eink:border eink:border-base-content not-eink:group-hover:bg-base-200',
+              'group-hover:bg-base-200',
               'transition-transform active:scale-95',
             )}
           >

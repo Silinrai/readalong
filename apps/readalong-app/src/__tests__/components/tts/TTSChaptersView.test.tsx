@@ -77,9 +77,7 @@ describe('TTSChaptersView', () => {
   });
 
   test('lists every chapter with a download control', () => {
-    render(
-      <TTSChaptersView downloads={makeDownloads()} activeSectionIndex={null} isEink={false} />,
-    );
+    render(<TTSChaptersView downloads={makeDownloads()} activeSectionIndex={null} />);
     expect(screen.getByText('Chapter One')).toBeTruthy();
     expect(screen.getByText('Chapter Three')).toBeTruthy();
     expect(screen.getAllByLabelText(/^Download chapter:/)).toHaveLength(3);
@@ -87,7 +85,7 @@ describe('TTSChaptersView', () => {
 
   test('tapping a chapter badge downloads that chapter', () => {
     const downloads = makeDownloads();
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
     fireEvent.click(screen.getByLabelText('Download chapter: Chapter Two'));
     expect(downloads.downloadChapter).toHaveBeenCalledWith(chapters[1]);
   });
@@ -98,14 +96,14 @@ describe('TTSChaptersView', () => {
         .fn()
         .mockImplementation((c: DownloadChapter) => (c.key === 'a' ? 'complete' : 'none')),
     });
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
     const downloaded = screen.getByLabelText('Downloaded: Chapter One') as HTMLButtonElement;
     expect(downloaded.disabled).toBe(true);
   });
 
   test('the active chapter shows live progress and a stop control', () => {
     const downloads = makeDownloads(withItems([makeItem('b', 'in_progress', 3, 10)]));
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
     expect(screen.getByText('Downloading 3/10')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Stop downloading: Chapter Two'));
     expect(downloads.cancelChapter).toHaveBeenCalledWith(chapters[1]);
@@ -113,7 +111,7 @@ describe('TTSChaptersView', () => {
 
   test('a queued chapter shows the waiting badge and taps to leave the queue', () => {
     const downloads = makeDownloads(withItems([makeItem('b', 'pending')]));
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
     expect(screen.getByText('Waiting…')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Remove from queue: Chapter Two'));
     expect(downloads.cancelChapter).toHaveBeenCalledWith(chapters[1]);
@@ -121,7 +119,7 @@ describe('TTSChaptersView', () => {
 
   test('a failed chapter shows its failure and taps to retry', () => {
     const downloads = makeDownloads(withItems([makeItem('b', 'failed')]));
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
     expect(screen.getByText('Download failed')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Resume download: Chapter Two'));
     expect(downloads.downloadChapter).toHaveBeenCalledWith(chapters[1]);
@@ -130,11 +128,7 @@ describe('TTSChaptersView', () => {
   test('a chapter that ran out of daily quota says so', () => {
     const item = { ...makeItem('b', 'failed'), error: 'DAILY_QUOTA_EXCEEDED' };
     render(
-      <TTSChaptersView
-        downloads={makeDownloads(withItems([item]))}
-        activeSectionIndex={null}
-        isEink={false}
-      />,
+      <TTSChaptersView downloads={makeDownloads(withItems([item]))} activeSectionIndex={null} />,
     );
     expect(screen.getByText('Quota Exceeded')).toBeTruthy();
     expect(screen.queryByText('Download failed')).toBeNull();
@@ -142,7 +136,7 @@ describe('TTSChaptersView', () => {
 
   test('download all skips when every chapter is complete', () => {
     const downloads = makeDownloads({ statusOf: vi.fn().mockReturnValue('complete') });
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
     const button = screen.getByText('Download all') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
   });
@@ -158,7 +152,7 @@ describe('TTSChaptersView', () => {
           chapter.key === 'a' ? 'complete' : 'none',
         ),
     });
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
 
     fireEvent.click(screen.getByText('Clear all'));
     expect(downloads.clearDownloads).toHaveBeenCalledTimes(1);
@@ -166,7 +160,7 @@ describe('TTSChaptersView', () => {
 
   test('Cancel all replaces Download all while anything is queued', () => {
     const downloads = makeDownloads(withItems([makeItem('b', 'pending'), makeItem('c', 'failed')]));
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
     fireEvent.click(screen.getByText('Cancel all (2)'));
     expect(downloads.cancelAll).toHaveBeenCalled();
     expect(screen.queryByText('Download all')).toBeNull();
@@ -174,7 +168,7 @@ describe('TTSChaptersView', () => {
 
   test('chapter and batch actions keep a touch-sized hit target', () => {
     const downloads = makeDownloads(withItems([makeItem('b', 'pending')]));
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
 
     expect(screen.getByLabelText('Remove from queue: Chapter Two').className).toContain(
       'touch-target',
@@ -195,7 +189,7 @@ describe('TTSChaptersView', () => {
           chapter.key === 'a' ? 'complete' : 'none',
         ),
     });
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
 
     expect((screen.getByText('Clear all') as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByText('Download all') as HTMLButtonElement).disabled).toBe(true);
@@ -210,19 +204,19 @@ describe('TTSChaptersView', () => {
         [0, { total: 0, recorded: 0, packed: false, pinned: false, active: true }],
       ]),
     });
-    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} />);
     expect(screen.getByText('Clear all')).toBeTruthy();
   });
 
   test('marks the currently playing chapter', () => {
-    render(<TTSChaptersView downloads={makeDownloads()} activeSectionIndex={1} isEink={false} />);
+    render(<TTSChaptersView downloads={makeDownloads()} activeSectionIndex={1} />);
     expect(screen.getByLabelText('Now playing')).toBeTruthy();
   });
 
   test('scrolls instantly to the playing chapter on open', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
-    render(<TTSChaptersView downloads={makeDownloads()} activeSectionIndex={1} isEink={false} />);
+    render(<TTSChaptersView downloads={makeDownloads()} activeSectionIndex={1} />);
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
   });
@@ -230,9 +224,7 @@ describe('TTSChaptersView', () => {
   test('does not scroll when no chapter is playing', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
-    render(
-      <TTSChaptersView downloads={makeDownloads()} activeSectionIndex={null} isEink={false} />,
-    );
+    render(<TTSChaptersView downloads={makeDownloads()} activeSectionIndex={null} />);
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });

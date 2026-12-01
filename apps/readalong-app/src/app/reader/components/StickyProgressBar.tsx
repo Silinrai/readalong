@@ -6,7 +6,6 @@ interface StickyProgressBarProps {
   tickFractions: number[];
   rtl?: boolean;
   vertical?: boolean;
-  isEink?: boolean;
   className?: string;
 }
 
@@ -22,7 +21,6 @@ const StickyProgressBar: React.FC<StickyProgressBarProps> = ({
   tickFractions,
   rtl = false,
   vertical = false,
-  isEink = false,
   className,
 }) => {
   const pct = Math.max(0, Math.min(1, fraction)) * 100;
@@ -44,14 +42,14 @@ const StickyProgressBar: React.FC<StickyProgressBarProps> = ({
           vertical
             ? 'top-0 bottom-0 left-1/2 w-2 -translate-x-1/2'
             : 'inset-x-0 top-1/2 h-2 -translate-y-1/2',
-          isEink ? 'border-current' : 'border-current/40',
+          'border-current/40',
         )}
       >
         <div
           className={clsx(
             'sticky-progress-fill absolute rounded-full',
             vertical ? 'left-0 right-0' : 'inset-y-0',
-            isEink ? 'bg-current' : 'bg-current/50',
+            'bg-current/50',
           )}
           style={{ [sizeProp]: `${pct}%`, [startEdge]: 0 }}
         />
@@ -63,7 +61,7 @@ const StickyProgressBar: React.FC<StickyProgressBarProps> = ({
             className={clsx(
               'sticky-progress-tick absolute',
               vertical ? 'left-0 right-0 h-px' : 'inset-y-0 w-px',
-              isEink ? 'bg-current' : 'bg-current/40',
+              'bg-current/40',
             )}
             style={{ [startEdge]: `${tick * 100}%` }}
           />

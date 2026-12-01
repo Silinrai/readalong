@@ -93,7 +93,6 @@ const defaults = {
   activeIndex: 0,
   loopRange: null as { start: number; end: number } | null,
   buffering: false,
-  isEink: false,
   onGetLyricPage: vi.fn().mockResolvedValue({ current: 6, next: 7, total: 30 }),
   onPlayFrom: vi.fn().mockResolvedValue(undefined),
 };
@@ -171,16 +170,6 @@ describe('TTSLyricsView', () => {
     rerender(<TTSLyricsView {...defaults} activeIndex={2} />);
     expect(scroller().scrollTo).toHaveBeenLastCalledWith(
       expect.objectContaining({ top: 100, behavior: 'auto' }),
-    );
-  });
-
-  test('does not animate the follow scroll on e-ink', () => {
-    const { rerender } = renderView({ activeIndex: 0, isEink: true });
-    // Past the initial snap: every later move stays instant too.
-    rerender(<TTSLyricsView {...defaults} isEink activeIndex={1} />);
-    rerender(<TTSLyricsView {...defaults} isEink activeIndex={2} />);
-    expect(scroller().scrollTo).toHaveBeenLastCalledWith(
-      expect.objectContaining({ behavior: 'auto' }),
     );
   });
 

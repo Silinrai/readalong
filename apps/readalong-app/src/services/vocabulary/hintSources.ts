@@ -1,9 +1,5 @@
 import type { DictionaryProvider } from '@/services/dictionaries/types';
 import { BUILTIN_PROVIDER_IDS } from '@/services/dictionaries/types';
-import { lookupInContext } from '@/services/dictionaries/contextDictionary';
-import { getContextTranslator } from '@/services/dictionaries/providers/contextProvider';
-import { getAccessToken, isCustomTranslatorAllowed } from '@/utils/access';
-import type { VocabularyOccurrence } from './types';
 
 // Where a Word Lens hint for a saved word can come from besides typing it
 // (#6613): the reader's own dictionaries, or the AI context dictionary.
@@ -119,7 +115,7 @@ const firstDefinition = (root: Element | ShadowRoot, numbered: boolean): string 
 
 /** The dictionaries a hint can be taken from: no web searches, no paid AI. */
 export const hintProviders = (providers: DictionaryProvider[]) =>
-  providers.filter((p) => p.kind !== 'web' && p.id !== BUILTIN_PROVIDER_IDS.context);
+  providers.filter((p) => p.kind !== 'web');
 
 export const hintFromDictionary = async (
   word: string,
@@ -141,35 +137,4 @@ export const hintFromDictionary = async (
     }
   }
   return '';
-};
-
-/** Whether the AI context dictionary can be asked (premium + an LLM translator). */
-export const canAskAIForHint = async (): Promise<boolean> =>
-  !!getContextTranslator() && isCustomTranslatorAllowed(await getAccessToken());
-
-export const hintFromAI = async (
-  word: string,
-  occurrence: VocabularyOccurrence | undefined,
-  sourceLang: string,
-  targetLang: string,
-  signal: AbortSignal,
-): Promise<string> => {
-  const translator = getContextTranslator();
-  if (!translator) return '';
-  const sentence = occurrence?.sentence ?? word;
-  const at = sentence.toLowerCase().indexOf(word.toLowerCase());
-  const entry = await lookupInContext(
-    translator,
-    {
-      text: word,
-      before: at >= 0 ? sentence.slice(0, at) : sentence,
-      after: at >= 0 ? sentence.slice(at + word.length) : '',
-      sourceLang,
-      targetLang,
-      bookTitle: occurrence?.bookTitle,
-      bookAuthor: occurrence?.bookAuthor,
-    },
-    signal,
-  );
-  return capAtWord(entry.definition.split(SENSE_BREAK)[0]!.trim());
 };

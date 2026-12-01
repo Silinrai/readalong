@@ -24,19 +24,11 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
-import {
-  ensureCustomTranslatorsLoaded,
-  getLLMTranslators,
-  useCustomTranslatorStore,
-} from '@/store/customTranslatorStore';
-import { isCustomTranslatorAllowed } from '@/utils/access';
 import { eventDispatcher } from '@/utils/event';
 import { evictProvider, isSystemDictionaryEnabled } from '@/services/dictionaries/registry';
-import { getContextTranslator } from '@/services/dictionaries/providers/contextProvider';
 import { BUILTIN_PROVIDER_IDS } from '@/services/dictionaries/types';
 import {
   getLookupApps,
@@ -45,21 +37,13 @@ import {
   setLookupApp,
   type LookupApp,
 } from '@/services/dictionaries/systemDictionary';
-import { queueDictionaryBinaryUpload } from '@/services/sync/replicaBinaryUpload';
 import type { ImportedDictionary, WebSearchEntry } from '@/services/dictionaries/types';
 import {
   getBuiltinWebSearch,
   isValidUrlTemplate,
 } from '@/services/dictionaries/webSearchTemplates';
 import SubPageHeader from './SubPageHeader';
-import {
-  BoxedList,
-  SettingsInput,
-  SettingsRow,
-  SettingsSelect,
-  SettingsSwitchRow,
-  Tips,
-} from './primitives';
+import { BoxedList, SettingsRow, SettingsSelect, SettingsSwitchRow, Tips } from './primitives';
 
 /** Dictionary popup font-size multipliers, surfaced as percentages (#4443). */
 const FONT_SCALE_OPTIONS = [
@@ -124,7 +108,6 @@ const builtinWebLabel = (id: string, _: (key: string) => string): string => {
 const builtinLabel = (id: string, _: (key: string) => string): string => {
   if (id === BUILTIN_PROVIDER_IDS.wiktionary) return _('Wiktionary');
   if (id === BUILTIN_PROVIDER_IDS.wikipedia) return _('Wikipedia');
-  if (id === BUILTIN_PROVIDER_IDS.context) return _('Context Dictionary');
   if (id === BUILTIN_PROVIDER_IDS.systemDictionary) return _('System Dictionary');
   return id;
 };
@@ -283,14 +266,11 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
     setFontScale,
     setAutoPlayPronunciation,
     setSystemDictionaryFullscreen,
-    setContextTranslatorId,
-    setContextOptions,
     addWebSearch,
     updateWebSearch,
     removeWebSearch,
     saveCustomDictionaries,
     loadCustomDictionaries,
-    markAvailableByContentId,
   } = useCustomDictionaryStore();
 
   const [dictionariesLoaded, setDictionariesLoaded] = useState(false);
@@ -298,23 +278,8 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
     void loadCustomDictionaries(envConfig)
       .then((loaded) => setDictionariesLoaded(loaded))
       .catch(() => {});
-    ensureCustomTranslatorsLoaded(envConfig);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // The context dictionary asks one of the user's OpenAI-compatible custom
-  // translators (#5544), which are a premium feature. Subscribing to the
-  // translators re-renders the row when one is added or removed.
-  const { token } = useAuth();
-  useCustomTranslatorStore((s) => s.translators);
-  const hasPremium = isCustomTranslatorAllowed(token);
-  const llmTranslators = getLLMTranslators();
-  const contextTranslator = hasPremium ? getContextTranslator() : undefined;
-  const prompts = useCustomTranslatorStore((s) => s.prompts).filter((p) => !p.deletedAt);
-  const contextPromptId =
-    settings.contextPromptId === 'custom' || prompts.some((p) => p.id === settings.contextPromptId)
-      ? settings.contextPromptId!
-      : 'default';
 
   const { selectFiles } = useFileSelector(appService, _);
   const [importing, setImporting] = useState(false);
@@ -336,11 +301,6 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
   }, [appService?.isAndroidApp]);
   const handleFontScaleChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     setFontScale(Number(e.target.value));
-    await saveCustomDictionaries(envConfig);
-  };
-
-  const handleContextTranslatorChange = async (event: React.ChangeEvent<HTMLSelectElement>) => {
-    setContextTranslatorId(event.target.value);
     await saveCustomDictionaries(envConfig);
   };
 
@@ -406,7 +366,6 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
       });
       return;
     }
-    const isAdd = !webModal.editingId;
     if (webModal.editingId) {
       updateWebSearch(webModal.editingId, { name, urlTemplate: url });
       // Re-create the cached provider so the new template + label take effect.
@@ -417,7 +376,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
     // Adding a new web search appends to providerOrder (an explicit
     // user reorder); editing only changes name/URL, so providerOrder
     // is untouched and the auto-mutation gate stays closed.
-    await saveCustomDictionaries(envConfig, { publishOrderChange: isAdd });
+    await saveCustomDictionaries(envConfig);
     setWebModal(null);
   };
 
@@ -472,20 +431,6 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
           reason: disabled
             ? _('System dictionary integration is coming soon on this platform.')
             : undefined,
-        });
-        continue;
-      }
-      if (id === BUILTIN_PROVIDER_IDS.context) {
-        rows.push({
-          id,
-          label: builtinLabel(id, _),
-          kind: 'builtin',
-          badge: hasPremium ? undefined : _('Premium'),
-          disabled: !contextTranslator,
-          reason:
-            hasPremium && !contextTranslator
-              ? _('Add an OpenAI-compatible translator in Custom Translators to use it.')
-              : undefined,
         });
         continue;
       }
@@ -618,18 +563,11 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
       let added = 0;
       for (const dict of importResult.imported) {
         addDictionary(dict);
-        // The freshly imported bundle exists on disk now; clear any lingering
-        // `unavailable` flag on an in-memory entry with the same contentId
-        // (e.g. when a prior import lost its bundle dir for any reason).
-        if (dict.contentId) markAvailableByContentId(dict.contentId);
-        if (appService) void queueDictionaryBinaryUpload(dict, appService);
         added += 1;
       }
       let replaced = 0;
       for (const { oldIds, newDict } of importResult.replacements) {
         replaceDictionaries(oldIds, newDict);
-        if (newDict.contentId) markAvailableByContentId(newDict.contentId);
-        if (appService) void queueDictionaryBinaryUpload(newDict, appService);
         // Invalidate any cached provider instances for the replaced ids so
         // their next lookup picks up the new bundle's files.
         for (const oldId of oldIds) evictProvider(oldId);
@@ -637,7 +575,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
       }
       // Import / replace both mutate providerOrder (prepend or splice
       // into existing slot), so this is an explicit user reorder.
-      await saveCustomDictionaries(envConfig, { publishOrderChange: added > 0 || replaced > 0 });
+      await saveCustomDictionaries(envConfig);
       if (added > 0) {
         eventDispatcher.dispatch('toast', {
           type: 'info',
@@ -733,7 +671,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
       return;
     }
     // Delete removes the id from providerOrder — explicit user reorder.
-    await saveCustomDictionaries(envConfig, { publishOrderChange: true });
+    await saveCustomDictionaries(envConfig);
     // Auto-leave delete mode when the last deletable entry is gone — there's
     // nothing left to delete (edit mode is gated on the same row set).
     const remaining = rows.filter(
@@ -778,7 +716,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
     reorder(order);
     // Drag-drop is the canonical user-action providerOrder change;
     // open the gate so the new order ships cross-device.
-    await saveCustomDictionaries(envConfig, { publishOrderChange: true });
+    await saveCustomDictionaries(envConfig);
   };
 
   const handleDragCancel = () => setDragOverId(null);
@@ -910,88 +848,6 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
         </BoxedList>
       )}
 
-      {contextTranslator && (
-        <BoxedList
-          className='mt-4'
-          title={_('Context Dictionary')}
-          description={`${_(
-            'Explains the selected text as it is used in the passage, in your translation target language.',
-          )} ${_(
-            'Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it.',
-          )}`}
-        >
-          <SettingsRow label={_('AI Translator')}>
-            <SettingsSelect
-              value={contextTranslator.id}
-              onChange={handleContextTranslatorChange}
-              options={llmTranslators.map((t) => ({ value: t.id, label: t.name }))}
-              ariaLabel={_('AI Translator')}
-            />
-          </SettingsRow>
-          <SettingsRow label={_('Prompt')}>
-            <SettingsSelect
-              value={contextPromptId}
-              onChange={(event) => {
-                setContextOptions({ contextPromptId: event.target.value });
-                void saveCustomDictionaries(envConfig);
-              }}
-              options={[
-                { value: 'default', label: _('Default') },
-                ...prompts.map((p) => ({ value: p.id, label: p.name })),
-                { value: 'custom', label: _('Custom Instructions') },
-              ]}
-              ariaLabel={_('Prompt')}
-            />
-          </SettingsRow>
-          {contextPromptId === 'custom' && (
-            <div className='space-y-2 py-3 pe-4'>
-              <label htmlFor='context-dictionary-instructions' className='block font-medium'>
-                {_('Dictionary Instructions')}
-              </label>
-              <textarea
-                id='context-dictionary-instructions'
-                className='textarea eink-bordered border-base-300 bg-base-100 w-full rounded-lg border text-sm'
-                rows={7}
-                value={settings.contextSystemPrompt ?? ''}
-                placeholder={_(
-                  'Explain the selected text in {{targetLang}}. Focus on historical context and word origins. Skip examples and synonyms.',
-                )}
-                onChange={(event) => {
-                  setContextOptions({ contextSystemPrompt: event.target.value });
-                  void saveCustomDictionaries(envConfig);
-                }}
-              />
-              <p className='text-base-content/65 text-[0.8em] leading-relaxed'>
-                {_(
-                  'The selected text, surrounding passage, book title, and author are included automatically. Leave blank to use the default prompt.',
-                )}
-              </p>
-              <p className='text-base-content/65 break-words text-[0.8em] leading-relaxed'>
-                {_('Variables:')}{' '}
-                <code>{'{{sourceLang}}, {{targetLang}}, {{bookTitle}}, {{bookAuthor}}'}</code>
-              </p>
-            </div>
-          )}
-          <SettingsRow label={_('Maximum Output Tokens')}>
-            <SettingsInput
-              type='number'
-              min={1}
-              step={1}
-              aria-label={_('Maximum Output Tokens')}
-              placeholder={_('Provider Default')}
-              value={settings.contextMaxOutputTokens || ''}
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                if (!event.target.value || (Number.isSafeInteger(value) && value > 0)) {
-                  setContextOptions({ contextMaxOutputTokens: value });
-                  void saveCustomDictionaries(envConfig);
-                }
-              }}
-            />
-          </SettingsRow>
-        </BoxedList>
-      )}
-
       <BoxedList
         className='mt-4'
         title={_('Appearance')}
@@ -1039,7 +895,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
           onClick={handleImport}
           disabled={importing}
           className={clsx(
-            'eink-bordered group flex h-11 items-center justify-center gap-2.5',
+            'group flex h-11 items-center justify-center gap-2.5',
             'border-base-200 bg-base-100 rounded-lg border px-4',
             'text-base-content text-sm font-medium',
             'transition-colors duration-150',
@@ -1052,9 +908,9 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
         >
           <span
             className={clsx(
-              // eink-inverted keeps the "+" legible on its dark badge (#4454);
+              // keeps the "+" legible on its dark badge (#4454);
               // without it the badge collapses to a solid black spot in eink.
-              'eink-inverted',
+              '',
               'flex h-5 w-5 items-center justify-center rounded-full',
               'bg-base-200 text-base-content/60',
               'transition-colors duration-150',
@@ -1083,7 +939,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
           type='button'
           onClick={openAddWebSearch}
           className={clsx(
-            'eink-bordered group flex h-11 items-center justify-center gap-2.5',
+            'group flex h-11 items-center justify-center gap-2.5',
             'border-base-200 bg-base-100 rounded-lg border px-4',
             'text-base-content text-sm font-medium',
             'transition-colors duration-150',
@@ -1094,9 +950,9 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
         >
           <span
             className={clsx(
-              // eink-inverted keeps the "+" legible on its dark badge (#4454);
+              // keeps the "+" legible on its dark badge (#4454);
               // without it the badge collapses to a solid black spot in eink.
-              'eink-inverted',
+              '',
               'flex h-5 w-5 items-center justify-center rounded-full',
               'bg-base-200 text-base-content/60',
               'transition-colors duration-150',

@@ -22,8 +22,19 @@ from genqueue.store import JobStore, StateError  # noqa: E402
 from genqueue.worker import Settings, Worker  # noqa: E402
 
 
-def make_epub(path: Path, title: str, extra: str = "") -> Path:
-    with zipfile.ZipFile(path, "w") as z:
+# Fixed member timestamps: writestr with a plain name stamps the current
+# time (2 s resolution), so two calls either side of a tick made different
+# bytes for the same book, and a checksum test failed at random.
+FIXED_TIME = (2026, 1, 1, 0, 0, 0)
+
+
+def make_epub(path: Path, title: str, extra: str = "", stamp=FIXED_TIME) -> Path:
+    class Z(zipfile.ZipFile):
+        def writestr(self, name, data, *a, **kw):  # noqa: D401 - same signature
+            info = name if isinstance(name, zipfile.ZipInfo) else zipfile.ZipInfo(name, stamp)
+            return super().writestr(info, data, *a, **kw)
+
+    with Z(path, "w") as z:
         z.writestr("mimetype", "application/epub+zip")
         z.writestr("META-INF/container.xml", """<?xml version="1.0"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">

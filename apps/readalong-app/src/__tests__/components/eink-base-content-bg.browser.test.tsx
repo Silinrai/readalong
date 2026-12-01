@@ -6,10 +6,10 @@
  *
  * `[class*=…]` matches the whole class attribute as a string, so it also fires
  * on variant-prefixed utilities: `hover:bg-base-content/10` and even
- * `not-eink:hover:bg-base-content/10` painted their element solid black at
+ * `hover:bg-base-content/10` painted their element solid black at
  * rest, on every screen. That swallowed the footer bar's page indicator and the
  * progress panel's page bubble whole -- black box, black text (#5667) -- and is
- * the same trap that was papered over per-element with `eink-inverted` (#4454).
+ * the same trap that was papered over per-element with `` (#4454).
  *
  * Assert resolved colors, not the class string: the whole defect is a selector
  * matching class text it was never meant to match.
@@ -38,7 +38,7 @@ const measure = (eink: boolean) => {
   const { container } = render(
     <>
       <div data-testid='rest' className='hover:bg-base-content/10 bg-transparent' />
-      <div data-testid='not-eink-rest' className='not-eink:hover:bg-base-content/10' />
+      <div data-testid='not-eink-rest' className='hover:bg-base-content/10' />
       <div data-testid='flattened' className='bg-base-content/10' />
       <div data-testid='ink' className='bg-base-content' />
     </>,

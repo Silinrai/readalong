@@ -347,30 +347,6 @@ export type AnnotationDrawKind =
 export type OverlayStyle = HighlightStyle | 'strikethrough' | 'outline';
 
 /**
- * Color to draw an annotation or TTS overlay in.
- *
- * On B&W e-ink the highlight overlay is composited with `mix-blend-mode:
- * difference` at full opacity (see `useTheme.ts`), so its color is an inversion
- * mask rather than paint: difference is `|backdrop - source|`, so white swaps
- * page and ink around each other while black is the identity and leaves the
- * page untouched. Masking with the theme background therefore erased every
- * highlight on a dark page, and since overlays keep the fill they were drawn
- * with, going back to light stayed broken until reload (#5667). One mask
- * inverts both themes, so it must not follow the theme at all.
- *
- * The remaining styles are stroked without a blend mode and take the theme ink.
- */
-export function getAnnotationOverlayColor<T extends string | undefined>(
-  style: OverlayStyle,
-  hexColor: T,
-  { isBwEink, isDarkMode }: { isBwEink: boolean; isDarkMode: boolean },
-): T | string {
-  if (!isBwEink) return hexColor;
-  if (style === 'highlight') return '#ffffff';
-  return isDarkMode ? '#ffffff' : '#000000';
-}
-
-/**
  * Decide what an overlay should draw for an annotation. The bubble vs.
  * highlight choice keys off the overlay's `value` prefix — NOT `annotation.note`
  * — so a single unified record draws BOTH its highlight overlay (value = cfi)
@@ -407,8 +383,7 @@ export function drawAnnotationOverlay(
   },
 ): void {
   const { draw, annotation, doc, range } = detail;
-  const { settings, viewSettings, isDarkMode, isMobile } = ctx;
-  const isBwEink = viewSettings.isEink && !viewSettings.isColorEink;
+  const { settings, viewSettings, isMobile } = ctx;
   const { style, color, value } = annotation;
   const hexColor = getHighlightColorHex(settings, color);
   // Choose what to draw from the overlay's `value` (cfi vs NOTE_PREFIX+cfi),
@@ -425,7 +400,7 @@ export function drawAnnotationOverlay(
     draw(Overlayer.bubble, { writingMode });
   } else if (kind === 'highlight') {
     draw(Overlayer.highlight, {
-      color: getAnnotationOverlayColor('highlight', hexColor, { isBwEink, isDarkMode }),
+      color: hexColor,
       vertical: viewSettings.vertical,
     });
   } else if (kind === 'underline' || kind === 'squiggly' || kind === 'global') {
@@ -446,13 +421,13 @@ export function drawAnnotationOverlay(
         writingMode,
         padding,
         color: 'var(--color-base-content)',
-        opacity: isBwEink ? 1 : 0.5,
+        opacity: 0.5,
       });
       return;
     }
     draw(Overlayer[kind], {
       writingMode,
-      color: getAnnotationOverlayColor(kind, hexColor, { isBwEink, isDarkMode }),
+      color: hexColor,
       padding,
     });
   }

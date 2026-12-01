@@ -4,9 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.os.Build
 import android.util.TypedValue
-import android.view.ContextThemeWrapper
 import android.view.View
 import android.widget.RemoteViews
 import java.io.File
@@ -14,15 +12,6 @@ import java.io.File
 // Clear of BookshelfWidgetProvider's per-cell request codes (id * MAX_GRID_SIZE^2 + index).
 private const val REQUEST_CODE_OFFSET = 1_000_000
 
-private val einkTextIds = listOf(
-    R.id.reading_header,
-    R.id.reading_empty,
-    R.id.reading_title,
-    R.id.reading_author,
-    R.id.reading_stat_0,
-    R.id.reading_stat_1,
-    R.id.reading_stat_2,
-)
 // Offsets (sp) from the font size setting, which is the title's size.
 private val textSizeOffsets = mapOf(
     R.id.reading_title to 0,
@@ -65,7 +54,6 @@ class ReadingWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_reading)
             val hash = snapshot.optString("hash")
 
-            val isEink = snapshot.optBoolean("isEink")
             val settings = ReadingWidgetStore.readInstanceSettings(context, id)
             views.setTextViewTextSize(R.id.reading_header, TypedValue.COMPLEX_UNIT_SP, settings.headerSize.toFloat())
             setHeaderGap(context, views, R.id.reading_header, settings.headerSize)
@@ -95,12 +83,7 @@ class ReadingWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.reading_title, snapshot.optString("title"))
                 views.setTextViewText(R.id.reading_author, snapshot.optString("author"))
                 val percent = snapshot.optInt("percent").coerceIn(0, 100)
-                views.setViewVisibility(R.id.reading_progress_bar, if (isEink) View.GONE else View.VISIBLE)
-                views.setViewVisibility(R.id.reading_progress_bar_eink, if (isEink) View.VISIBLE else View.GONE)
-                views.setProgressBar(
-                    if (isEink) R.id.reading_progress_bar_eink else R.id.reading_progress_bar,
-                    100, percent, false,
-                )
+                views.setProgressBar(R.id.reading_progress_bar, 100, percent, false)
 
                 // Stats pack to the left with a fixed gap; a flexible gap before the last one
                 // pushes it to the right edge.
@@ -125,17 +108,6 @@ class ReadingWidgetProvider : AppWidgetProvider() {
 
             val tts = snapshot.optJSONObject("tts")
             bindTtsBar(context, views, if (settings.showTtsBar) tts else null)
-            if (isEink) {
-                // The card follows the system appearance, so the ink must too.
-                for (viewId in einkTextIds) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        views.setColorStateList(viewId, "setTextColor", R.color.widget_eink_ink)
-                    } else {
-                        val themed = ContextThemeWrapper(context, R.style.BookshelfWidgetTheme)
-                        views.setTextColor(viewId, themed.getColor(R.color.widget_eink_ink))
-                    }
-                }
-            }
             return views
         }
     }

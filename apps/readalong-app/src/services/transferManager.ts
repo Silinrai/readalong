@@ -1,15 +1,10 @@
 import { Book } from '@/types/book';
-import { AppService, BaseDir } from '@/types/system';
-import { useTransferStore, TransferItem, ReplicaTransferFile } from '@/store/transferStore';
+import { AppService } from '@/types/system';
+import { useTransferStore, TransferItem } from '@/store/transferStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import {
-  getActiveFileSyncBackends,
-  isReadalongCloudStorageActive as isReadalongCloudStorageActive,
-} from '@/services/sync/cloudSyncProvider';
-import { recordFlow } from '@/services/sync/dataFlow/log';
-import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
+import { getActiveFileSyncBackends } from '@/services/sync/cloudSyncProvider';
 import { TranslationFunc } from '@/hooks/useTranslation';
-import { createProgressThrottle, ProgressHandler, ProgressPayload } from '@/utils/transfer';
+import { createProgressThrottle, ProgressPayload } from '@/utils/transfer';
 import { eventDispatcher } from '@/utils/event';
 import { isAbsOfflineCapable, isAudiobook } from '@/utils/audiobook';
 import { getTransferMessages } from './transferMessages';
@@ -22,9 +17,6 @@ const RETRY_DELAY_BASE_MS = 2000;
 // transferSpeed changes every call so the store's no-op guard cannot help)
 // (Sentry READALONG-2).
 const PROGRESS_THROTTLE_MS = 100;
-// Quota failures in a batch import arrive one per book as transfers drain;
-// collapse them into one summary toast per burst instead of N identical toasts.
-const QUOTA_TOAST_FLUSH_MS = 1500;
 
 interface PersistedQueueData {
   schemaVersion?: number;
@@ -46,68 +38,12 @@ class TransferManager {
   private _: TranslationFunc | null = null;
   private settingsUnsub: (() => void) | null = null;
   private transfersUnsub: (() => void) | null = null;
-  private quotaFailureCount = 0;
-  private quotaToastTimer: ReturnType<typeof setTimeout> | null = null;
   private readyResolve: () => void = () => {};
   private readyPromise: Promise<void> = new Promise<void>((resolve) => {
     this.readyResolve = resolve;
   });
 
   private constructor() {}
-
-  /**
-   * Settings hydrate asynchronously at app start (`settings` begins as
-   * `{}`); `settings.version` truthiness is the loaded signal (same
-   * convention as useSync). Before hydration the provider is unknown, so
-   * book uploads are deferred rather than judged — acting on unknown
-   * settings could both mis-cancel and mis-allow. Replica transfers and
-   * downloads are never deferred: they are not provider-gated and the
-   * boot-time replica pull relies on waitUntilReady().
-   */
-  private isSettingsLoaded(): boolean {
-    return !!useSettingsStore.getState().settings?.version;
-  }
-
-  /**
-   * A Readalong Cloud file is only reachable through its `books` row, and that
-   * row is pushed only while Books sync is on. Uploading with it off stores
-   * files no other device can ever list, while still spending quota.
-   */
-  isBookUploadAllowed(): boolean {
-    return (
-      isReadalongCloudStorageActive(useSettingsStore.getState().settings) &&
-      isSyncCategoryEnabled('book')
-    );
-  }
-
-  private isDeferredBookUpload(t: TransferItem): boolean {
-    return t.kind === 'book' && t.type === 'upload' && !this.isSettingsLoaded();
-  }
-
-  /**
-   * Cancel pending book uploads when Readalong Cloud is not the selected
-   * provider or Books sync is off. Idempotent (acts on pending rows only) — safe to run on
-   * every processQueue pass, which also re-settles rows another window
-   * or a rogue retry re-pended. Cancellation is visible ('cancelled'
-   * with cancelReason 'policy'), never a silent drop.
-   */
-  private reconcileUploadsWithProvider(): void {
-    if (!this.isSettingsLoaded() || this.isBookUploadAllowed()) return;
-
-    const store = useTransferStore.getState();
-    const gated = store
-      .getPendingTransfers()
-      .filter((t) => t.kind === 'book' && t.type === 'upload');
-    if (gated.length === 0) return;
-
-    gated.forEach((t) => {
-      store.setTransferStatus(t.id, 'cancelled', undefined, 'policy');
-    });
-    console.info(
-      `[cloudSync] cancelled ${gated.length} pending Readalong Cloud upload(s): Readalong Cloud or Books sync is off`,
-    );
-    this.persistQueue();
-  }
 
   static getInstance(): TransferManager {
     if (!TransferManager.instance) {
@@ -131,7 +67,6 @@ class TransferManager {
     this.updateBook = updateBook;
     this._ = translationFn;
     await this.loadPersistedQueue();
-    this.reconcileUploadsWithProvider();
     this.isInitialized = true;
     this.isInitializing = false;
     this.persistQueue();
@@ -156,7 +91,6 @@ class TransferManager {
     this.settingsUnsub?.();
     this.settingsUnsub = useSettingsStore.subscribe((state, prev) => {
       if (state.settings === prev.settings) return;
-      this.reconcileUploadsWithProvider();
       this.processQueue();
     });
 
@@ -176,36 +110,6 @@ class TransferManager {
    */
   waitUntilReady(): Promise<void> {
     return this.readyPromise;
-  }
-
-  queueUpload(book: Book, priority: number = 10): string | null {
-    if (!this.isReady()) {
-      console.warn('TransferManager not initialized');
-      return null;
-    }
-
-    // ABS books stream from the server; there is no local file to upload.
-    if (isAudiobook(book)) return null;
-
-    // Readalong Cloud storage is not written to while a third-party
-    // provider is selected. Before settings hydrate the entry is queued
-    // and deferred; the reconcile on hydration decides its fate.
-    if (this.isSettingsLoaded() && !this.isBookUploadAllowed()) {
-      return null;
-    }
-
-    const store = useTransferStore.getState();
-
-    // Check if already queued or in progress
-    const existing = store.getTransferByBookHash(book.hash, 'upload');
-    if (existing) {
-      return existing.id;
-    }
-
-    const transferId = store.addTransfer(book.hash, book.title, 'upload', priority);
-    this.persistQueue();
-    this.processQueue();
-    return transferId;
   }
 
   queueDownload(book: Book, priority: number = 10, isBackground: boolean = false): string | null {
@@ -253,119 +157,6 @@ class TransferManager {
     this.persistQueue();
     this.processQueue();
     return transferId;
-  }
-
-  queueDelete(book: Book, priority: number = 10, isBackground: boolean = false): string | null {
-    if (!this.isReady()) {
-      console.warn('TransferManager not initialized');
-      return null;
-    }
-
-    const store = useTransferStore.getState();
-
-    const existing = store.getTransferByBookHash(book.hash, 'delete');
-    if (existing) {
-      return existing.id;
-    }
-
-    const transferId = store.addTransfer(book.hash, book.title, 'delete', priority, isBackground);
-    this.persistQueue();
-    this.processQueue();
-    return transferId;
-  }
-
-  queueBatchUploads(books: Book[], priority: number = 10): string[] {
-    return books
-      .map((book) => this.queueUpload(book, priority))
-      .filter((id): id is string => id !== null);
-  }
-
-  queueReplicaUpload(
-    replicaKind: string,
-    replicaId: string,
-    displayTitle: string,
-    files: ReplicaTransferFile[],
-    base: BaseDir,
-    opts: { priority?: number; isBackground?: boolean; reincarnation?: string } = {},
-  ): string | null {
-    if (!this.isReady()) {
-      console.warn('TransferManager not initialized');
-      return null;
-    }
-    const store = useTransferStore.getState();
-    const existing = store.getReplicaTransfer(replicaKind, replicaId, 'upload');
-    if (existing) return existing.id;
-
-    const id = store.addReplicaTransfer(replicaKind, replicaId, displayTitle, 'upload', {
-      priority: opts.priority,
-      // Replica transfers are background sync by default — see the note on
-      // queueReplicaDownload.
-      isBackground: opts.isBackground ?? true,
-      files,
-      base,
-      reincarnation: opts.reincarnation,
-    });
-    this.persistQueue();
-    this.processQueue();
-    return id;
-  }
-
-  queueReplicaDownload(
-    replicaKind: string,
-    replicaId: string,
-    displayTitle: string,
-    files: ReplicaTransferFile[],
-    base: BaseDir,
-    opts: { priority?: number; isBackground?: boolean } = {},
-  ): string | null {
-    if (!this.isReady()) {
-      console.warn('TransferManager not initialized');
-      return null;
-    }
-    const store = useTransferStore.getState();
-    const existing = store.getReplicaTransfer(replicaKind, replicaId, 'download');
-    if (existing) return existing.id;
-
-    const id = store.addReplicaTransfer(replicaKind, replicaId, displayTitle, 'download', {
-      priority: opts.priority,
-      // Replica bundles (fonts, textures, dictionaries, OPDS catalogs) sync on
-      // their own schedule, not because the user asked for this file right
-      // now. Toasting each one turns a fresh device into a wall of
-      // notifications, so they are background — and therefore silent — unless
-      // a caller explicitly opts into the foreground.
-      isBackground: opts.isBackground ?? true,
-      files,
-      base,
-    });
-    this.persistQueue();
-    this.processQueue();
-    return id;
-  }
-
-  queueReplicaDelete(
-    replicaKind: string,
-    replicaId: string,
-    displayTitle: string,
-    filenames: string[],
-    opts: { priority?: number; isBackground?: boolean } = {},
-  ): string | null {
-    if (!this.isReady()) {
-      console.warn('TransferManager not initialized');
-      return null;
-    }
-    const store = useTransferStore.getState();
-    const existing = store.getReplicaTransfer(replicaKind, replicaId, 'delete');
-    if (existing) return existing.id;
-
-    const id = store.addReplicaTransfer(replicaKind, replicaId, displayTitle, 'delete', {
-      priority: opts.priority,
-      // Background by default — see the note on queueReplicaDownload.
-      isBackground: opts.isBackground ?? true,
-      files: filenames.map((logical) => ({ logical, lfp: '', byteSize: 0 })),
-    });
-    this.persistQueue();
-    this.processQueue();
-    return id;
   }
 
   cancelTransfer(transferId: string): void {
@@ -441,13 +232,11 @@ class TransferManager {
   }
 
   private async _processQueueInternal(): Promise<void> {
-    this.reconcileUploadsWithProvider();
-
     const store = useTransferStore.getState();
 
     if (store.isQueuePaused) return;
 
-    const pending = store.getPendingTransfers().filter((t) => !this.isDeferredBookUpload(t));
+    const pending = store.getPendingTransfers();
     const activeCount = store.getActiveTransfers().length;
     const maxConcurrent = store.maxConcurrent;
 
@@ -468,7 +257,7 @@ class TransferManager {
     // not yet hydrated) don't count — re-looping on them every 100ms
     // would busy-wait; the settings subscription wakes them instead.
     const newStore = useTransferStore.getState();
-    const processable = newStore.getPendingTransfers().filter((t) => !this.isDeferredBookUpload(t));
+    const processable = newStore.getPendingTransfers();
     if (processable.length > 0 && !newStore.isQueuePaused) {
       setTimeout(() => this.processQueue(), 100);
     }
@@ -507,18 +296,13 @@ class TransferManager {
     };
 
     try {
-      if (transfer.kind === 'replica') {
-        await this.executeReplicaTransfer(transfer, progressHandler, abortController);
-      } else {
-        await this.executeBookTransfer(transfer, progressHandler, abortController);
-      }
+      await this.executeBookTransfer(transfer, progressHandler, abortController);
       // A transfer that cannot stop mid-flight must not report success once cancelled.
       if (abortController.signal.aborted) return;
 
       // Land the final progress value that the throttle may still be holding.
       progressThrottle.flush();
       useTransferStore.getState().setTransferStatus(transfer.id, 'completed');
-      this.recordBookFile(transfer);
 
       const messages = getTransferMessages(transfer, _);
 
@@ -539,15 +323,7 @@ class TransferManager {
       const currentStore = useTransferStore.getState();
       const currentTransfer = currentStore.transfers[transfer.id];
 
-      // Quota exhaustion is permanent for this account state; retrying
-      // burns three backoff rounds per book for the same 403.
-      const isQuotaError = errorMessage.includes('Insufficient storage quota');
-
-      if (
-        !isQuotaError &&
-        currentTransfer &&
-        currentTransfer.retryCount < currentTransfer.maxRetries
-      ) {
+      if (currentTransfer && currentTransfer.retryCount < currentTransfer.maxRetries) {
         // Schedule retry with exponential backoff
         const delay = RETRY_DELAY_BASE_MS * Math.pow(2, currentTransfer.retryCount);
         currentStore.incrementRetryCount(transfer.id);
@@ -567,25 +343,14 @@ class TransferManager {
         // file" toasts for sixteen fonts). The failure is still recorded on
         // the transfer, which is what the Transfer Queue panel reads.
         if (!transfer.isBackground) {
-          if (errorMessage.includes('Not authenticated')) {
-            eventDispatcher.dispatch('toast', {
-              type: 'error',
-              message: _('Please log in to continue'),
-            });
-          } else if (isQuotaError) {
-            this.recordQuotaFailure();
-          } else {
-            const errorMessages = getTransferMessages(transfer, _).failure;
-
-            eventDispatcher.dispatch('toast', {
-              type: 'error',
-              message: errorMessages[transfer.type],
-            });
-          }
+          const errorMessages = getTransferMessages(transfer, _).failure;
+          eventDispatcher.dispatch('toast', {
+            type: 'error',
+            message: errorMessages[transfer.type],
+          });
         }
 
         useTransferStore.getState().setTransferStatus(transfer.id, 'failed', errorMessage);
-        this.recordBookFile(transfer, errorMessage);
       }
     } finally {
       // Drop any pending throttled progress + its trailing timer (a
@@ -600,64 +365,6 @@ class TransferManager {
       // Continue processing
       setTimeout(() => this.processQueue(), 100);
     }
-  }
-
-  private recordQuotaFailure(): void {
-    this.quotaFailureCount += 1;
-    if (this.quotaToastTimer) clearTimeout(this.quotaToastTimer);
-    this.quotaToastTimer = setTimeout(() => this.flushQuotaToast(), QUOTA_TOAST_FLUSH_MS);
-  }
-
-  private flushQuotaToast(): void {
-    const _ = this._;
-    const count = this.quotaFailureCount;
-    this.quotaFailureCount = 0;
-    this.quotaToastTimer = null;
-    if (!count || !_) return;
-
-    eventDispatcher.dispatch('toast', {
-      type: 'error',
-      message:
-        count === 1
-          ? _('Insufficient storage quota')
-          : _('{{count}} uploads failed: insufficient storage quota', { count }),
-    });
-  }
-
-  /** A book entry in the data flow log is a file that moved, never its metadata. */
-  private recordBookFile(transfer: TransferItem, error?: string): void {
-    if (transfer.kind !== 'book' || transfer.type === 'delete') return;
-    const book = this.getLibrary!().find((b) => b.hash === transfer.bookHash);
-    const provider = useTransferStore.getState().transfers[transfer.id]?.provider;
-    const settings = useSettingsStore.getState().settings;
-    const isAudiobook = book?.format === 'ABS';
-    // With no cloud copy to fall back on, this download was the file backends' alone.
-    if (
-      error &&
-      transfer.type === 'download' &&
-      !isAudiobook &&
-      !isReadalongCloudStorageActive(settings)
-    ) {
-      for (const connector of getActiveFileSyncBackends(settings)) {
-        recordFlow({
-          connector,
-          direction: 'pull',
-          kind: 'books',
-          bookTitle: transfer.bookTitle,
-          error,
-        });
-      }
-      return;
-    }
-    // runFileBookDownload knows which backend served the file and records it.
-    if (provider && provider !== 'readalong') return;
-    recordFlow({
-      connector: isAudiobook ? 'audiobookshelf' : 'readalong-cloud',
-      direction: transfer.type === 'upload' ? 'push' : 'pull',
-      kind: 'books',
-      bookTitle: transfer.bookTitle,
-      error,
-    });
   }
 
   private async executeBookTransfer(
@@ -682,11 +389,7 @@ class TransferManager {
       return;
     }
 
-    if (transfer.type === 'upload') {
-      await this.appService!.uploadBook(book, progressHandler);
-      book.uploadedAt = Date.now();
-      await this.updateBook!(book);
-    } else if (transfer.type === 'download') {
+    if (transfer.type === 'download') {
       const settings = useSettingsStore.getState().settings;
       let downloaded = false;
       if (getActiveFileSyncBackends(settings).length > 0) {
@@ -699,105 +402,10 @@ class TransferManager {
         );
       }
       if (!downloaded) {
-        if (!isReadalongCloudStorageActive(settings)) {
-          throw new Error(_('Failed to download book: {{title}}', { title: book.title }));
-        }
-        useTransferStore.getState().setTransferProvider(transfer.id, 'readalong');
-        await this.appService!.downloadBook(book, false, false, progressHandler);
+        throw new Error(_('Failed to download book: {{title}}', { title: book.title }));
       }
       book.downloadedAt = Date.now();
       await this.updateBook!(book);
-    } else if (transfer.type === 'delete') {
-      await this.appService!.deleteBook(book, 'cloud');
-      await this.updateBook!(book);
-    }
-  }
-
-  private async executeReplicaTransfer(
-    transfer: TransferItem,
-    progressHandler: (p: ProgressPayload) => void,
-    _abortController: AbortController,
-  ): Promise<void> {
-    const kind = transfer.replicaKind!;
-    const replicaId = transfer.replicaId!;
-    const files = transfer.replicaFiles ?? [];
-
-    if (transfer.type === 'delete') {
-      await this.appService!.deleteReplicaBundle(
-        kind,
-        replicaId,
-        files.map((f) => f.logical),
-      );
-      eventDispatcher.dispatch('replica-transfer-complete', {
-        kind,
-        replicaId,
-        type: 'delete',
-        filenames: files.map((f) => f.logical),
-      });
-      return;
-    }
-
-    if (files.length === 0) {
-      throw new Error(`replica ${transfer.type} requires replicaFiles on the transfer`);
-    }
-
-    const totalBytes = files.reduce((sum, f) => sum + f.byteSize, 0) || 1;
-    let bytesAlreadyDone = 0;
-    const fileProgressHandler =
-      (filenameSize: number): ProgressHandler =>
-      (p: ProgressPayload) => {
-        const fileFraction = p.total > 0 ? p.progress / p.total : 0;
-        const overallTransferred = bytesAlreadyDone + filenameSize * fileFraction;
-        progressHandler({
-          progress: overallTransferred,
-          total: totalBytes,
-          transferSpeed: p.transferSpeed,
-        });
-      };
-
-    if (transfer.type === 'upload') {
-      const base = transfer.replicaBase!;
-      for (const file of files) {
-        await this.appService!.uploadReplicaFile(
-          kind,
-          replicaId,
-          file.logical,
-          file.lfp,
-          base,
-          fileProgressHandler(file.byteSize),
-        );
-        bytesAlreadyDone += file.byteSize;
-      }
-      eventDispatcher.dispatch('replica-transfer-complete', {
-        kind,
-        replicaId,
-        reincarnation: transfer.replicaReincarnation,
-        type: 'upload',
-        files,
-      });
-      return;
-    }
-
-    if (transfer.type === 'download') {
-      const base = transfer.replicaBase!;
-      for (const file of files) {
-        await this.appService!.downloadReplicaFile(
-          kind,
-          replicaId,
-          file.logical,
-          file.lfp,
-          base,
-          fileProgressHandler(file.byteSize),
-        );
-        bytesAlreadyDone += file.byteSize;
-      }
-      eventDispatcher.dispatch('replica-transfer-complete', {
-        kind,
-        replicaId,
-        type: 'download',
-        files,
-      });
-      return;
     }
   }
 

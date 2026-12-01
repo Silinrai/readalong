@@ -5,9 +5,9 @@ import type { AppService } from '@/types/system';
 import {
   createCollectionPack,
   extractCollectionPack,
-  isReadalongPackFile as isReadalongPackFile,
+  isReadalongPackFile,
   MAX_PACK_ENTRY_BYTES,
-  READALONG_PACK_EXT as READALONG_PACK_EXT,
+  READALONG_PACK_EXT,
 } from '@/services/pack/packService';
 import { configureZip } from '@/utils/zip';
 

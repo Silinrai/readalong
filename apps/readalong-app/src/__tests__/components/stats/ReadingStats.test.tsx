@@ -214,23 +214,6 @@ describe('ReadingStatsDialog', () => {
     expect(screen.getByText('1.234')).toBeTruthy();
   });
 
-  it("pulls the account's stats from other devices, then shows them", async () => {
-    let pulled = false;
-    sync.user = { id: 'u' };
-    sync.pullStats.mockImplementation(async () => {
-      pulled = true;
-    });
-    db.open.mockResolvedValue({
-      getQuarterHourDurations: async () => [],
-      getBookQuarterHourDurations: async () => [],
-      getReadingTotals: async () => ({ seconds: 0, books: pulled ? 40 : 3, pages: 0 }),
-    });
-    await openDialog();
-    expect(sync.pullStats).toHaveBeenCalled();
-    expect(await screen.findByText('40')).toBeTruthy();
-    sync.user = null;
-  });
-
   it('says so when the statistics fail to load', async () => {
     db.open.mockRejectedValue(new Error('locked'));
     vi.spyOn(console, 'error').mockImplementation(() => {});

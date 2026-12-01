@@ -24,7 +24,6 @@ import { RecordedScreenInsets, RecordedScreenInsetsBySize } from '@/utils/insets
 
 declare global {
   interface Window {
-    __READALONG_IS_EINK?: boolean;
     onNativeColorSchemeChange?: (colorScheme: 'light' | 'dark') => void;
   }
 }

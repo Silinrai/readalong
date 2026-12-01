@@ -55,7 +55,7 @@ const renderItem: React.ComponentProps<typeof BookshelfStream>['renderItem'] = (
     tabIndex={0}
     data-book={'hash' in item ? item.hash : item.id}
     data-section={shelf.id}
-    className='eink-bordered w-full border p-2'
+    className='w-full border p-2'
     style={{ height: mode === 'grid' ? 180 : 64 }}
   >
     {'title' in item ? item.title : item.name}

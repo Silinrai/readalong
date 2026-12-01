@@ -3,13 +3,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 import type { Book } from '@/types/book';
 
-// Readalong: this feature uses the upstream account, which the fork switches
-// off; these tests keep checking how it works when it is on.
-vi.mock('@/readalong/upstream', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/upstream')>()),
-  UPSTREAM_ONLINE: true,
-}));
-
 /**
  * Issue #5360 — on Linux/Wayland the native GTK context menu is popped up
  * asynchronously (JS → Tauri IPC → muda → GTK) long after the triggering
@@ -123,32 +116,6 @@ describe('library context menu on Linux desktop (issue #5360)', () => {
 
   afterEach(() => {
     cleanup();
-  });
-
-  it('renders the in-app menu instead of popping the native GTK menu', async () => {
-    renderItem();
-
-    openContextMenu();
-
-    // The downloaded, never-uploaded, statusless test book resolves to this
-    // ordered id list via getBookContextMenuItemIds.
-    const labels = [
-      'Select Book',
-      'Group Books',
-      'Mark as Finished',
-      'Mark as On hold',
-      'Show Book Details',
-      'Reveal in Folder',
-      'Search on Goodreads',
-      'Upload Book',
-      'Share Book',
-      'Delete',
-    ];
-    const menuItems = await screen.findAllByRole('menuitem');
-    expect(menuItems.map((el) => el.textContent)).toEqual(labels);
-
-    expect(menuNew).not.toHaveBeenCalled();
-    expect(popupSpy).not.toHaveBeenCalled();
   });
 
   it('runs the action and closes the menu when an item is clicked', async () => {

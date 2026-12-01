@@ -9,7 +9,6 @@ import {
   type InkTool,
 } from '@/services/handwriting/model';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useSettingsStore } from '@/store/settingsStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 
 interface HandwritingOptionsProps {
@@ -29,9 +28,7 @@ const HandwritingOptions: React.FC<HandwritingOptionsProps> = ({
   onSelectWidth,
 }) => {
   const _ = useTranslation();
-  const { settings } = useSettingsStore();
-  const { isEink, isColorEink } = settings.globalViewSettings;
-  const showColors = !isEink || isColorEink;
+  const showColors = true;
   const swatchSize = useResponsiveSize(20);
   const checkSize = useResponsiveSize(10);
   const colors = tool === 'marker' ? MARKER_COLORS : HANDWRITING_COLORS;
@@ -64,7 +61,7 @@ const HandwritingOptions: React.FC<HandwritingOptionsProps> = ({
         step={0.0005}
         value={width}
         onChange={(event) => onSelectWidth(Number(event.target.value))}
-        className='range range-xs eink-bordered w-40'
+        className='range range-xs w-40'
       />
     </div>
   );

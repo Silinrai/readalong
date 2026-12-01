@@ -63,7 +63,7 @@ const DialogueHighlightSettings: React.FC<DialogueHighlightSettingsProps> = ({
           <div
             role='radiogroup'
             aria-label={_('Background Style')}
-            className='bg-base-200 eink-bordered inline-flex shrink-0 items-center rounded-full p-0.5'
+            className='bg-base-200 inline-flex shrink-0 items-center rounded-full p-0.5'
           >
             {(
               [
@@ -83,7 +83,7 @@ const DialogueHighlightSettings: React.FC<DialogueHighlightSettingsProps> = ({
                     'flex h-9 items-center justify-center rounded-full px-3 text-[0.85em] font-medium transition-colors',
                     'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
                     active
-                      ? 'bg-base-300 text-base-content eink-inverted shadow-xs'
+                      ? 'bg-base-300 text-base-content shadow-xs'
                       : 'text-base-content/60 hover:text-base-content',
                   )}
                 >

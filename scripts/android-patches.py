@@ -4,6 +4,8 @@ in git, so the build applies them every time; each one is idempotent).
 1. Back on the last screen (the library) sends the app to the background
    instead of closing it, as audio apps do: closing it ended narration that
    was still playing after the book was closed.
+2. No e-ink device check at launch: e-ink support was removed, and with it
+   the native isEinkDevice() the generated activity calls.
 
     python scripts/android-patches.py
 """
@@ -34,6 +36,21 @@ PATCHES = [
                         // [back-pressed].
                         moveTaskToBack(true)
                     }""",
+    ),
+    (
+        """
+        // Implemented in src-tauri/src/android/eink.rs.
+        @JvmStatic external fun isEinkDevice(): Boolean
+    }""",
+        """
+    }""",
+    ),
+    (
+        """        // The manifest theme's dark window background shows until the WebView exists;
+        // on e-ink that dark-to-white flip is a full-panel flash (#7346).
+        if (isEinkDevice()) setTheme(R.style.Theme_readalong_Eink)
+        enableEdgeToEdge()""",
+        """        enableEdgeToEdge()""",
     ),
 ]
 

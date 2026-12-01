@@ -1,9 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
-import { useAppRouter } from '@/hooks/useAppRouter';
-import { isCustomTTSAllowed } from '@/utils/access';
-import { navigateToLogin, navigateToProfile } from '@/utils/nav';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
@@ -33,25 +29,11 @@ import CustomTTSServices from './CustomTTSServices';
 import TTSVoicesPage from './TTSVoicesPage';
 import TTSHighlightStyleEditor, { TTSHighlightStyle } from './theme/TTSHighlightStyleEditor';
 
-// Set when the voice library leaves for sign-in or the plans page, to the
-// engine it had on show, so coming back reopens it instead of this panel. It
-// lives for this app run only, like SettingsDialog's savedScroll: a full page
-// load closes Settings anyway.
-let returnToVoices: string | null = null;
-
 const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
-  const router = useAppRouter();
-  const { token, user } = useAuth();
-  const hasPremium = isCustomTTSAllowed(token);
   const [showCustomServices, setShowCustomServices] = useState(false);
-  const [returnTo, setReturnTo] = useState(() => returnToVoices);
-  const [showVoices, setShowVoices] = useState(returnTo !== null);
-  // Spent on this mount: a later open of Settings starts on this panel again.
-  useEffect(() => {
-    returnToVoices = null;
-  }, []);
+  const [showVoices, setShowVoices] = useState(false);
   const [voiceLibrary, setVoiceLibrary] = useState<VoiceLibrary | null>(null);
   const [defaultVoiceName, setDefaultVoiceName] = useState<string | null>(null);
   const { getBookData } = useBookDataStore();
@@ -154,12 +136,12 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     loadVoiceLibrary({
       appService,
       customServices: getEnabledCustomTTSServices,
-      customAllowed: hasPremium,
+      customAllowed: true,
     }).then((library) => current && setVoiceLibrary(library));
     return () => {
       current = false;
     };
-  }, [appService, hasPremium]);
+  }, [appService]);
 
   const refreshDefaultVoiceName = async () => {
     const chosen = TTSUtils.getDefaultVoice(voiceLang);
@@ -176,13 +158,7 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceLibrary, voiceLang]);
 
-  // Custom TTS services are premium: everyone else is routed to the plans page
-  // (or sign-in) instead of the sub-page.
-  const handleOpenCustomServices = () => {
-    if (hasPremium) setShowCustomServices(true);
-    else if (user) navigateToProfile(router);
-    else navigateToLogin(router);
-  };
+  const handleOpenCustomServices = () => setShowCustomServices(true);
 
   const handleTTSStyleChange = (style: TTSHighlightStyle) => {
     setTtsHighlightStyle(style);
@@ -231,16 +207,8 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           library={voiceLibrary}
           lang={voiceLang}
           bookKey={bookKey || null}
-          onBack={() => {
-            // The restored visit is over: the next one starts on every engine.
-            setReturnTo(null);
-            setShowVoices(false);
-          }}
+          onBack={() => setShowVoices(false)}
           onDefaultChange={refreshDefaultVoiceName}
-          initialSection={returnTo ?? ''}
-          onLeave={(section) => {
-            returnToVoices = section;
-          }}
         />
       </div>
     );
@@ -266,7 +234,6 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
         <NavigationRow
           title={_('Custom TTS Services')}
           status={_('Use your own OpenAI-compatible speech service')}
-          badge={hasPremium ? undefined : _('Premium')}
           onClick={handleOpenCustomServices}
           data-setting-id='settings.tts.customServices'
         />

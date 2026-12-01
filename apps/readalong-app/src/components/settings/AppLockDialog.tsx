@@ -266,7 +266,7 @@ export default function AppLockDialog() {
                 onClick={closeDialog}
                 disabled={busy}
                 className={clsx(
-                  'eink-bordered',
+                  '',
                   'h-10 rounded-lg px-4 text-sm font-medium',
                   'text-base-content hover:bg-base-200',
                   'transition-colors duration-150',

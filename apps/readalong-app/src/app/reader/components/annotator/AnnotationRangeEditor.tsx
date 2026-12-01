@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookNote, HighlightColor } from '@/types/book';
 import { Point, rangeFromAnchorToPoint, TextSelection } from '@/utils/sel';
 import { useEnv } from '@/context/EnvContext';
-import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
@@ -178,11 +177,8 @@ const AnnotationRangeEditor: React.FC<AnnotationRangeEditorProps> = ({
 }) => {
   const { appService } = useEnv();
   const { settings } = useSettingsStore();
-  const { isDarkMode } = useThemeStore();
   const { getViewSettings } = useReaderStore();
   const viewSettings = getViewSettings(bookKey);
-  const isEink = settings.globalViewSettings.isEink;
-  const einkFgColor = isDarkMode ? '#ffffff' : '#000000';
   const { handlePositions, getHandlePositionsFromRange, applyAnnotationRange } =
     useAnnotationEditor({ bookKey, annotation, selection, getAnnotationText, setSelection });
 
@@ -339,7 +335,7 @@ const AnnotationRangeEditor: React.FC<AnnotationRangeEditorProps> = ({
   const activeHandle =
     draggingHandle ?? getExternalDragHandle(currentStart, currentEnd, loupeDragPoint);
 
-  const showLoupe = appService?.isMobile && !viewSettings?.isEink && !viewSettings?.vertical;
+  const showLoupe = appService?.isMobile && !viewSettings?.vertical;
 
   return (
     // The handle layer sits BELOW the popup/sheet layer. Both used to be z-50
@@ -355,7 +351,7 @@ const AnnotationRangeEditor: React.FC<AnnotationRangeEditorProps> = ({
         position={currentStart}
         isVertical={isVertical}
         type='start'
-        color={isEink ? einkFgColor : handleColorHex}
+        color={handleColorHex}
         onDragStart={handleStartDragStart}
         onDrag={handleStartDrag}
         onDragEnd={handleDragEnd}
@@ -365,7 +361,7 @@ const AnnotationRangeEditor: React.FC<AnnotationRangeEditorProps> = ({
         position={currentEnd}
         isVertical={isVertical}
         type='end'
-        color={isEink ? einkFgColor : handleColorHex}
+        color={handleColorHex}
         onDragStart={handleEndDragStart}
         onDrag={handleEndDrag}
         onDragEnd={handleDragEnd}

@@ -37,13 +37,13 @@ interface TTSFollowIndicatorProps {
   className?: string;
 }
 
-// Shared pill chassis. eink-bordered is applied unconditionally: in eink mode it
+// Shared pill chassis. is applied unconditionally: in eink mode it
 // swaps to bg-base-100 + a 1px base-content border, and the RSVP overlay paints
 // its own theme surface where the global [data-eink] rules don't auto-apply
 // (mirrors the RSVP "Look up" pill). Glyph + text together so the meaning never
 // rests on color alone — required to read in e-ink monochrome.
 const PILL_BASE =
-  'eink-bordered inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium leading-none whitespace-nowrap';
+  'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium leading-none whitespace-nowrap';
 
 // Per-variant fills. 'plain' inherits text color (currentColor) so it reads on
 // any book theme the RSVP overlay paints.
@@ -109,7 +109,7 @@ const TTSFollowIndicator: React.FC<TTSFollowIndicatorProps> = ({
         <IoVolumeHigh className='h-3.5 w-3.5 shrink-0' aria-hidden='true' />
       )}
       <span>{_('Following audio')}</span>
-      {estimated && <span className='not-eink:opacity-70'>{_(' · estimated')}</span>}
+      {estimated && <span className='opacity-70'>{_(' · estimated')}</span>}
     </div>
   );
 };

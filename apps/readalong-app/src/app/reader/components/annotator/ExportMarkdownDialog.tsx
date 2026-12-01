@@ -156,7 +156,7 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
     const book = getBookData(bookKey)?.book;
     if (!book) return;
     let cancelled = false;
-    getPublicCoverUrl(book, appService).then((url) => {
+    getPublicCoverUrl(book).then((url) => {
       if (!cancelled) setCoverImageUrl(url ?? null);
     });
     return () => {
@@ -519,7 +519,7 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
                 exportFormat: e.target.value as NoteExportFormat,
               }))
             }
-            className='select select-sm eink-bordered'
+            className='select select-sm'
           >
             <option value='markdown'>{_('Markdown')}</option>
             <option value='text'>{_('Plain Text')}</option>
@@ -676,7 +676,7 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
                     linkType: e.target.value as AnnotationLinkType,
                   }))
                 }
-                className='select select-sm eink-bordered'
+                className='select select-sm'
               >
                 <option value='app'>{_('App Link')}</option>
                 <option value='web'>{_('Web Link')}</option>
@@ -1055,7 +1055,7 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
             {canSaveAndShare && (
               <button
                 onClick={(e) => handleExport(e, isMacOS)}
-                className='btn btn-ghost btn-sm eink-bordered'
+                className='btn btn-ghost btn-sm'
                 disabled={filteredNotesCount === 0 || isLoadingContext}
               >
                 {isMacOS ? _('Share') : _('Export')}

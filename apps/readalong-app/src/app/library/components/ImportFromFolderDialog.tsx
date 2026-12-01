@@ -379,7 +379,7 @@ const ImportFromFolderDialog: React.FC<ImportFromFolderDialogProps> = ({
             onClick={handlePickDirectory}
             disabled={picking}
             className={clsx(
-              'eink-bordered flex w-full items-center gap-2 rounded-lg px-3 py-2.5',
+              'flex w-full items-center gap-2 rounded-lg px-3 py-2.5',
               'text-start text-sm transition-colors duration-150',
               'border-base-300 bg-base-200/40 hover:bg-base-200/70',
               'focus-visible:ring-primary/40 focus-visible:outline-hidden focus-visible:ring-2',
@@ -432,7 +432,7 @@ const ImportFromFolderDialog: React.FC<ImportFromFolderDialogProps> = ({
           <span className='text-sm'>{_('File size larger than')}</span>
           <div
             className={clsx(
-              'eink-bordered flex items-center',
+              'flex items-center',
               'border-base-300 bg-base-200/40',
               'h-9 w-24 rounded-lg',
               'focus-within:ring-primary/40 focus-within:ring-2',

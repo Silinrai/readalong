@@ -3,12 +3,14 @@
 // listed from the PC and can be previewed before sending.
 import clsx from 'clsx';
 import { useEffect, useRef, useState } from 'react';
-import { MdPause, MdPlayArrow } from 'react-icons/md';
+import { MdPause, MdPlayArrow, MdRefresh } from 'react-icons/md';
 import Dialog from '@/components/Dialog';
 import { BoxedList } from '@/components/settings/primitives';
 import { useTranslation } from '@/hooks/useTranslation';
 import { eventDispatcher } from '@/utils/event';
 import { type BookToSend, useAudiobookQueueStore } from './queueStore';
+import type { QueueJob, VoiceProfile } from './types';
+import { pickVoice, rememberVoice } from './voiceChoice';
 import { useQueueClient } from './useQueueConnection';
 
 interface Props {
@@ -17,12 +19,26 @@ interface Props {
   onClose: () => void;
   /** Opens the queue screen (to connect a PC, or to watch the books). */
   onOpenQueue: () => void;
+  /** Voice Again: a book the PC already has, to voice in another voice. */
+  revoice?: QueueJob | null;
 }
 
-const GenerateAudiobooksDialog: React.FC<Props> = ({ isOpen, books, onClose, onOpenQueue }) => {
+/** "English · A warm narrator", from what VoiceStudio says about a voice. */
+const voiceDetails = (p: VoiceProfile) =>
+  [p.language && p.language !== 'Auto' ? p.language : '', p.description?.trim()]
+    .filter(Boolean)
+    .join(' · ');
+
+const GenerateAudiobooksDialog: React.FC<Props> = ({
+  isOpen,
+  books,
+  onClose,
+  onOpenQueue,
+  revoice,
+}) => {
   const _ = useTranslation();
   const client = useQueueClient();
-  const { profiles, loadProfiles, submit, error } = useAudiobookQueueStore();
+  const { profiles, loadProfiles, submit, act, error } = useAudiobookQueueStore();
   const [profile, setProfile] = useState('');
   const [priority, setPriority] = useState(0);
   const [sending, setSending] = useState(false);
@@ -32,19 +48,28 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({ isOpen, books, onClose, onO
   const [profilesLoaded, setProfilesLoaded] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  useEffect(() => {
-    if (!isOpen || !client) return;
+  // Voice Again: the voice the book has now. A book sent without a choice
+  // got the PC's default of that time, which may have changed since, so
+  // no voice is marked as its current one then.
+  const currentVoice = revoice?.profile || undefined;
+
+  const reloadVoices = () => {
+    if (!client) return;
     setProfilesLoaded(false);
     void loadProfiles(client).finally(() => setProfilesLoaded(true));
-  }, [isOpen, client, loadProfiles]);
+  };
+  useEffect(() => {
+    if (isOpen) reloadVoices();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, client]);
 
   useEffect(() => {
-    // Pick the default when nothing is chosen or the chosen voice is gone
-    // (renamed on the PC, or another PC).
+    // The voice used last time, else the PC's default (and again if the
+    // chosen voice is gone: renamed or deleted on the PC, or another PC).
     if (profiles.length && !profiles.some((p) => p.name === profile)) {
-      setProfile((profiles.find((p) => p.default) ?? profiles[0])!.name);
+      setProfile(pickVoice(profiles, currentVoice));
     }
-  }, [profiles, profile]);
+  }, [profiles, profile, currentVoice]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -68,8 +93,34 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({ isOpen, books, onClose, onO
     void audio.play().catch(() => setPlaying(''));
   };
 
+  const sendRevoice = async (job: QueueJob) => {
+    if (!client) return;
+    setSending(true);
+    audioRef.current?.pause();
+    rememberVoice(profile);
+    onClose();
+    onOpenQueue();
+    let created: boolean | null = null;
+    await act(client, async () => {
+      const result = await client.revoice(job.id, profile, priority);
+      created = result.created;
+      return result;
+    });
+    setSending(false);
+    if (created === null) return; // the queue screen shows the error
+    eventDispatcher.dispatch('toast', {
+      type: 'info',
+      timeout: 5000,
+      message: created
+        ? _('Voicing "{{title}}" again with {{voice}}', { title: job.title, voice: profile })
+        : _('Already in the queue with this voice'),
+    });
+  };
+
   const send = async () => {
+    if (revoice) return sendRevoice(revoice);
     if (!client || !books.length) return;
+    rememberVoice(profile);
     setSending(true);
     audioRef.current?.pause();
     onClose();
@@ -93,7 +144,7 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({ isOpen, books, onClose, onO
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={_('Generate Audiobooks')}
+      title={revoice ? _('Voice Again') : _('Generate Audiobooks')}
       boxClassName='sm:min-w-[480px] sm:max-w-xl sm:h-[80vh]!'
     >
       <div className='space-y-5 px-1 pb-6 pt-2'>
@@ -113,22 +164,45 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({ isOpen, books, onClose, onO
           </div>
         ) : (
           <>
-            <BoxedList title={_('Books ({{count}})', { count: books.length })}>
-              <ul className='max-h-40 overflow-y-auto px-4 py-2 text-sm'>
-                {books.map((b) => (
-                  <li key={b.filename} className='truncate py-1'>
-                    {b.title}
-                  </li>
-                ))}
-              </ul>
-            </BoxedList>
+            {revoice ? (
+              <BoxedList title={_('Book')}>
+                <div className='px-4 py-2 text-sm'>
+                  <p className='truncate'>{revoice.title}</p>
+                  <p className='text-base-content/60 text-xs'>
+                    {_('Voiced now with {{voice}}', {
+                      voice: revoice.profile || _("the PC's default voice at the time"),
+                    })}
+                  </p>
+                </div>
+              </BoxedList>
+            ) : (
+              <BoxedList title={_('Books ({{count}})', { count: books.length })}>
+                <ul className='max-h-40 overflow-y-auto px-4 py-2 text-sm'>
+                  {books.map((b) => (
+                    <li key={b.filename} className='truncate py-1'>
+                      {b.title}
+                    </li>
+                  ))}
+                </ul>
+              </BoxedList>
+            )}
 
             <BoxedList
               title={_('PC Voice')}
               description={_(
-                "VoiceStudio voices on your PC. They're separate from the phone's read-aloud voices.",
+                "Your VoiceStudio voices on the PC. They're separate from the phone's read-aloud voices.",
               )}
             >
+              <div className='flex items-center justify-end px-2 pt-1'>
+                <button
+                  type='button'
+                  className='btn btn-ghost btn-sm min-h-11 gap-1'
+                  disabled={!profilesLoaded}
+                  onClick={reloadVoices}
+                >
+                  <MdRefresh size={18} /> {_('Refresh Voices')}
+                </button>
+              </div>
               <div role='radiogroup' aria-label={_('PC Voice')} className='py-1'>
                 {profiles.length === 0 && (
                   <p className='text-base-content/70 px-4 py-3 text-sm'>
@@ -149,10 +223,24 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({ isOpen, books, onClose, onO
                         checked={profile === p.name}
                         onChange={() => setProfile(p.name)}
                       />
-                      <span className='text-sm'>
-                        {p.name}
-                        {p.default && (
-                          <span className='text-base-content/60 ms-2 text-xs'>{_('Default')}</span>
+                      <span className='min-w-0 text-sm'>
+                        <span className='block'>
+                          {p.name}
+                          {p.default && (
+                            <span className='text-base-content/60 ms-2 text-xs'>
+                              {_('Default')}
+                            </span>
+                          )}
+                          {currentVoice === p.name && (
+                            <span className='text-base-content/60 ms-2 text-xs'>
+                              {_('Current')}
+                            </span>
+                          )}
+                        </span>
+                        {voiceDetails(p) && (
+                          <span className='text-base-content/60 block truncate text-xs'>
+                            {voiceDetails(p)}
+                          </span>
                         )}
                       </span>
                     </label>
@@ -188,7 +276,7 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({ isOpen, books, onClose, onO
                     className={clsx(
                       'min-h-11 flex-1 rounded-full border px-3 text-sm',
                       priority === o.value
-                        ? 'border-primary bg-primary/15 eink:bg-base-content eink:text-base-100'
+                        ? 'border-primary bg-primary/15'
                         : 'border-base-content/20',
                     )}
                   >
@@ -202,13 +290,19 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({ isOpen, books, onClose, onO
               type='button'
               className='btn btn-primary min-h-11 w-full'
               disabled={
-                sending || !books.length || !profilesLoaded || (profiles.length > 0 && !profile)
+                sending ||
+                (!revoice && !books.length) ||
+                !profilesLoaded ||
+                (profiles.length > 0 && !profile) ||
+                (!!revoice && profile === currentVoice)
               }
               onClick={() => void send()}
             >
-              {books.length === 1
-                ? _('Send to the PC')
-                : _('Send {{count}} Books to the PC', { count: books.length })}
+              {revoice
+                ? _('Voice Again with This Voice')
+                : books.length === 1
+                  ? _('Send to the PC')
+                  : _('Send {{count}} Books to the PC', { count: books.length })}
             </button>
           </>
         )}

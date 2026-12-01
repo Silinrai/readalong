@@ -1,9 +1,9 @@
-import { UPSTREAM_BOOK_ACTIONS, UPSTREAM_ONLINE } from '@/readalong/upstream';
 import clsx from 'clsx';
 import { useDndContext } from '@dnd-kit/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useSettingsStore } from '@/store/settingsStore';
+import { getActiveFileSyncBackends } from '@/services/sync/cloudSyncProvider';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLongPress } from '@/hooks/useLongPress';
 import { Menu, MenuItem } from '@tauri-apps/api/menu';
@@ -24,7 +24,6 @@ import {
   type BookContextMenuItemId,
 } from '@/app/library/utils/libraryUtils';
 import { isTauriAppPlatform } from '@/services/environment';
-import { isLocalSendEnabled } from '@/services/localsend/devicePrefs';
 import BookItem from './BookItem';
 import GroupItem from './GroupItem';
 import BookContextMenuPopup, { type BookContextMenuItem } from './BookContextMenuPopup';
@@ -262,14 +261,6 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
           handleBookUpload(book);
         },
       },
-      share: {
-        text: _('Share Book'),
-        action: async () => {
-          // Bookshelf.tsx hosts the dialog; we dispatch and let it route
-          // unauthenticated users into the login flow first.
-          eventDispatcher.dispatch('show-share-dialog', { book });
-        },
-      },
       offlineDownload: {
         text: _('Download for Offline'),
         action: async () => {
@@ -283,13 +274,6 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
           eventDispatcher.dispatch('abs-offline-remove', { book });
         },
       },
-      sendNearby: {
-        text: _('Send to Nearby Device'),
-        action: async () => {
-          // LocalSendManager hosts the device picker and resolves the file.
-          eventDispatcher.dispatch('localsend-send-books', { books: [book] });
-        },
-      },
       delete: {
         text: _('Delete'),
         action: async () => {
@@ -299,11 +283,10 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
     };
     return (
       getBookContextMenuItemIds(book, {
-        localSend: isTauriAppPlatform() && isLocalSendEnabled(),
         absOffline: isTauriAppPlatform(),
       })
-        // Readalong: no upstream account, so no upload or public share link.
-        .filter((id) => UPSTREAM_ONLINE || !UPSTREAM_BOOK_ACTIONS.has(id))
+        // Uploading a book needs Google Drive.
+        .filter((id) => id !== 'upload' || getActiveFileSyncBackends(settings).length > 0)
         .map((id) => itemOptions[id])
     );
   };
@@ -486,7 +469,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
             'sm:hover:bg-base-300/50 flex h-full flex-col px-0 py-2 sm:rounded-md sm:px-4 sm:py-4',
           mode === 'list' && 'border-base-300 flex flex-col border-b py-2',
           appService?.isMobileApp && 'no-context-menu',
-          pressing && mode === 'grid' ? 'not-eink:scale-95' : 'scale-100',
+          pressing && mode === 'grid' ? 'scale-95' : 'scale-100',
         )}
         role='button'
         ref={itemRef}
@@ -544,7 +527,6 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
               isSelectMode={isSelectMode}
               bookSelected={itemSelected}
               transferProgress={transferProgress}
-              handleBookUpload={handleBookUpload}
               handleBookDownload={handleBookDownload}
               showBookDetailsModal={showBookDetailsModal}
               showTimeRemaining={showTimeRemaining}

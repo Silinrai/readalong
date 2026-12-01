@@ -86,7 +86,7 @@ export const buildTOCDisplayItems = <T extends TOCListItem>(
 // The list (TOCView) holds keyboard focus and marks the focused row with
 // aria-activedescendant; the row shows the ring while the list is focused.
 const FOCUS_RING =
-  'group-focus-visible:ring-2 group-focus-visible:ring-inset group-focus-visible:ring-base-content/15 eink:group-focus-visible:ring-base-content';
+  'group-focus-visible:ring-2 group-focus-visible:ring-inset group-focus-visible:ring-base-content/15';
 
 const TOCItemView = React.memo<{
   id?: string;
@@ -196,7 +196,7 @@ const TOCItemView = React.memo<{
               className={clsx(
                 'h-3.5 w-3.5',
                 isActive ? 'text-base-content/80' : 'text-base-content/45',
-                'eink:text-base-content',
+                '',
               )}
             />
           </span>
@@ -307,7 +307,7 @@ export const CurrentPositionRow: React.FC<{
         onClick={onClick ? handleClick : undefined}
         className={clsx(
           'flex w-full items-center rounded-md py-4 sm:py-2',
-          'text-bold-in-eink sm:bg-base-300/65 sm:text-base-content text-blue-500',
+          'sm:bg-base-300/65 sm:text-base-content text-blue-500',
           onClick && 'cursor-pointer sm:hover:bg-base-300/75',
           isFocused && FOCUS_RING,
         )}

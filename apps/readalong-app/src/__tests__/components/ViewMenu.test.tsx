@@ -5,16 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ViewMenu from '@/app/reader/components/ViewMenu';
 
-// These tests cover the upstream features Readalong hides from its screens
-// (readalong/features.ts); run them with those features shown.
-vi.mock('@/readalong/features', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/features')>()),
-  SHOW_TRANSLATION: true,
-  SHOW_WEB_IMPORTS: true,
-  SHOW_INTEGRATIONS: true,
-  SHOW_DESKTOP_CONTROLS: true,
-}));
-
 const mockView = {
   book: { dir: undefined as string | undefined },
   renderer: {
@@ -301,13 +291,6 @@ describe('ViewMenu gapless scrolling (#7219)', () => {
   });
 });
 
-// Menu rows and separators in document order: 'hr' for a separator, else the
-// row's label (shortcut hints stripped).
-const menuSequence = () =>
-  Array.from(document.querySelectorAll('hr, [role="menuitem"], [role="none"]')).map((el) =>
-    el.tagName === 'HR' ? 'hr' : (el.textContent ?? '').replace(/Shift\+\w$/, '').trim(),
-  );
-
 describe('ViewMenu layout', () => {
   beforeEach(() => {
     currentViewSettings.scrolled = false;
@@ -346,20 +329,6 @@ describe('ViewMenu layout', () => {
 
     const separateCoverButton = screen.getByText('Separate Cover Page').closest('button');
     expect(separateCoverButton?.disabled).toBe(true);
-  });
-
-  it('groups the image colour toggles after Auto Scroll and Webtoon Mode on its own above sync', () => {
-    render(<ViewMenu bookKey='book-1' />);
-    const seq = menuSequence();
-    const autoScroll = seq.indexOf('Auto Scroll');
-    expect(seq.slice(autoScroll, autoScroll + 5)).toEqual([
-      'Auto Scroll',
-      'Apply Theme Colors',
-      'hr',
-      'Webtoon Mode',
-      'hr',
-    ]);
-    expect(seq[autoScroll + 5]).toBe('Sign in to Sync');
   });
 });
 

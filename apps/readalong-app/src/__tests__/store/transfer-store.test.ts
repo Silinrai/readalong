@@ -23,7 +23,7 @@ beforeEach(() => {
 describe('provider file history', () => {
   test('file log entries cannot be retried or consume queue slots', () => {
     const store = useTransferStore.getState();
-    const id = store.addFileTransfer('s3', '/Readalong/library.json', 'download');
+    const id = store.addFileTransfer('gdrive', '/Readalong/library.json', 'download');
     expect(store.getPendingTransfers()).toEqual([]);
     expect(store.getActiveTransfers()).toEqual([]);
     store.setTransferStatus(id, 'failed', 'Offline');
@@ -35,12 +35,12 @@ describe('provider file history', () => {
   test('bounds completed file history while retaining active files and queued jobs', () => {
     const store = useTransferStore.getState();
     const queued = store.addTransfer('hash', 'Book', 'download');
-    const active = store.addFileTransfer('s3', '/Readalong/active.json', 'download');
+    const active = store.addFileTransfer('gdrive', '/Readalong/active.json', 'download');
     for (let i = 0; i < 510; i++) {
-      const id = store.addFileTransfer('s3', `/Readalong/${i}.json`, 'upload');
+      const id = store.addFileTransfer('gdrive', `/Readalong/${i}.json`, 'upload');
       store.setTransferStatus(id, 'completed');
     }
-    store.addFileTransfer('s3', '/Readalong/latest.json', 'download');
+    store.addFileTransfer('gdrive', '/Readalong/latest.json', 'download');
     const transfers = useTransferStore.getState().transfers;
     expect(Object.values(transfers).filter((row) => row.status === 'completed')).toHaveLength(500);
     expect(transfers[queued]?.status).toBe('pending');
@@ -49,7 +49,7 @@ describe('provider file history', () => {
 
   test('restores interrupted file activity as cancelled history, never pending work', () => {
     const store = useTransferStore.getState();
-    const id = store.addFileTransfer('s3', '/Readalong/library.json', 'upload');
+    const id = store.addFileTransfer('gdrive', '/Readalong/library.json', 'upload');
     store.restoreTransfers(useTransferStore.getState().transfers, false);
     expect(useTransferStore.getState().transfers[id]).toMatchObject({ status: 'cancelled' });
     expect(store.getPendingTransfers()).toEqual([]);

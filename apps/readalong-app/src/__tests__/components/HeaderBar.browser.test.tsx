@@ -113,7 +113,6 @@ const renderHeader = () =>
           showDoubleBorder={false}
           isScrolled={false}
           isVertical={false}
-          isEink={false}
           horizontalGap={5}
           contentInsets={insets}
           gridInsets={insets}

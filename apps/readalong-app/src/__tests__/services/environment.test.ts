@@ -107,50 +107,8 @@ describe('environment', () => {
   });
 
   // ── getBaseUrl ─────────────────────────────────────────────────
-  describe('getBaseUrl', () => {
-    test('returns runtime-configured apiBaseUrl when set', async () => {
-      window.__READALONG_RUNTIME_CONFIG = {
-        apiBaseUrl: 'https://runtime-api.example.com',
-      };
-      env['NEXT_PUBLIC_API_BASE_URL'] = 'https://custom-api.example.com';
-      const { getBaseUrl } = await import('@/services/environment');
-      expect(getBaseUrl()).toBe('https://runtime-api.example.com');
-    });
-
-    test('returns API_BASE_URL when set', async () => {
-      env['API_BASE_URL'] = 'https://runtime-api.example.com';
-      delete env['NEXT_PUBLIC_API_BASE_URL'];
-      const { getBaseUrl } = await import('@/services/environment');
-      expect(getBaseUrl()).toBe('https://runtime-api.example.com');
-    });
-
-    test('returns NEXT_PUBLIC_API_BASE_URL when set', async () => {
-      env['NEXT_PUBLIC_API_BASE_URL'] = 'https://custom-api.example.com';
-      const { getBaseUrl } = await import('@/services/environment');
-      expect(getBaseUrl()).toBe('https://custom-api.example.com');
-    });
-
-    test('falls back to READALONG_WEB_BASE_URL when env var not set', async () => {
-      delete env['NEXT_PUBLIC_API_BASE_URL'];
-      const { getBaseUrl } = await import('@/services/environment');
-      expect(getBaseUrl()).toBe('https://web.readalong.invalid');
-    });
-  });
 
   // ── getNodeBaseUrl ─────────────────────────────────────────────
-  describe('getNodeBaseUrl', () => {
-    test('returns NEXT_PUBLIC_NODE_BASE_URL when set', async () => {
-      env['NEXT_PUBLIC_NODE_BASE_URL'] = 'https://custom-node.example.com';
-      const { getNodeBaseUrl } = await import('@/services/environment');
-      expect(getNodeBaseUrl()).toBe('https://custom-node.example.com');
-    });
-
-    test('falls back to READALONG_NODE_BASE_URL when env var not set', async () => {
-      delete env['NEXT_PUBLIC_NODE_BASE_URL'];
-      const { getNodeBaseUrl } = await import('@/services/environment');
-      expect(getNodeBaseUrl()).toBe('https://node.readalong.invalid');
-    });
-  });
 
   // ── isMacPlatform ──────────────────────────────────────────────
   describe('isMacPlatform', () => {
@@ -207,69 +165,10 @@ describe('environment', () => {
   });
 
   // ── getAPIBaseUrl ──────────────────────────────────────────────
-  describe('getAPIBaseUrl', () => {
-    test('returns /api in web development mode', async () => {
-      env['NODE_ENV'] = 'development';
-      env['NEXT_PUBLIC_APP_PLATFORM'] = 'web';
-      const { getAPIBaseUrl } = await import('@/services/environment');
-      expect(getAPIBaseUrl()).toBe('/api');
-    });
-
-    test('returns full URL in production', async () => {
-      env['NODE_ENV'] = 'production';
-      env['NEXT_PUBLIC_APP_PLATFORM'] = 'web';
-      delete env['NEXT_PUBLIC_API_BASE_URL'];
-      const { getAPIBaseUrl } = await import('@/services/environment');
-      expect(getAPIBaseUrl()).toBe('https://web.readalong.invalid/api');
-    });
-
-    test('returns full URL for tauri platform even in development', async () => {
-      env['NODE_ENV'] = 'development';
-      env['NEXT_PUBLIC_APP_PLATFORM'] = 'tauri';
-      delete env['NEXT_PUBLIC_API_BASE_URL'];
-      const { getAPIBaseUrl } = await import('@/services/environment');
-      expect(getAPIBaseUrl()).toBe('https://web.readalong.invalid/api');
-    });
-  });
 
   // ── getReadalongVoiceAPIBaseUrl ──────────────────────────────────
-  describe('getReadalongVoiceAPIBaseUrl', () => {
-    test('uses the production Web API even in web development mode', async () => {
-      env['NODE_ENV'] = 'development';
-      env['NEXT_PUBLIC_APP_PLATFORM'] = 'web';
-      delete env['NEXT_PUBLIC_API_BASE_URL'];
-      const { getReadalongVoiceAPIBaseUrl: getReadalongVoiceAPIBaseUrl } = await import(
-        '@/services/environment'
-      );
-      expect(getReadalongVoiceAPIBaseUrl()).toBe('https://web.readalong.invalid/api');
-    });
-  });
 
   // ── getNodeAPIBaseUrl ──────────────────────────────────────────
-  describe('getNodeAPIBaseUrl', () => {
-    test('returns /api in web development mode', async () => {
-      env['NODE_ENV'] = 'development';
-      env['NEXT_PUBLIC_APP_PLATFORM'] = 'web';
-      const { getNodeAPIBaseUrl } = await import('@/services/environment');
-      expect(getNodeAPIBaseUrl()).toBe('/api');
-    });
-
-    test('returns full node URL in production', async () => {
-      env['NODE_ENV'] = 'production';
-      env['NEXT_PUBLIC_APP_PLATFORM'] = 'web';
-      delete env['NEXT_PUBLIC_NODE_BASE_URL'];
-      const { getNodeAPIBaseUrl } = await import('@/services/environment');
-      expect(getNodeAPIBaseUrl()).toBe('https://node.readalong.invalid/api');
-    });
-
-    test('returns full node URL for tauri platform even in development', async () => {
-      env['NODE_ENV'] = 'development';
-      env['NEXT_PUBLIC_APP_PLATFORM'] = 'tauri';
-      delete env['NEXT_PUBLIC_NODE_BASE_URL'];
-      const { getNodeAPIBaseUrl } = await import('@/services/environment');
-      expect(getNodeAPIBaseUrl()).toBe('https://node.readalong.invalid/api');
-    });
-  });
 
   // ── environmentConfig default export ───────────────────────────
   describe('environmentConfig', () => {

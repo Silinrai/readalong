@@ -24,7 +24,7 @@ const AnkiAudioPanel: React.FC<AnkiAudioPanelProps> = ({ onAnswer }) => {
           "Each card can read its word aloud with your device's text-to-speech. Readalong adds new fields to its note type and fills them on the cards it already added.",
         )}
       </p>
-      <p className='not-eink:opacity-60 text-xs'>
+      <p className='opacity-60 text-xs'>
         {_(
           "Sync AnkiDroid with AnkiWeb before you continue. After this change, AnkiDroid's next sync asks to upload or download the whole collection: choose Upload.",
         )}

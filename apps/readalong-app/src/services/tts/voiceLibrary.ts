@@ -5,10 +5,9 @@ import {
   CUSTOM_TTS_PROVIDER_ID,
   OpenAICompatibleSpeechProvider,
 } from './providers/openaiCompatible';
-import { ReadalongVoiceProvider as ReadalongVoiceProvider } from './providers/readalong';
 import { MULTILINGUAL_LANG, type TTSVoice, type TTSVoicesGroup } from './types';
 import { groupProviderVoices as group } from './voiceGroups';
-import { getNativeClient, READALONG_TTS_ENGINE as READALONG_TTS_ENGINE } from './voicePreview';
+import { getNativeClient } from './voicePreview';
 import { WebSpeechClient } from './WebSpeechClient';
 
 // Every voice this device can read with, for choosing a language's default
@@ -32,16 +31,14 @@ export const loadVoiceLibrary = async ({
   customAllowed: boolean;
 }): Promise<VoiceLibrary> => {
   const edge = new EdgeSpeechProvider();
-  const readalong = new ReadalongVoiceProvider();
   const custom = new OpenAICompatibleSpeechProvider(customServices, async () => customAllowed);
   const web = new WebSpeechClient();
   const native =
     appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp
       ? getNativeClient()
       : null;
-  const [edgeVoices, readalongVoices, customVoices] = await Promise.all([
+  const [edgeVoices, customVoices] = await Promise.all([
     edge.getAllVoices(),
-    readalong.getAllVoices().catch(() => [] as TTSVoice[]),
     custom.getAllVoices().catch(() => [] as TTSVoice[]),
     web.init(),
     native && !native.initialized ? native.init().catch(() => false) : null,
@@ -51,7 +48,7 @@ export const loadVoiceLibrary = async ({
     ...(native?.initialized ? await native.getAllVoices() : []),
   ];
   const languages = new Set(
-    [...customVoices, ...readalongVoices, ...edgeVoices, ...systemVoices]
+    [...customVoices, ...edgeVoices, ...systemVoices]
       .map((voice) => voice.lang.split('-')[0]!.toLowerCase())
       .filter((lang) => lang && lang !== MULTILINGUAL_LANG),
   );
@@ -60,7 +57,6 @@ export const loadVoiceLibrary = async ({
     getVoices: async (lang) =>
       [
         ...group(custom, CUSTOM_TTS_PROVIDER_ID, customVoices, lang, false),
-        ...group(readalong, READALONG_TTS_ENGINE, readalongVoices, lang, false),
         ...group(edge, edge.id, edgeVoices, lang, false),
         ...(native?.initialized ? await native.getVoices(lang) : []),
         ...(await web.getVoices(lang)),

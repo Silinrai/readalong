@@ -19,8 +19,6 @@ import { BUILTIN_PROVIDER_IDS } from '@/services/dictionaries/types';
 import type { DictionarySettings, ImportedDictionary } from '@/services/dictionaries/types';
 import { useSettingsStore } from '@/store/settingsStore';
 import { eventDispatcher } from '@/utils/event';
-import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
-import type { CustomTranslator } from '@/types/translation';
 
 // Per-test platform control. `isSystemDictionaryEnabled` (real, from the
 // registry) reads `isSystemDictionarySupported`, so toggling these flips both
@@ -120,7 +118,6 @@ beforeEach(() => {
   platform.android = false;
   mocks.getLookupApps.mockReset().mockResolvedValue([]);
   mocks.setLookupApp.mockReset().mockResolvedValue(true);
-  useCustomTranslatorStore.setState({ translators: [], loaded: true });
   mocks.importDictionaries.mockReset();
   mocks.selectFiles.mockReset();
   mocks.getAppService.mockReset();
@@ -464,134 +461,5 @@ describe('CustomDictionaries — auto-play pronunciation (#6265)', () => {
 
     expect(useCustomDictionaryStore.getState().settings.autoPlayPronunciation).toBe(true);
     expect(saveCustomDictionaries).toHaveBeenCalled();
-  });
-});
-
-describe('CustomDictionaries — context dictionary (#5544)', () => {
-  const llm = (id: string): CustomTranslator => ({
-    id,
-    type: 'openai-compatible',
-    name: `LLM ${id}`,
-    addedAt: 1,
-    updatedAt: 1,
-  });
-  const contextSettings: DictionarySettings = {
-    providerOrder: [BUILTIN_PROVIDER_IDS.context],
-    providerEnabled: { [BUILTIN_PROVIDER_IDS.context]: false },
-    webSearches: [],
-  };
-
-  it('cannot be enabled until an OpenAI-compatible translator exists', () => {
-    seedSettings(contextSettings);
-    const { container } = render(<CustomDictionaries onBack={() => {}} />);
-    expect(screen.getByText('Context Dictionary')).toBeTruthy();
-    expect(screen.queryByText('AI')).toBeNull();
-    expect(getToggles(container)[0]!.disabled).toBe(true);
-    expect(screen.getByText(/Add an OpenAI-compatible translator/)).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'AI Translator' })).toBeNull();
-  });
-
-  it('cannot be enabled without premium, and says so with a Premium badge', () => {
-    platform.premium = false;
-    useCustomTranslatorStore.setState({ translators: [llm('a')], loaded: true });
-    seedSettings(contextSettings);
-    const { container } = render(<CustomDictionaries onBack={() => {}} />);
-    expect(getToggles(container)[0]!.disabled).toBe(true);
-    expect(screen.getByText('Premium', { exact: true })).toBeTruthy();
-    expect(screen.queryByText('Requires Readalong Premium.')).toBeNull();
-  });
-
-  it('saves custom dictionary instructions and an output limit independently of translation', async () => {
-    useCustomTranslatorStore.setState({ translators: [llm('a')], prompts: [], loaded: true });
-    seedSettings(contextSettings);
-    const saveCustomDictionaries = vi.fn().mockResolvedValue(undefined);
-    useCustomDictionaryStore.setState({ saveCustomDictionaries });
-    render(<CustomDictionaries onBack={() => {}} />);
-
-    fireEvent.change(screen.getByRole('combobox', { name: 'Prompt' }), {
-      target: { value: 'custom' },
-    });
-    const instructions = screen.getByRole('textbox', { name: 'Dictionary Instructions' });
-    fireEvent.change(instructions, {
-      target: { value: 'Explain the historical slang. Skip synonyms.' },
-    });
-    fireEvent.blur(instructions);
-    const tokens = screen.getByRole('spinbutton', { name: 'Maximum Output Tokens' });
-    fireEvent.change(tokens, { target: { value: '4096' } });
-    fireEvent.blur(tokens);
-
-    await waitFor(() => expect(saveCustomDictionaries).toHaveBeenCalled());
-    expect(useCustomDictionaryStore.getState().settings).toMatchObject({
-      contextPromptId: 'custom',
-      contextSystemPrompt: 'Explain the historical slang. Skip synonyms.',
-      contextMaxOutputTokens: 4096,
-    });
-    expect(useCustomTranslatorStore.getState().translators[0]).toEqual(llm('a'));
-  });
-
-  it.each(['instructions', 'tokens'])('persists %s when dismissed without blurring', (field) => {
-    useCustomTranslatorStore.setState({ translators: [llm('a')], prompts: [], loaded: true });
-    seedSettings({ ...contextSettings, contextPromptId: 'custom' });
-    let persisted: DictionarySettings | undefined;
-    useCustomDictionaryStore.setState({
-      saveCustomDictionaries: async () => {
-        persisted = { ...useCustomDictionaryStore.getState().settings };
-      },
-    });
-    const { unmount } = render(<CustomDictionaries onBack={() => {}} />);
-    const input =
-      field === 'instructions'
-        ? screen.getByRole('textbox', { name: 'Dictionary Instructions' })
-        : screen.getByRole('spinbutton', { name: 'Maximum Output Tokens' });
-    input.focus();
-    fireEvent.change(input, {
-      target: { value: field === 'instructions' ? 'Explain the era.' : '4096' },
-    });
-    unmount();
-
-    expect(persisted).toMatchObject(
-      field === 'instructions'
-        ? { contextSystemPrompt: 'Explain the era.' }
-        : { contextMaxOutputTokens: 4096 },
-    );
-  });
-
-  it('offers saved prompts and falls back to the built-in prompt after deletion', () => {
-    useCustomTranslatorStore.setState({
-      translators: [llm('a')],
-      prompts: [
-        {
-          id: 'history',
-          name: 'Historical context',
-          systemPrompt: 'Explain the era.',
-          addedAt: 1,
-          updatedAt: 1,
-        },
-      ],
-      loaded: true,
-    });
-    seedSettings({ ...contextSettings, contextPromptId: 'history' });
-    render(<CustomDictionaries onBack={() => {}} />);
-    expect((screen.getByRole('combobox', { name: 'Prompt' }) as HTMLSelectElement).value).toBe(
-      'history',
-    );
-    act(() => useCustomTranslatorStore.setState({ prompts: [] }));
-    expect((screen.getByRole('combobox', { name: 'Prompt' }) as HTMLSelectElement).value).toBe(
-      'default',
-    );
-  });
-
-  it('lets the user pick which translator answers', async () => {
-    useCustomTranslatorStore.setState({ translators: [llm('a'), llm('b')], loaded: true });
-    seedSettings(contextSettings);
-    const { container } = render(<CustomDictionaries onBack={() => {}} />);
-    expect(getToggles(container)[0]!.disabled).toBe(false);
-
-    const select = screen.getByRole('combobox', { name: 'AI Translator' }) as HTMLSelectElement;
-    expect(select.value).toBe('a');
-    await act(async () => {
-      fireEvent.change(select, { target: { value: 'b' } });
-    });
-    expect(useCustomDictionaryStore.getState().settings.contextTranslatorId).toBe('b');
   });
 });

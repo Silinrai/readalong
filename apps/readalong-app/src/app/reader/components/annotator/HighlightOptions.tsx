@@ -4,7 +4,6 @@ import { FaCheck } from 'react-icons/fa';
 import { MdLibraryAddCheck } from 'react-icons/md';
 import { DEFAULT_HIGHLIGHT_COLORS, HighlightColor, HighlightStyle } from '@/types/book';
 import { useEnv } from '@/context/EnvContext';
-import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
@@ -55,13 +54,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const { settings } = useSettingsStore();
-  const { isDarkMode } = useThemeStore();
   const globalReadSettings = settings.globalReadSettings;
-  const isEink = settings.globalViewSettings.isEink;
-  const isColorEink = settings.globalViewSettings.isColorEink;
-  const isBwEink = isEink && !isColorEink;
-  const einkBgColor = isDarkMode ? '#000000' : '#ffffff';
-  const einkFgColor = isDarkMode ? '#ffffff' : '#000000';
   const customColors = globalReadSettings.customHighlightColors;
   const userColors = globalReadSettings.userHighlightColors ?? [];
   const allColors: HighlightColor[] = [
@@ -259,11 +252,9 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
             aria-label={_('Select {{style}} style', { style: _(style) })}
             onClick={() => handleSelectStyle(style)}
             className={clsx(
-              'eink-bordered not-eink:shadow-xs flex items-center justify-center rounded-full p-0',
+              'shadow-xs flex items-center justify-center rounded-full p-0',
               'bg-base-300 theme-dark:bg-base-100',
-              selectedStyle === style
-                ? 'border-current border-2'
-                : 'not-eink:border-base-content/20 border',
+              selectedStyle === style ? 'border-current border-2' : 'border-base-content/20 border',
             )}
             style={{ width: size30, height: size30, minHeight: size30 }}
           >
@@ -277,8 +268,8 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
                 // light tones, so dark ink stays legible on every color. B&W
                 // e-ink has no color to show.
                 ...(style === 'highlight' && {
-                  backgroundColor: isBwEink ? einkFgColor : resolveStyleColor(style),
-                  color: isBwEink ? einkBgColor : '#1f2937',
+                  backgroundColor: resolveStyleColor(style),
+                  color: '#1f2937',
                 }),
                 // Only the rule carries the color, like the overlayer, which
                 // strokes the line in the annotation color over untouched text.
@@ -286,7 +277,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
                   textDecoration: 'underline',
                   textDecorationThickness: '2px',
                   textUnderlineOffset: style === 'squiggly' ? '2px' : '2px',
-                  textDecorationColor: isBwEink ? einkFgColor : resolveStyleColor(style),
+                  textDecorationColor: resolveStyleColor(style),
                 }),
                 ...(style === 'squiggly' && { textDecorationStyle: 'wavy' }),
               }}
@@ -324,12 +315,10 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
           title={_('Apply to every occurrence in the book')}
           onClick={() => onToggleGlobal?.()}
           className={clsx(
-            'not-eink:border-base-content/20 eink-bordered not-eink:shadow-xs flex shrink-0 items-center justify-center rounded-full border p-0 transition-colors',
+            'border-base-content/20 shadow-xs flex shrink-0 items-center justify-center rounded-full border p-0 transition-colors',
             'bg-base-300 theme-dark:bg-base-100',
             // E-ink flattens the icon ink, so the active state inverts the chip.
-            globalToggleActive
-              ? 'not-eink:text-primary eink-contrast'
-              : 'not-eink:text-base-content/80 hover:not-eink:text-base-content',
+            globalToggleActive ? 'text-primary' : 'text-base-content/80 hover:text-base-content',
           )}
           style={{ width: size30, height: size30 }}
         >
@@ -341,7 +330,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
         ref={colorStripRef}
         {...stripPointerHandlers}
         className={clsx(
-          'not-eink:border-base-content/20 eink-bordered not-eink:shadow-xs flex items-center rounded-3xl border',
+          'border-base-content/20 shadow-xs flex items-center rounded-3xl border',
           'bg-base-300 theme-dark:bg-base-100',
           isVertical ? 'flex-col overflow-y-auto' : 'flex-row overflow-x-auto',
           !isVertical && 'cursor-grab',
@@ -352,12 +341,12 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
           ...(isVertical
             ? {
                 width: size30,
-                minHeight: isBwEink ? undefined : colorStripMinLength,
+                minHeight: colorStripMinLength,
                 paddingBlock: size8,
               }
             : {
                 height: size30,
-                minWidth: isBwEink ? undefined : colorStripMinLength,
+                minWidth: colorStripMinLength,
                 paddingInline: size8,
               }),
           scrollbarWidth: 'none',
@@ -366,50 +355,47 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
           userSelect: isDraggingColorStrip ? 'none' : undefined,
         }}
       >
-        {allColors
-          .filter((c) => (isBwEink ? selectedColor === c : true))
-          .map((color) => {
-            const label = resolveHighlightLabel(color);
-            const swatchColor = customColors[color] || color;
-            return (
-              <div key={color} className='relative flex shrink-0 items-center justify-center'>
-                {previewColor === color && (
-                  <div
-                    className='eink-bordered pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-gray-800 px-2 py-0.5 text-[10px] text-white'
-                    style={{ maxWidth: 120 }}
-                  >
-                    {label}
-                  </div>
-                )}
-                <button
-                  aria-label={_('Select {{color}} color', { color: label })}
-                  title={label}
-                  onClick={() => handleColorClick(color)}
-                  onPointerDown={(event) => handleColorPointerDown(event, color)}
-                  onPointerUp={handleColorPointerEnd}
-                  onPointerLeave={handleColorPointerEnd}
-                  onPointerCancel={handleColorPointerEnd}
-                  style={{
-                    width: size16,
-                    height: size16,
-                    backgroundColor: isBwEink ? einkFgColor : swatchColor,
-                  }}
-                  className='flex items-center justify-center rounded-full p-0'
+        {allColors.map((color) => {
+          const label = resolveHighlightLabel(color);
+          const swatchColor = customColors[color] || color;
+          return (
+            <div key={color} className='relative flex shrink-0 items-center justify-center'>
+              {previewColor === color && (
+                <div
+                  className='pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-gray-800 px-2 py-0.5 text-[10px] text-white'
+                  style={{ maxWidth: 120 }}
                 >
-                  {selectedColor === color && (
-                    <FaCheck
-                      size={size10}
-                      // Same reason as the marker glyph: on B&W e-ink the dot
-                      // is a base-content disc, so the check sets its own
-                      // contrasting ink and must not be flattened back.
-                      className={clsx(!isBwEink && 'text-base-content')}
-                      style={isBwEink ? { color: einkBgColor } : undefined}
-                    />
-                  )}
-                </button>
-              </div>
-            );
-          })}
+                  {label}
+                </div>
+              )}
+              <button
+                aria-label={_('Select {{color}} color', { color: label })}
+                title={label}
+                onClick={() => handleColorClick(color)}
+                onPointerDown={(event) => handleColorPointerDown(event, color)}
+                onPointerUp={handleColorPointerEnd}
+                onPointerLeave={handleColorPointerEnd}
+                onPointerCancel={handleColorPointerEnd}
+                style={{
+                  width: size16,
+                  height: size16,
+                  backgroundColor: swatchColor,
+                }}
+                className='flex items-center justify-center rounded-full p-0'
+              >
+                {selectedColor === color && (
+                  <FaCheck
+                    size={size10}
+                    // Same reason as the marker glyph: on B&W e-ink the dot
+                    // is a base-content disc, so the check sets its own
+                    // contrasting ink and must not be flattened back.
+                    className={clsx('text-base-content')}
+                  />
+                )}
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

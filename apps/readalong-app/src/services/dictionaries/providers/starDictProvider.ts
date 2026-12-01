@@ -64,7 +64,7 @@ const renderEntry = (
   if (type === 't') {
     const em = document.createElement('em');
     em.textContent = text;
-    em.className = 'mt-2 block text-sm italic not-eink:opacity-85';
+    em.className = 'mt-2 block text-sm italic opacity-85';
     container.appendChild(em);
     return;
   }

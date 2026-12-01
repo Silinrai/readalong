@@ -5,16 +5,11 @@ import { getOverlayerBlendMode } from '@/utils/style';
 
 describe('getOverlayerBlendMode', () => {
   it('multiplies onto a light page so the band darkens the paper', () => {
-    expect(getOverlayerBlendMode({ isDarkMode: false, isBwEink: false })).toBe('multiply');
+    expect(getOverlayerBlendMode({ isDarkMode: false })).toBe('multiply');
   });
 
   it('screens onto a dark reflowable page so the band lightens the ink', () => {
-    expect(getOverlayerBlendMode({ isDarkMode: true, isBwEink: false })).toBe('screen');
-  });
-
-  it('masks with difference on B&W e-ink in either theme', () => {
-    expect(getOverlayerBlendMode({ isDarkMode: false, isBwEink: true })).toBe('difference');
-    expect(getOverlayerBlendMode({ isDarkMode: true, isBwEink: true })).toBe('difference');
+    expect(getOverlayerBlendMode({ isDarkMode: true })).toBe('screen');
   });
 
   // #5790 / #5930 / #5943: a PDF keeps the book's own white bitmap in dark mode
@@ -24,7 +19,6 @@ describe('getOverlayerBlendMode', () => {
     expect(
       getOverlayerBlendMode({
         isDarkMode: true,
-        isBwEink: false,
         isFixedLayout: true,
         format: 'PDF',
       }),
@@ -35,7 +29,6 @@ describe('getOverlayerBlendMode', () => {
     expect(
       getOverlayerBlendMode({
         isDarkMode: true,
-        isBwEink: false,
         isFixedLayout: true,
         format: 'PDF',
         invertImgColorInDark: true,
@@ -47,7 +40,6 @@ describe('getOverlayerBlendMode', () => {
     expect(
       getOverlayerBlendMode({
         isDarkMode: true,
-        isBwEink: false,
         isFixedLayout: true,
         format: 'PDF',
         applyThemeToPDF: true,
@@ -59,7 +51,6 @@ describe('getOverlayerBlendMode', () => {
     expect(
       getOverlayerBlendMode({
         isDarkMode: true,
-        isBwEink: false,
         isFixedLayout: true,
         format: 'CBZ',
         applyThemeToPDF: true,
@@ -71,7 +62,6 @@ describe('getOverlayerBlendMode', () => {
     expect(
       getOverlayerBlendMode({
         isDarkMode: false,
-        isBwEink: false,
         isFixedLayout: true,
         format: 'PDF',
         invertImgColorInDark: true,

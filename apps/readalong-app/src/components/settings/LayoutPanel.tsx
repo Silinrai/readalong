@@ -1,22 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { MdOutlineAutoMode, MdOutlineScreenRotation } from 'react-icons/md';
-import { MdOutlineTextRotationNone, MdTextRotateVertical } from 'react-icons/md';
+import { MdOutlineScreenRotation } from 'react-icons/md';
 import { IoPhoneLandscapeOutline, IoPhonePortraitOutline } from 'react-icons/io5';
-import { TbTextDirectionRtl } from 'react-icons/tb';
 
 import { useEnv } from '@/context/EnvContext';
+import { getBookLangCode } from '@/utils/book';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
-import { isCJKEnv } from '@/utils/misc';
-import { getStyles } from '@/utils/style';
 import { getMaxInlineSize } from '@/utils/config';
 import { lockScreenOrientation } from '@/utils/bridge';
 import { saveViewSettings } from '@/helpers/settings';
-import { getBookDirFromWritingMode, getBookLangCode } from '@/utils/book';
-import { MIGHT_BE_RTL_LANGS } from '@/services/constants';
 import { isHexColor } from '@/app/reader/utils/headerFooterStyle';
 import { SettingsPanelPanelProp } from './SettingsDialog';
 import {
@@ -28,7 +23,6 @@ import {
 } from './primitives';
 import NumberInput from './NumberInput';
 import ColorInput from './theme/ColorInput';
-import { SHOW_TRANSLATION } from '@/readalong/features';
 import { getRelayoutQueue } from '@/readalong/useLiveRelayout';
 import { Toggle } from '../primitives/toggle';
 
@@ -37,7 +31,7 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   const { envConfig, appService } = useEnv();
   const { settings } = useSettingsStore();
   const { getView, getViewSettings, getGridInsets } = useReaderStore();
-  const { setViewSettings, recreateViewer } = useReaderStore();
+  const { setViewSettings } = useReaderStore();
   const { getBookData } = useBookDataStore();
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
 
@@ -71,7 +65,7 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   const [maxColumnCount, setMaxColumnCount] = useState(viewSettings.maxColumnCount);
   const [maxInlineSize, setMaxInlineSize] = useState(viewSettings.maxInlineSize);
   const [maxBlockSize, setMaxBlockSize] = useState(viewSettings.maxBlockSize);
-  const [writingMode, setWritingMode] = useState(viewSettings.writingMode);
+  const writingMode = viewSettings.writingMode;
   const [overrideLayout, setOverrideLayout] = useState(viewSettings.overrideLayout);
   const [useBookLayout, setUseBookLayout] = useState(viewSettings.useBookLayout);
   const [doubleBorder, setDoubleBorder] = useState(viewSettings.doubleBorder);
@@ -391,32 +385,6 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   }, [maxBlockSize]);
 
   useEffect(() => {
-    if (writingMode === viewSettings.writingMode) return;
-    // global settings are not supported for writing mode
-    const prevWritingMode = viewSettings.writingMode;
-    if (writingMode.includes('vertical')) {
-      viewSettings.vertical = true;
-    } else {
-      viewSettings.vertical = false;
-    }
-    saveViewSettings(envConfig, bookKey, 'writingMode', writingMode, true).then(() => {
-      if (view) {
-        const newViewSettings = getViewSettings(bookKey)!;
-        view.renderer.setStyles?.(getStyles(newViewSettings));
-        view.book.dir = getBookDirFromWritingMode(writingMode);
-      }
-      if (
-        prevWritingMode !== writingMode &&
-        (['horizontal-rl', 'vertical-rl'].includes(writingMode) ||
-          ['horizontal-rl', 'vertical-rl'].includes(prevWritingMode))
-      ) {
-        recreateViewer(envConfig, bookKey);
-      }
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [writingMode]);
-
-  useEffect(() => {
     if (overrideLayout === viewSettings.overrideLayout) return;
     saveViewSettings(envConfig, bookKey, 'overrideLayout', overrideLayout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -598,7 +566,6 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   }, [screenOrientation]);
 
   const langCode = getBookLangCode(bookData?.bookDoc?.metadata?.language);
-  const mightBeRTLBook = MIGHT_BE_RTL_LANGS.includes(langCode) || isCJKEnv();
   const isVertical = viewSettings.vertical || writingMode.includes('vertical');
 
   return (
@@ -610,48 +577,6 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
         <SettingLabel>{_('Override Book Layout')}</SettingLabel>
         <Toggle checked={overrideLayout} onChange={() => setOverrideLayout(!overrideLayout)} />
       </div>
-      {SHOW_TRANSLATION && mightBeRTLBook && (
-        <div
-          data-setting-id='settings.layout.writingMode'
-          className='flex items-center justify-between px-4'
-        >
-          <SettingLabel>{_('Writing Mode')}</SettingLabel>
-          <div className='flex gap-4'>
-            <button
-              title={_('Default')}
-              className={`btn btn-ghost btn-circle btn-sm ${writingMode === 'auto' ? 'btn-active bg-base-300' : ''}`}
-              onClick={() => setWritingMode('auto')}
-            >
-              <MdOutlineAutoMode />
-            </button>
-
-            <button
-              title={_('Horizontal Direction')}
-              className={`btn btn-ghost btn-circle btn-sm ${writingMode === 'horizontal-tb' ? 'btn-active bg-base-300' : ''}`}
-              onClick={() => setWritingMode('horizontal-tb')}
-            >
-              <MdOutlineTextRotationNone />
-            </button>
-
-            <button
-              title={_('Vertical Direction')}
-              className={`btn btn-ghost btn-circle btn-sm ${writingMode === 'vertical-rl' ? 'btn-active bg-base-300' : ''}`}
-              onClick={() => setWritingMode('vertical-rl')}
-            >
-              <MdTextRotateVertical />
-            </button>
-
-            <button
-              title={_('RTL Direction')}
-              className={`btn btn-ghost btn-circle btn-sm ${writingMode === 'horizontal-rl' ? 'btn-active bg-base-300' : ''}`}
-              onClick={() => setWritingMode('horizontal-rl')}
-            >
-              <TbTextDirectionRtl />
-            </button>
-          </div>
-        </div>
-      )}
-
       {viewSettings.vertical && (
         <BoxedList title={_('Border Frame')} data-setting-id='settings.layout.borderFrame'>
           <SettingsSwitchRow

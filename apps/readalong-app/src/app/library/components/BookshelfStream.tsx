@@ -228,7 +228,7 @@ export const BookshelfCarousel = ({
               aria-label={direction < 0 ? _('Scroll left') : _('Scroll right')}
               onClick={() => scrollPage(direction, true)}
               style={{ top: coverCenter ?? '50%' }}
-              className={`eink:hidden bg-base-100 border-base-content/10 hover:border-base-content/30 pointer-events-none absolute -translate-y-1/2 rounded-full border p-1 opacity-0 shadow-xs transition-[opacity,border-color] duration-200 group-hover/carousel:pointer-events-auto group-hover/carousel:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 ${direction < 0 ? 'start-2' : 'end-2'}`}
+              className={`bg-base-100 border-base-content/10 hover:border-base-content/30 pointer-events-none absolute -translate-y-1/2 rounded-full border p-1 opacity-0 shadow-xs transition-[opacity,border-color] duration-200 group-hover/carousel:pointer-events-auto group-hover/carousel:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 ${direction < 0 ? 'start-2' : 'end-2'}`}
             >
               <Icon
                 size={20}
@@ -238,12 +238,12 @@ export const BookshelfCarousel = ({
           );
         })}
         {!hidePageButtons && section.items.length > columns && (
-          <div className='not-eink:hidden flex justify-end gap-2 pb-1 sm:px-4 sm:pb-3'>
+          <div className='hidden flex justify-end gap-2 pb-1 sm:px-4 sm:pb-3'>
             {[-1, 1].map((direction) => (
               <button
                 key={direction}
                 type='button'
-                className='btn btn-ghost eink-bordered min-h-11'
+                className='btn btn-ghost min-h-11'
                 aria-label={direction < 0 ? _('Previous books') : _('Next books')}
                 onClick={() => scrollPage(direction)}
               >
@@ -402,7 +402,7 @@ export default function BookshelfStream({
                     aria-hidden='true'
                     className={`transform-wrapper px-4 pt-1 sm:px-6 ${row.section.hideHeading ? 'pb-2' : 'pb-1'}`}
                   >
-                    <hr className='border-base-content/10 eink:border-base-content border-t' />
+                    <hr className='border-base-content/10 border-t' />
                   </div>
                 );
               if (row.type === 'heading')
@@ -464,13 +464,13 @@ export default function BookshelfStream({
         {pageNavigation && !hidePageButtons && (
           <nav
             aria-label={_('Pagination')}
-            className='not-eink:hidden bg-base-100 border-base-content shrink-0 border-t px-4 sm:px-6'
+            className='hidden bg-base-100 border-base-content shrink-0 border-t px-4 sm:px-6'
             style={{ paddingBottom: navigationBottomInset }}
           >
             <div className='flex justify-end gap-2 py-2'>
               <button
                 type='button'
-                className='btn btn-ghost eink-bordered min-h-11'
+                className='btn btn-ghost min-h-11'
                 aria-label={_('Previous page')}
                 disabled={start}
                 onClick={() => turnPage(-1)}
@@ -479,7 +479,7 @@ export default function BookshelfStream({
               </button>
               <button
                 type='button'
-                className='btn btn-ghost eink-bordered min-h-11'
+                className='btn btn-ghost min-h-11'
                 aria-label={_('Next page')}
                 disabled={end}
                 onClick={() => turnPage(1)}

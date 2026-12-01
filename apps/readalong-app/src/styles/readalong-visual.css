@@ -11,10 +11,6 @@
   border-radius: 1.25rem;
   background: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-200));
 }
-html[data-eink='true'] .ra-options-card {
-  background: var(--color-base-100);
-  border: 1px solid var(--color-base-content);
-}
 .ra-options-card-title {
   padding: 0 0.25rem 0.25rem;
   font-size: 0.8125rem;
@@ -119,18 +115,6 @@ html[data-eink='true'] .ra-options-card {
   background: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
-html[data-eink='true'] .ra-slider::-webkit-slider-runnable-track {
-  background: linear-gradient(
-    to right,
-    var(--color-base-content) 0 var(--ra-fill, 0%),
-    var(--color-base-100) var(--ra-fill, 0%) 100%
-  );
-  border: 1px solid var(--color-base-content);
-}
-html[data-eink='true'] .ra-slider::-webkit-slider-thumb {
-  border: 2px solid var(--color-base-content);
-  box-shadow: none;
-}
 
 .ra-step-button {
   display: inline-flex;
@@ -147,9 +131,6 @@ html[data-eink='true'] .ra-slider::-webkit-slider-thumb {
 .ra-step-button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
-}
-html[data-eink='true'] .ra-step-button {
-  color: var(--color-base-content);
 }
 
 .ra-reset-button {
@@ -185,11 +166,6 @@ html[data-eink='true'] .ra-step-button {
   border-color: var(--color-primary);
   color: var(--color-primary);
   background: color-mix(in oklab, var(--color-primary) 10%, transparent);
-}
-html[data-eink='true'] .ra-link-toggle[aria-pressed='true'] {
-  color: var(--color-base-100);
-  background: var(--color-base-content);
-  border-color: var(--color-base-content);
 }
 
 /* BarsScrim: a light shade behind the reading bars, darkest at the edges. */

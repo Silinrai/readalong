@@ -55,14 +55,6 @@ pub(crate) async fn use_background_audio<R: Runtime>(
 }
 
 #[command]
-pub(crate) async fn set_multicast_lock<R: Runtime>(
-    app: AppHandle<R>,
-    payload: MulticastLockRequest,
-) -> Result<()> {
-    app.native_bridge().set_multicast_lock(payload)
-}
-
-#[command]
 pub(crate) async fn set_selection_suppressed<R: Runtime>(
     app: AppHandle<R>,
     payload: SetSelectionSuppressedRequest,
@@ -197,6 +189,22 @@ pub(crate) async fn set_screen_brightness<R: Runtime>(
     payload: SetScreenBrightnessRequest,
 ) -> Result<SetScreenBrightnessResponse> {
     app.native_bridge().set_screen_brightness(payload)
+}
+
+#[command]
+pub(crate) async fn google_authorize<R: Runtime>(
+    app: AppHandle<R>,
+    payload: GoogleAuthorizeRequest,
+) -> Result<GoogleAuthorizeResponse> {
+    app.native_bridge().google_authorize(payload)
+}
+
+#[command]
+pub(crate) async fn google_clear_token<R: Runtime>(
+    app: AppHandle<R>,
+    payload: GoogleClearTokenRequest,
+) -> Result<()> {
+    app.native_bridge().google_clear_token(payload)
 }
 
 #[command]

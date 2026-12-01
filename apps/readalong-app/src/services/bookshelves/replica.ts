@@ -1,9 +1,9 @@
-import { hlcMax, mergeFields } from '@/libs/crdt';
 import type { BookshelfReplicaRow } from '@/types/bookshelf';
 import { z } from 'zod';
 import type { Hlc, ReplicaRow } from '@/types/replica';
 import { bookshelfIdSchema, persistedBookshelfSchema, isBuiltinBookshelf } from './definitions';
 import { bookshelfItemOrderSchema, bookshelfOrderModeSchema } from './orderRecords';
+import { hlcMax, mergeFields } from '@/libs/crdt';
 
 const timestamp = z
   .string()

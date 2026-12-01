@@ -29,7 +29,7 @@ export interface PinInputHandle {
 const PinDot = ({ filled, active }: { filled: boolean; active: boolean }) => (
   <div
     className={clsx(
-      'eink-bordered relative flex h-12 w-10 items-center justify-center rounded-lg border',
+      'relative flex h-12 w-10 items-center justify-center rounded-lg border',
       'border-base-content/20 bg-base-200/60',
       filled && 'border-base-content/40',
       active && 'border-base-content/40',

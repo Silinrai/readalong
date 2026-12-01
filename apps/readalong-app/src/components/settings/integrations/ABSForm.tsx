@@ -1,3 +1,4 @@
+import { computeAbsServerContentId } from '@/services/audiobookshelf/contentId';
 import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 import { MdCloudSync } from 'react-icons/md';
@@ -8,7 +9,6 @@ import { useABSServerStore } from '@/store/absServerStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { ABSClient } from '@/services/audiobookshelf/client';
 import { removeAbsServerBooks } from '@/services/audiobookshelf/librarySync';
-import { computeAbsServerContentId } from '@/services/sync/adapters/absServer';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import type { ABSLibrary, ABSServer } from '@/types/audiobookshelf';
 import type { AppService } from '@/types/system';
@@ -168,7 +168,7 @@ const ABSForm: React.FC<ABSFormProps> = ({ onBack }) => {
                   id='abs-server-url'
                   type='text'
                   placeholder='http://audiobookshelf.local:13378'
-                  className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+                  className='input h-11 w-full text-sm focus:outline-hidden'
                   spellCheck='false'
                   value={url}
                   onChange={(e) => {
@@ -191,7 +191,7 @@ const ABSForm: React.FC<ABSFormProps> = ({ onBack }) => {
                   id='abs-username'
                   type='text'
                   placeholder={_('Your Username')}
-                  className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+                  className='input h-11 w-full text-sm focus:outline-hidden'
                   spellCheck='false'
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -207,7 +207,7 @@ const ABSForm: React.FC<ABSFormProps> = ({ onBack }) => {
                   id='abs-password'
                   type='password'
                   placeholder={_('Your Password')}
-                  className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+                  className='input h-11 w-full text-sm focus:outline-hidden'
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete='current-password'
@@ -397,7 +397,7 @@ const ABSServerDetail: React.FC<ABSServerDetailProps> = ({
         <input
           id='abs-server-name'
           type='text'
-          className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+          className='input h-11 w-full text-sm focus:outline-hidden'
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={handleNameBlur}
@@ -411,7 +411,7 @@ const ABSServerDetail: React.FC<ABSServerDetailProps> = ({
         <input
           type='text'
           disabled
-          className='input eink-bordered h-11 w-full text-sm opacity-70'
+          className='input h-11 w-full text-sm opacity-70'
           value={server.url}
         />
       </div>
@@ -474,7 +474,6 @@ const ABSServerDetail: React.FC<ABSServerDetailProps> = ({
           onClick={handleRemove}
           disabled={isRemoving}
           className={clsx(
-            'eink-bordered',
             'h-9 rounded-lg px-4 text-sm font-medium',
             'text-error hover:bg-error/10',
             'transition-colors duration-150',

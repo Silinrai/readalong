@@ -1,21 +1,10 @@
+import { computeAbsServerContentId } from '@/services/audiobookshelf/contentId';
 import { create } from 'zustand';
 import type { EnvConfigType } from '@/services/environment';
 import type { ABSServer } from '@/types/audiobookshelf';
 import type { Book } from '@/types/book';
 import { parseAbsFilePath } from '@/utils/audiobook';
 import { useSettingsStore } from './settingsStore';
-import { getReplicaPersistEnv } from '@/services/sync/replicaPersist';
-import { publishReplicaDelete, publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import { computeAbsServerContentId, ABS_SERVER_KIND } from '@/services/sync/adapters/absServer';
-
-const publishAbsUpsert = (server: ABSServer): void => {
-  if (!server.contentId) return;
-  void publishReplicaUpsert(ABS_SERVER_KIND, server, server.contentId, server.reincarnation);
-};
-
-const publishAbsDelete = (contentId: string): void => {
-  void publishReplicaDelete(ABS_SERVER_KIND, contentId);
-};
 
 /**
  * Backfill `contentId` (and `addedAt`) on legacy servers that predate
@@ -68,14 +57,6 @@ interface ABSServerStoreState {
   updateServer(id: string, patch: Partial<ABSServer>): ABSServer | undefined;
   /** Soft-delete by id; pushes a tombstone if the entry has a contentId. */
   removeServer(id: string): boolean;
-
-  /**
-   * Apply a server received via replica sync from another device. Same
-   * effect on local state as addServer, but does NOT republish.
-   */
-  applyRemoteServer(server: ABSServer): void;
-  /** Mirror a server-side tombstone locally without re-publishing. */
-  softDeleteByContentId(contentId: string): void;
 
   /** Hydrate from `settings.absServers`. Backfills sync fields if needed. */
   loadABSServers(envConfig: EnvConfigType): Promise<void>;
@@ -133,7 +114,6 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
           : [...state.servers, server];
       return { servers };
     });
-    publishAbsUpsert(server);
     return server;
   },
 
@@ -154,7 +134,6 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
         servers: state.servers.map((s, i) => (i === idx ? updated! : s)),
       };
     });
-    if (updated) publishAbsUpsert(updated);
     return updated;
   },
 
@@ -164,61 +143,7 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
     set((state) => ({
       servers: state.servers.map((s) => (s.id === id ? { ...s, deletedAt: Date.now() } : s)),
     }));
-    if (server.contentId) publishAbsDelete(server.contentId);
     return true;
-  },
-
-  applyRemoteServer: (server) => {
-    set((state) => {
-      const idx = state.servers.findIndex((s) => s.contentId === server.contentId);
-      if (idx >= 0) {
-        // Preserve local credentials when remote arrives without them
-        // (publishing device hadn't unlocked the CryptoSession, or the
-        // local session couldn't decrypt). When remote DOES include
-        // decrypted creds, accept them — that's the cross-device sync
-        // path enabled by replicaCryptoMiddleware.decryptRowFields.
-        // `??` is nullish so an explicit "" from remote (user cleared
-        // the password) still overwrites.
-        const old = state.servers[idx]!;
-        const merged: ABSServer = {
-          ...server,
-          // The local id is book identity (see addServer): every ABS book's
-          // filePath/hash was derived from it. Taking the remote row's id
-          // here would orphan and duplicate this server's whole shelf. With
-          // id === contentId the two agree anyway; this keeps that true for
-          // rows added before the rule existed.
-          id: old.id,
-          // Device-local: when THIS device last talked to the ABS server.
-          // It never travels in the replica row, so a merge must not blank it.
-          lastSyncedAt: old.lastSyncedAt,
-          username: server.username ?? old.username,
-          password: server.password ?? old.password,
-          accessToken: server.accessToken ?? old.accessToken,
-          refreshToken: server.refreshToken ?? old.refreshToken,
-          // Preserve the previously-applied cipher fingerprint when
-          // the orchestrator didn't attach a fresh one (e.g., row
-          // carried no cipher fields, or every decrypt failed).
-          // Without this fallback the next pull would treat the row
-          // as "never decrypted" and prompt again unnecessarily.
-          lastSeenCipher: server.lastSeenCipher ?? old.lastSeenCipher,
-          deletedAt: undefined,
-        };
-        return { servers: state.servers.map((s, i) => (i === idx ? merged : s)) };
-      }
-      return { servers: [...state.servers, server] };
-    });
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveABSServers(env);
-  },
-
-  softDeleteByContentId: (contentId) => {
-    const target = get().servers.find((s) => s.contentId === contentId && !s.deletedAt);
-    if (!target) return;
-    set((state) => ({
-      servers: state.servers.map((s) => (s.id === target.id ? { ...s, deletedAt: Date.now() } : s)),
-    }));
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveABSServers(env);
   },
 
   loadABSServers: async (_envConfig) => {
@@ -227,13 +152,9 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
       const persisted = settings?.absServers ?? [];
       const backfilled = backfillSyncFields(persisted);
       set({ servers: backfilled });
-      // If backfill mutated anything, persist + publish the fresh
-      // contentIds so existing servers start syncing on next push.
+      // Persist the contentIds a backfill filled in.
       if (backfilled !== persisted) {
         await get().saveABSServers(_envConfig);
-        for (const s of backfilled) {
-          if (s.contentId && !s.deletedAt) publishAbsUpsert(s);
-        }
       }
     } catch (error) {
       console.error('Failed to load ABS servers:', error);

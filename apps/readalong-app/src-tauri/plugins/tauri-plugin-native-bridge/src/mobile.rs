@@ -77,21 +77,6 @@ impl<R: Runtime> NativeBridge<R> {
 }
 
 impl<R: Runtime> NativeBridge<R> {
-    /// The MulticastLock is an Android concept; iOS delivers multicast
-    /// without one (entitlements permitting), so this is a no-op there.
-    pub fn set_multicast_lock(&self, payload: MulticastLockRequest) -> crate::Result<()> {
-        #[cfg(target_os = "android")]
-        {
-            self.0
-                .run_mobile_plugin("set_multicast_lock", payload)
-                .map_err(Into::into)
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            let _ = payload;
-            Ok(())
-        }
-    }
 }
 
 impl<R: Runtime> NativeBridge<R> {
@@ -258,6 +243,23 @@ impl<R: Runtime> NativeBridge<R> {
     ) -> crate::Result<SetScreenBrightnessResponse> {
         self.0
             .run_mobile_plugin("set_screen_brightness", payload)
+            .map_err(Into::into)
+    }
+}
+
+impl<R: Runtime> NativeBridge<R> {
+    pub fn google_authorize(
+        &self,
+        payload: GoogleAuthorizeRequest,
+    ) -> crate::Result<GoogleAuthorizeResponse> {
+        self.0
+            .run_mobile_plugin("google_authorize", payload)
+            .map_err(Into::into)
+    }
+
+    pub fn google_clear_token(&self, payload: GoogleClearTokenRequest) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("google_clear_token", payload)
             .map_err(Into::into)
     }
 }
@@ -537,46 +539,6 @@ impl<R: Runtime> NativeBridge<R> {
 }
 
 impl<R: Runtime> NativeBridge<R> {
-    /// Open a full-screen `WKWebView` / `WebView` over the main app,
-    /// navigate to `payload.url` with a real Chrome UA, wait for load
-    /// + settle, then return `document.documentElement.outerHTML`. The
-    /// overlay UX (loading spinner, theme-matched backdrop, localized
-    /// labels) is driven by the same fields the desktop `clip_url`
-    /// command consumes — see `clip_url.rs` for the canonical struct.
-    pub fn clip_url(&self, payload: ClipUrlRequest) -> crate::Result<ClipUrlResponse> {
-        self.0
-            .run_mobile_plugin("clip_url", payload)
-            .map_err(Into::into)
-    }
-
-    /// Present the native in-app browser (`WebBrowserController.swift/.kt`).
-    /// Blocks until the user closes it; downloads arrive meanwhile as
-    /// `web-browser-download` plugin events.
-    pub fn open_web_browser(
-        &self,
-        payload: WebBrowserRequest,
-    ) -> crate::Result<WebBrowserResponse> {
-        self.0
-            .run_mobile_plugin("open_web_browser", payload)
-            .map_err(Into::into)
-    }
-
-    pub fn web_browser_cookies(
-        &self,
-        payload: WebBrowserCookiesRequest,
-    ) -> crate::Result<WebBrowserCookiesResponse> {
-        self.0
-            .run_mobile_plugin("web_browser_cookies", payload)
-            .map_err(Into::into)
-    }
-
-    /// Push an import status into the open browser's banner.
-    pub fn set_web_browser_status(&self, payload: WebBrowserStatusRequest) -> crate::Result<()> {
-        self.0
-            .run_mobile_plugin::<serde::de::IgnoredAny>("set_web_browser_status", payload)
-            .map(|_| ())
-            .map_err(Into::into)
-    }
 
     /// Read + delete a Share-Extension-captured page HTML file from the
     /// App Group container (iOS only; Android resolves `html: None`).

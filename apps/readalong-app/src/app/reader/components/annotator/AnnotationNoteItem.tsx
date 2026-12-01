@@ -29,7 +29,7 @@ interface AnnotationNoteItemProps {
 // card has the page's colour and no edge over the page or a footnote popup.
 const cardClassName = clsx(
   'popup-container rounded-lg border',
-  'not-eink:border-base-content/20 not-eink:shadow-2xl',
+  'border-base-content/20 shadow-2xl',
   'bg-base-300 theme-dark:bg-base-100',
 );
 

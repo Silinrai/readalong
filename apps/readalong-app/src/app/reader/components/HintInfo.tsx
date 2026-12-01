@@ -11,7 +11,6 @@ interface SectionInfoProps {
   showDoubleBorder: boolean;
   isScrolled: boolean;
   isVertical: boolean;
-  isEink: boolean;
   horizontalGap: number;
   contentInsets: Insets;
   gridInsets: Insets;
@@ -24,7 +23,6 @@ const HintInfo: React.FC<SectionInfoProps> = ({
   showDoubleBorder,
   isScrolled,
   isVertical,
-  isEink,
   horizontalGap,
   contentInsets,
   gridInsets,
@@ -122,7 +120,7 @@ const HintInfo: React.FC<SectionInfoProps> = ({
         <h2
           className={clsx(
             'text-center font-sans line-clamp-1',
-            isEink ? 'text-sm font-normal' : 'text-base-content text-xs font-light',
+            'text-base-content text-xs font-light',
           )}
         >
           {hintMessage || ''}

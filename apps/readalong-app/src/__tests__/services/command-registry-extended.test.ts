@@ -51,22 +51,6 @@ import {
   CommandCategory,
 } from '@/services/commandRegistry';
 
-// These tests cover upstream features and paid-plan gates that Readalong
-// hides or opens up (readalong/features.ts, readalong/upstream.ts); run them
-// the upstream way.
-vi.mock('@/readalong/features', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/features')>()),
-  SHOW_TRANSLATION: true,
-  SHOW_WEB_IMPORTS: true,
-  SHOW_INTEGRATIONS: true,
-  SHOW_DESKTOP_CONTROLS: true,
-}));
-vi.mock('@/readalong/upstream', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/readalong/upstream')>()),
-  UPSTREAM_ONLINE: true,
-  UPSTREAM_TELEMETRY: true,
-}));
-
 function createMockOptions(
   overrides: Partial<CommandRegistryOptions> = {},
 ): CommandRegistryOptions {
@@ -80,7 +64,6 @@ function createMockOptions(
     reloadPage: vi.fn(),
     toggleOpenLastBooks: vi.fn(),
     showAbout: vi.fn(),
-    toggleTelemetry: vi.fn(),
     isDesktop: false,
     ...overrides,
   };
@@ -105,19 +88,6 @@ describe('buildCommandRegistry', () => {
     expect(panels.has('Control')).toBe(true);
     expect(panels.has('Language')).toBe(true);
     expect(panels.has('Custom')).toBe(true);
-  });
-
-  it('should include action items', () => {
-    const items = buildCommandRegistry(createMockOptions());
-    const actionItems = items.filter((i) => i.category === 'actions');
-    expect(actionItems.length).toBeGreaterThan(0);
-
-    const actionIds = actionItems.map((i) => i.id);
-    expect(actionIds).toContain('action.toggleTheme');
-    expect(actionIds).toContain('action.fullscreen');
-    expect(actionIds).toContain('action.reload');
-    expect(actionIds).toContain('action.about');
-    expect(actionIds).toContain('action.telemetry');
   });
 
   it('should use the provided translation function for localized labels', () => {
@@ -191,13 +161,6 @@ describe('buildCommandRegistry', () => {
     const items = buildCommandRegistry(createMockOptions());
     const ids = items.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('should include AI panel items in non-production', () => {
-    const items = buildCommandRegistry(createMockOptions());
-    const aiItems = items.filter((i) => i.panel === 'AI');
-    // In test environment (not production), AI items should be included
-    expect(aiItems.length).toBeGreaterThan(0);
   });
 
   it('should give each settings item keywords and section', () => {

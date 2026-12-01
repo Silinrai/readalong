@@ -13,16 +13,12 @@ import {
   type UseDictionaryResultsArgs,
   type VocabularyCapture,
 } from './DictionaryResultsView';
-import type { DictionarySelectionContext } from '@/services/dictionaries/types';
 
 interface DictionaryPopupProps {
   word: string;
   lang?: string;
-  selection?: DictionarySelectionContext;
   /** Save this lookup to the vocabulary builder and show the Learning / Mastered chips. */
   capture?: VocabularyCapture;
-  /** Ask the AI context dictionary alone (the Context Dictionary tool, #7497). */
-  contextOnly?: boolean;
   position: Position;
   trianglePosition: Position;
   popupWidth: number;
@@ -134,9 +130,7 @@ const usePopupBox = (padding: number) => {
 const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
   word,
   lang,
-  selection,
   capture,
-  contextOnly,
   position,
   trianglePosition,
   popupWidth,
@@ -145,9 +139,8 @@ const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
   onManage,
   onPin,
 }) => {
-  const state = useDictionaryResults({ word, lang, selection, capture, contextOnly });
-  const handlePin = () =>
-    onPin?.(lookupToPin({ word, lang, selection, capture, contextOnly }, state));
+  const state = useDictionaryResults({ word, lang, capture });
+  const handlePin = () => onPin?.(lookupToPin({ word, lang, capture }, state));
   const { box, gripProps, moveProps } = usePopupBox(useResponsiveSize(10));
   return (
     <Popup

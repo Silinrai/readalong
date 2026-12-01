@@ -22,7 +22,6 @@ interface SectionInfoProps {
   showDoubleBorder: boolean;
   isScrolled: boolean;
   isVertical: boolean;
-  isEink: boolean;
   horizontalGap: number;
   contentInsets: Insets;
   gridInsets: Insets;
@@ -37,7 +36,6 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
   showDoubleBorder,
   isScrolled,
   isVertical,
-  isEink,
   horizontalGap,
   contentInsets,
   gridInsets,
@@ -67,17 +65,16 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
   // underneath it. `auto` never gives the header a chip either way; a color
   // the reader chose (#5938) paints one in both flow modes.
   const chip = getChromeChip(viewSettings, 'header', {
-    isEink,
     isScrolled,
     isVertical,
     bandReserved: !isScrolled || !bookData?.isFixedLayout,
   });
-  const textColor = getChromeTextColor(viewSettings, isEink);
-  const fontSize = getChromeFontSize(viewSettings, isEink);
+  const textColor = getChromeTextColor(viewSettings);
+  const fontSize = getChromeFontSize(viewSettings);
   // Once the reader styles the chrome themselves the blend has to stand down:
   // it inverts their text color, and differencing a child that carries its own
   // background paints it solid black (#5342).
-  const blended = !!bookData?.isFixedLayout && !isEink && !isChromeStyled(viewSettings);
+  const blended = !!bookData?.isFixedLayout && !isChromeStyled(viewSettings);
 
   const handleNotchClick = () => {
     if (eventDispatcher.dispatchSync('iframe-single-click')) return;
@@ -123,11 +120,9 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
           // (z-auto wrapper, so even its z-20 button groups stay below) and
           // makes the toolbar unclickable.
           !isVertical && band.top < topInset && 'z-10',
-          isEink
-            ? 'font-normal'
-            : blended
-              ? 'text-white/75 mix-blend-difference font-light'
-              : 'text-base-content font-light',
+          blended
+            ? 'text-white/75 mix-blend-difference font-light'
+            : 'text-base-content font-light',
           isVertical ? 'writing-vertical-rl max-h-[85%] leading-tight' : 'top-0',
           hidden && 'invisible',
         )}
@@ -187,7 +182,7 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
             isVertical ? '' : 'line-clamp-1',
             // Shrink-wraps around the title (the span is a flex item), so the
             // header never becomes the full-width opaque bar of #4157.
-            chip && section && 'section-pill eink-bordered rounded-md px-1.5',
+            chip && section && 'section-pill rounded-md px-1.5',
             chip?.kind === 'theme' && section && 'bg-base-100/85',
             !isVertical &&
               (hoveredBookKey == bookKey || (hoveredBookKey && appService?.isMobile)) &&

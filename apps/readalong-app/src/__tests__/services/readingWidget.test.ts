@@ -4,7 +4,7 @@ import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
 import type { ReadingWidgetInstance } from '@/utils/bridge';
 
-const mocks = vi.hoisted(() => ({ library: [] as Book[], isEink: false, referencePageCount: 0 }));
+const mocks = vi.hoisted(() => ({ library: [] as Book[], referencePageCount: 0 }));
 
 vi.mock('@/utils/bridge', () => ({
   updateReadingWidget: vi.fn().mockResolvedValue({ failed: 0 }),
@@ -15,7 +15,7 @@ vi.mock('@/store/libraryStore', () => ({
 }));
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: {
-    getState: () => ({ settings: { globalViewSettings: { isEink: mocks.isEink } } }),
+    getState: () => ({ settings: { globalViewSettings: {} } }),
   },
 }));
 vi.mock('@/services/statistics/statisticsDb', () => ({
@@ -42,7 +42,6 @@ describe('refreshReadingWidget', () => {
   beforeEach(() => {
     base += 10;
     mocks.library = [];
-    mocks.isEink = false;
     mocks.referencePageCount = 0;
   });
 
@@ -96,14 +95,6 @@ describe('refreshReadingWidget', () => {
     );
   });
 
-  it.each([true, false])('passes E-Ink mode (%s) to the widget', async (isEink) => {
-    const { updateReadingWidget, getReadingWidgetInstances } = await bridge();
-    mocks.isEink = isEink;
-    vi.mocked(getReadingWidgetInstances).mockResolvedValueOnce({ instances: [instance(1)] });
-    await refreshReadingWidget(androidAppService, _);
-    expect(updateReadingWidget).toHaveBeenCalledWith(expect.objectContaining({ isEink }));
-  });
-
   it.each([
     true,
     false,
@@ -137,7 +128,7 @@ describe('refreshReadingWidget', () => {
     mocks.library = [
       mk({
         hash: 'a',
-        format: 'OPDSAUDIO',
+        format: 'ABS',
         readingStatus: 'reading',
         progress: [1200, 25000],
         duration: 25000,

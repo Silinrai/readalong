@@ -275,7 +275,6 @@ describe('TTS auto-advance across a chapter boundary (browser e2e)', () => {
       ...getDefaultViewSettings({
         fs: {} as FileSystem,
         isMobile: false,
-        isEink: false,
         isAppDataSandbox: false,
       }),
       maxColumnCount: 1,
@@ -356,7 +355,6 @@ describe('TTS auto-advance across a chapter boundary (browser e2e)', () => {
       ...getDefaultViewSettings({
         fs: {} as FileSystem,
         isMobile: false,
-        isEink: false,
         isAppDataSandbox: false,
       }),
       maxColumnCount: 1,
@@ -462,7 +460,6 @@ describe('TTS auto-advance across a chapter boundary (browser e2e)', () => {
       ...getDefaultViewSettings({
         fs: {} as FileSystem,
         isMobile: false,
-        isEink: false,
         isAppDataSandbox: false,
       }),
       maxColumnCount: 1,

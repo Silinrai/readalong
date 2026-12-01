@@ -150,18 +150,14 @@ const ColorInput: React.FC<ColorInputProps> = ({
       {isOpen && (
         <div
           ref={pickerRef}
-          className={`fixed start-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 sm:absolute sm:top-full sm:mt-2 sm:translate-y-0 flex flex-col gap-2 rounded-lg border not-eink:border-base-300/50 bg-base-100 p-3 not-eink:shadow-xl items-center ${getPickerPositionClass()}`}
+          className={`fixed start-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 sm:absolute sm:top-full sm:mt-2 sm:translate-y-0 flex flex-col gap-2 rounded-lg border border-base-300/50 bg-base-100 p-3 shadow-xl items-center ${getPickerPositionClass()}`}
         >
-          <HexColorPicker
-            color={value}
-            onChange={handlePickerChange}
-            className='eink-bordered rounded-lg m-2'
-          />
+          <HexColorPicker color={value} onChange={handlePickerChange} className='rounded-lg m-2' />
           <HexColorInput
             color={value}
             onChange={handlePickerChange}
             prefixed
-            className='rounded-md px-2 py-1 bg-base-300 text-base-content w-[200px] font-mono eink-bordered'
+            className='rounded-md px-2 py-1 bg-base-300 text-base-content w-[200px] font-mono'
           />
         </div>
       )}

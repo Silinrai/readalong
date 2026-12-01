@@ -25,6 +25,27 @@ from .store import Job, JobStore
 POC = Path(__file__).resolve().parent.parent
 
 
+
+# A phone may be downloading the audiobook so far (early import) right when
+# the next chapter is saved. Windows can't replace a file that is open, so
+# wait for the download to finish rather than counting the chapter as failed.
+PUBLISH_WAIT_S = 120.0
+
+
+def publish(tmp: Path, dest: Path, wait_s: float = PUBLISH_WAIT_S) -> None:
+    """Move ``tmp`` over ``dest``, retrying while ``dest`` is in use."""
+    deadline = time.monotonic() + wait_s
+    delay = 0.2
+    while True:
+        try:
+            tmp.replace(dest)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 5.0)
+
 class JobCancelled(Exception):
     pass
 
@@ -245,7 +266,7 @@ class Worker:
                 narrations.append(narration)
                 tmp = epub_out.with_suffix(".tmp")
                 self.backend.write_epub(book, narrations, tmp)
-                tmp.replace(epub_out)
+                publish(tmp, epub_out)
                 cur = self.store.get(job.id)
                 self.store.update(job.id, chapters_done=cur.chapters_done + 1,
                                   audio_seconds=cur.audio_seconds + narration.duration,

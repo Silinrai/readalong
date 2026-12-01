@@ -23,7 +23,7 @@ afterEach(() => {
 const Options = ({ marker = false }) => {
   const [width, setWidth] = useState(marker ? 0.03 : 0.006);
   return (
-    <div className='eink-bordered bg-base-100 text-base-content inline-flex rounded-2xl p-3'>
+    <div className='bg-base-100 text-base-content inline-flex rounded-2xl p-3'>
       <HandwritingOptions
         tool={marker ? 'marker' : 'pen'}
         color='#1a1a1a'

@@ -30,7 +30,7 @@ vi.mock('@/store/bookDataStore', () => ({
 }));
 
 vi.mock('@/store/readerStore', () => ({
-  useReaderStore: () => ({ getViewSettings: () => ({ rtl: false, isEink: false }) }),
+  useReaderStore: () => ({ getViewSettings: () => ({ rtl: false }) }),
 }));
 
 vi.mock('@/store/sidebarStore', () => ({

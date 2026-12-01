@@ -6,7 +6,7 @@
 // routes to the service the picked voice belongs to. These APIs return no word
 // timings, so highlighting stays at sentence granularity.
 
-import { getAIFetch } from '@/services/ai/utils/httpFetch';
+import { getHttpFetch } from './httpFetch';
 import type { CustomTTSService } from '@/types/customTTS';
 import { MULTILINGUAL_LANG, type TTSVoice, type TTSVoicesGroup } from '../types';
 import {
@@ -133,7 +133,7 @@ const fetchServiceVoices = async (service: CustomTTSService): Promise<ListedVoic
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), VOICE_LIST_TIMEOUT_MS);
   try {
-    const res = await getAIFetch()(endpoint(service, '/audio/voices'), {
+    const res = await getHttpFetch()(endpoint(service, '/audio/voices'), {
       headers: authHeaders(service),
       signal: controller.signal,
     });
@@ -278,7 +278,7 @@ export class OpenAICompatibleSpeechProvider implements SpeechProvider {
             }),
             ...(service.instructions ? { instructions: service.instructions } : {}),
           };
-      const res = await getAIFetch()(speechEndpoint(service), {
+      const res = await getHttpFetch()(speechEndpoint(service), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders(service) },
         body: JSON.stringify(body),

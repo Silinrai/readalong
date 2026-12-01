@@ -11,10 +11,6 @@ import { useTransferStore } from '@/store/transferStore';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { saveViewSettings } from '@/helpers/settings';
 import { CustomFont, mountCustomFont } from '@/styles/fonts';
-import {
-  queueReplicaBinaryDownload,
-  queueReplicaBinaryUpload,
-} from '@/services/sync/replicaBinaryUpload';
 import { runFileFontDownload } from '@/services/sync/file/runLibrarySync';
 import { eventDispatcher } from '@/utils/event';
 import { Tips } from './primitives';
@@ -98,7 +94,6 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
           if (customFont && !customFont.error) {
             const loadedFont = await loadFont(envConfig, customFont.id);
             mountCustomFont(document, loadedFont);
-            if (appService) void queueReplicaBinaryUpload('font', customFont, appService);
           }
         }
       } finally {
@@ -140,11 +135,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
     if (cloudFonts.length > 0) {
       setFileDownload({ family: family.name, selection });
       const queued = await Promise.all(
-        cloudFonts.map(
-          async (font) =>
-            (await runFileFontDownload(envConfig, font)) ||
-            (await queueReplicaBinaryDownload('font', font)),
-        ),
+        cloudFonts.map((font) => runFileFontDownload(envConfig, font)),
       ).finally(() => setFileDownload((shown) => (shown?.selection === selection ? null : shown)));
       if (!queued.some(Boolean)) {
         eventDispatcher.dispatch('toast', { type: 'error', message: _('Download failed') });
@@ -230,12 +221,12 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
         {/* Import Font — quiet outlined card matching the surrounding font
             family cards' visual weight (border-base-200 bg, hover lifts to
             base-200). Replaces the old loud `border-primary/50 text-primary`
-            CTA styling. eink-bordered keeps the boundary visible in eink. */}
+            CTA styling. keeps the boundary visible in eink. */}
         <button
           type='button'
           onClick={handleImportFont}
           className={clsx(
-            'bg-base-100 eink-bordered group flex h-12 items-center justify-center gap-2 rounded-2xl',
+            'bg-base-100 group flex h-12 items-center justify-center gap-2 rounded-2xl',
             'border-base-200 hover:border-base-300 hover:bg-base-300/40 border',
             'text-base-content text-sm font-medium',
             'transition-colors duration-150',
@@ -244,8 +235,8 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
         >
           <span
             className={clsx(
-              // eink-inverted keeps the "+" legible on its dark badge (#4454).
-              'eink-inverted',
+              // keeps the "+" legible on its dark badge (#4454).
+              '',
               'flex h-5 w-5 items-center justify-center rounded-full',
               'bg-base-200 text-base-content/60',
               'transition-colors duration-150',
@@ -303,7 +294,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
                 currentFontFamily === family.name
                   ? // eink-bordered: bg-primary/50 dodges the eink normalizer, so
                     // without it the selected card is black-on-black (#4454).
-                    'border-primary/50 bg-primary/50 eink-bordered'
+                    'border-primary/50 bg-primary/50'
                   : `border-base-200 bg-base-100 ${isDeleteMode ? '' : 'cursor-pointer'}`,
               )}
               onClick={!isDeleteMode ? () => handleSelectFamily(family) : undefined}

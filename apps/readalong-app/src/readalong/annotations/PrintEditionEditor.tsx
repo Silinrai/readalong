@@ -55,7 +55,7 @@ const PrintEditionEditor: React.FC<{ bookKey: string }> = ({ bookKey }) => {
     );
   }
   return (
-    <div className='bg-base-200 eink:border eink:border-base-content flex flex-col gap-2 rounded-lg p-3'>
+    <div className='bg-base-200 flex flex-col gap-2 rounded-lg p-3'>
       <p className='text-base-content/75 text-xs'>
         {_(
           'The pages of the story in your printed copy. Printed page numbers are then estimated (~) for bookmarks and highlights; tap the book icon on one to type the exact page.',

@@ -96,16 +96,4 @@ describe('ThemeModeSelector segmented control', () => {
       expect(segment.className).not.toContain('btn-sm');
     }
   });
-
-  it('marks the active segment for e-ink with a solid fill, not a nested border', () => {
-    render(<ThemeModeSelector themeMode='light' onThemeModeChange={() => {}} />);
-
-    // The track carries the outer e-ink border...
-    expect(screen.getByRole('radiogroup').className).toContain('eink-bordered');
-    // ...and the active thumb inverts (solid base-content fill) rather than
-    // adding a second border that would nest inside the track's outline.
-    const active = screen.getByRole('radio', { name: 'Light Mode' });
-    expect(active.className).toContain('eink-inverted');
-    expect(active.className).not.toContain('eink-bordered');
-  });
 });

@@ -30,7 +30,7 @@ const SpeedPresets: React.FC<{ rate: number; onSelect: (rate: number) => void }>
               'min-h-11 min-w-14 rounded-full border px-3 text-sm tabular-nums',
               'focus-visible:ring-primary outline-none focus-visible:ring-2',
               selected
-                ? 'border-primary bg-primary/15 text-base-content eink:bg-base-content eink:text-base-100'
+                ? 'border-primary bg-primary/15 text-base-content'
                 : 'border-base-content/20 text-base-content/85 hover:bg-base-content/5',
             )}
           >

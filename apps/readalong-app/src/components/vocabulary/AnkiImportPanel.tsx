@@ -46,7 +46,7 @@ const AnkiImportPanel: React.FC<AnkiImportPanelProps> = ({
           aria-label={_('Deck')}
           value={deck}
           onChange={(e) => setDeck(Number(e.target.value))}
-          className='select select-sm eink-bordered w-full'
+          className='select select-sm w-full'
         >
           {decks.map((d) => (
             <option key={d.id} value={d.id}>
@@ -61,7 +61,7 @@ const AnkiImportPanel: React.FC<AnkiImportPanelProps> = ({
           aria-label={_('Language')}
           value={language}
           onChange={(e) => setLanguage(e.target.value)}
-          className='select select-sm eink-bordered w-full'
+          className='select select-sm w-full'
         >
           {languages.map((l) => (
             <option key={l.code} value={l.code}>
@@ -70,7 +70,7 @@ const AnkiImportPanel: React.FC<AnkiImportPanelProps> = ({
           ))}
         </select>
       </label>
-      <p className='not-eink:opacity-60 text-xs'>
+      <p className='opacity-60 text-xs'>
         {_('New words come in as Learning. Words Anki counts as mature come in as Mastered.')}
       </p>
       <div className='flex justify-end gap-2'>

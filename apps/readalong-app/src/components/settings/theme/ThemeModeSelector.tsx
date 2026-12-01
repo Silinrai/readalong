@@ -106,7 +106,7 @@ const ThemeModeSelector: React.FC<ThemeModeSelectorProps> = ({
       <div
         role='radiogroup'
         aria-label={_('Theme Mode')}
-        className='bg-base-200 eink-bordered inline-flex items-center rounded-full p-0.5'
+        className='bg-base-200 inline-flex items-center rounded-full p-0.5'
       >
         {segments.map(({ mode, title, onClick, icon }) => {
           const active = themeMode === mode;
@@ -122,12 +122,12 @@ const ThemeModeSelector: React.FC<ThemeModeSelectorProps> = ({
               className={clsx(
                 'flex h-9 min-w-[2.75rem] items-center justify-center rounded-full px-3 text-lg transition-colors',
                 'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-                // e-ink: mark the active segment with a solid `eink-inverted`
+                // e-ink: mark the active segment with a solid ``
                 // fill (base-content bg, base-100 icon) instead of a border —
                 // a bordered thumb would nest awkwardly inside the track's own
-                // border. The track keeps its `eink-bordered` outline.
+                // border. The track keeps its `` outline.
                 active
-                  ? 'bg-base-300 text-base-content eink-inverted shadow-xs'
+                  ? 'bg-base-300 text-base-content shadow-xs'
                   : 'text-base-content/60 hover:text-base-content',
               )}
             >

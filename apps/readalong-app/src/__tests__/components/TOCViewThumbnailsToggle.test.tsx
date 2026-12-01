@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BookDoc, TOCItem } from '@/libs/document';
 
-let mockViewSettings: { isEink: boolean; showTOCThumbnails?: boolean };
+let mockViewSettings: { showTOCThumbnails?: boolean };
 let renderedRowCount: number | undefined;
 
 vi.mock('@/store/readerStore', () => {
@@ -65,7 +65,7 @@ const pdfDoc = {
 const noToc: TOCItem[] = [];
 
 beforeEach(() => {
-  mockViewSettings = { isEink: false };
+  mockViewSettings = {};
   renderedRowCount = undefined;
 });
 
@@ -80,7 +80,7 @@ describe('TOCView page thumbnails toggle', () => {
   });
 
   it('hides page thumbnails when showTOCThumbnails is off', () => {
-    mockViewSettings = { isEink: false, showTOCThumbnails: false };
+    mockViewSettings = { showTOCThumbnails: false };
     render(<TOCView bookKey='book1' bookDoc={pdfDoc} toc={noToc} />);
     expect(renderedRowCount).toBe(0);
   });

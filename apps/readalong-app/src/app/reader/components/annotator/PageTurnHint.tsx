@@ -31,13 +31,12 @@ const PageTurnHint: React.FC<PageTurnHintProps> = ({ bookKey, contentInsets, hin
 
   // E-ink refreshes too slowly to run the bar out, and a translucent one barely
   // renders, so there the armed edge is simply drawn solid.
-  const isEink = document.documentElement.getAttribute('data-eink') === 'true';
   const forward = hint.corner === 'br';
-  const filled = isEink || hint.turned || grown;
+  const filled = hint.turned || grown;
   // Physical sides on purpose: the corners come from screen coordinates
   // (cornerOf), so a logical `end-0` would put the bar on the wrong edge in RTL.
   const style = (horizontal: boolean): React.CSSProperties => ({
-    opacity: isEink ? 1 : hint.turned ? 0.75 : 0.35,
+    opacity: hint.turned ? 0.75 : 0.35,
     transform: `scale${horizontal ? 'X' : 'Y'}(${filled ? 1 : 0})`,
     transformOrigin: forward ? (horizontal ? 'right' : 'bottom') : horizontal ? 'left' : 'top',
     transitionProperty: 'transform',

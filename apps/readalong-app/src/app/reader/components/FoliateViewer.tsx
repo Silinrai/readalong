@@ -26,7 +26,6 @@ import { captureImageRenderStyle, type ImageRenderStyle } from '../utils/imageRe
 import BrightnessOverlay from './BrightnessOverlay';
 import { usePagination, viewPagination } from '../hooks/usePagination';
 import { useFoliateEvents } from '../hooks/useFoliateEvents';
-import { useProgressSync } from '../hooks/useProgressSync';
 import { useABSProgressSync } from '../hooks/useABSProgressSync';
 import { useProgressAutoSave } from '../hooks/useProgressAutoSave';
 import {
@@ -41,13 +40,8 @@ import {
 import { useBackgroundTexture } from '@/hooks/useBackgroundTexture';
 import { useAutoFocus } from '@/hooks/useAutoFocus';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useEinkMode } from '@/hooks/useEinkMode';
-import { bookOrbitProgressProvider } from '../hooks/bookOrbitProgressProvider';
-import { grimmoryProgressProvider } from '../hooks/grimmoryProgressProvider';
-import { useKOSync } from '../hooks/useKOSync';
 import { useFileSync } from '../hooks/useFileSync';
 import {
-  applyEinkModeAttribute,
   applyOrientationMedia,
   applyViewportUnits,
   applyFixedlayoutStyles,
@@ -57,7 +51,6 @@ import {
   applyScrollbarStyle,
   applyScrollModeClass,
   applyThemeModeClass,
-  applyTranslationStyle,
   getOverlayerBlendMode,
   getPDFPageColors,
   getStyles,
@@ -71,10 +64,7 @@ import { classifyAndTagStandaloneDiagrams } from '@/utils/imageClassifier';
 import { mountAdditionalFonts, mountCustomFont } from '@/styles/fonts';
 import { mountWhiteTransparencyFilter } from '@/utils/imageBackground';
 import { layoutWarichu, relayoutWarichu } from '@/utils/warichu';
-import { refreshSectionGlosses, whenSelectionClears } from '@/app/reader/utils/wordlensSection';
 import { useVocabularyStore } from '@/store/vocabularyStore';
-import { vocabularyLang } from '@/services/vocabulary/entry';
-import { initVocabularySync } from '@/services/vocabulary/vocabularySync';
 import { getBookDirFromLanguage, getBookDirFromWritingMode } from '@/utils/book';
 import { getIndexFromCfi } from '@/utils/cfi';
 import { useUICSS } from '@/hooks/useUICSS';
@@ -108,9 +98,7 @@ import {
   sanitizeSvg,
 } from '@/services/transformers/sanitizer';
 import { lockScreenOrientation, setSelectionSuppressed } from '@/utils/bridge';
-import { useTextTranslation } from '../hooks/useTextTranslation';
 import { useBookCoverAutoSave } from '../hooks/useAutoSaveBookCover';
-import { useDiscordPresence } from '@/hooks/useDiscordPresence';
 import { manageSyntaxHighlighting } from '@/utils/highlightjs';
 import { isDialogueHighlightActive, manageDialogueHighlight } from '@/utils/dialogueHighlight';
 import { getViewInsets } from '@/utils/insets';
@@ -120,7 +108,6 @@ import { showTransientHighlight } from '../utils/transientHighlight';
 import { handleA11yNavigation } from '@/utils/a11y';
 import { isCJKLang } from '@/utils/lang';
 import { getLocale } from '@/utils/misc';
-import { isMetered } from '@/utils/network';
 import { eventDispatcher } from '@/utils/event';
 import { isFontType } from '@/utils/font';
 import { getScrollGapAttr } from '@/utils/webtoon';
@@ -134,7 +121,6 @@ import AutoscrollIndicator from './AutoscrollIndicator';
 import AutoScrollControl from './AutoScrollControl';
 import AutoScrollSpeedOverlay from './AutoScrollSpeedOverlay';
 import Spinner from '@/components/Spinner';
-import KOSyncConflictResolver from './KOSyncResolver';
 import ImageViewer from './ImageViewer';
 import ImageContextMenu from './ImageContextMenu';
 import TableViewer from './TableViewer';
@@ -158,32 +144,11 @@ const isLandscapeBox = (el: Element) => {
 // The hooks that follow the reading position (progress sync and save, KOSync, file sync, the
 // translation of the shown page) subscribe to the progress, which every page turn writes. Here they
 // re-render on a turn without the viewer and everything it holds.
-const PositionFollowers: React.FC<{
-  bookKey: string;
-  viewRef: React.RefObject<FoliateView | null>;
-}> = ({ bookKey, viewRef }) => {
-  useProgressSync(bookKey);
+const PositionFollowers: React.FC<{ bookKey: string }> = ({ bookKey }) => {
   useABSProgressSync(bookKey);
   useProgressAutoSave(bookKey);
-  const syncs = [
-    useKOSync(bookKey),
-    useKOSync(bookKey, bookOrbitProgressProvider),
-    useKOSync(bookKey, grimmoryProgressProvider),
-  ];
   useFileSync(bookKey);
-  useTextTranslation(bookKey, viewRef.current);
-
-  return syncs.map((sync, i) =>
-    sync.syncState === 'conflict' && sync.conflictDetails ? (
-      <KOSyncConflictResolver
-        key={i}
-        details={sync.conflictDetails}
-        onResolveWithLocal={sync.resolveWithLocal}
-        onResolveWithRemote={sync.resolveWithRemote}
-        onClose={sync.resolveWithLocal}
-      />
-    ) : null,
-  );
+  return null;
 };
 
 const FoliateViewer: React.FC<{
@@ -218,7 +183,6 @@ const FoliateViewer: React.FC<{
   const getConfig = useBookDataStore((s) => s.getConfig);
   const setConfig = useBookDataStore((s) => s.setConfig);
   const { applyBackgroundTexture } = useBackgroundTexture();
-  const { applyEinkMode } = useEinkMode();
   const { registerBrightnessListeners, overlayVisible, overlayLevel } =
     useBrightnessGesture(bookKey);
   const bookData = getBookData(bookKey);
@@ -267,12 +231,6 @@ const FoliateViewer: React.FC<{
   }, []);
 
   useAutoFocus<HTMLDivElement>({ ref: containerRef });
-
-  useDiscordPresence(
-    bookData?.book || null,
-    !!viewState?.isPrimary,
-    settings.discordRichPresenceEnabled,
-  );
 
   useEffect(() => {
     const timer = setTimeout(() => setToastMessage(''), 2000);
@@ -586,12 +544,10 @@ const FoliateViewer: React.FC<{
               transformers: [
                 'epubSwitch',
                 'style',
-                'punctuation',
                 'footnote',
                 'whitespace',
                 'language',
                 'sanitizer',
-                'simplecc',
                 'nbsp',
                 'proofread',
                 'warichu',
@@ -691,7 +647,6 @@ const FoliateViewer: React.FC<{
       // closed-over `isDarkMode` is the theme the reader mounted in.
       applyThemeModeClass(detail.doc, useThemeStore.getState().isDarkMode);
       applyScrollModeClass(detail.doc, viewSettings.scrolled || false);
-      applyEinkModeAttribute(detail.doc, viewSettings.isEink || false);
       if (viewRef.current) applyOrientationMedia(detail.doc, isLandscapeBox(viewRef.current));
       applyScrollbarStyle(document, viewSettings.hideScrollbar || false);
       keepTextAlignment(detail.doc);
@@ -802,51 +757,10 @@ const FoliateViewer: React.FC<{
     }
   };
 
-  // Build the Word Lens refresh context: gate silent auto-download on the global
-  // toggle AND a best-effort metered-connection check, and show a single
-  // "Downloading…" toast on the first progress tick (the per-percent progress
-  // lives in the Word Lens settings panel). `wordLensToastShownRef` de-dupes the
-  // toast across the multiple section docs a refresh pass touches.
-  const wordLensToastShownRef = useRef(false);
-  // Re-render hints when this language's Learning / Mastered marks change, not
-  // on every lookup the vocabulary records.
-  const vocabularyMarksSignature = useVocabularyStore((s) => {
-    const { learning, mastered } = s.getLearningAndMastered(
-      vocabularyLang(getBookData(bookKey)?.book?.primaryLanguage),
-    );
-    return JSON.stringify([[...learning], [...mastered]]);
-  });
   useEffect(() => {
     if (!appService) return;
-    void useVocabularyStore
-      .getState()
-      .load(appService)
-      .then(() => initVocabularySync());
+    void useVocabularyStore.getState().load(appService);
   }, [appService]);
-  const buildWordLensCtx = (bookLang?: string | null) => {
-    // Read the live setting (not the first-render `settings` snapshot closed over
-    // by the empty-deps `stabilizedHandler`) so toggling Auto-download mid-session
-    // takes effect on the next section refresh.
-    const liveSettings = useSettingsStore.getState().settings;
-    const allowDownload =
-      (liveSettings.globalReadSettings.wordLensAutoDownload ?? true) && !isMetered();
-    return {
-      appService: appService!,
-      bookLang,
-      appLang: getLocale(),
-      allowDownload,
-      vocabulary: useVocabularyStore.getState().getLearningAndMastered(vocabularyLang(bookLang)),
-      onGlossesChanged: () => eventDispatcher.dispatch('wordlens-glosses-changed', { bookKey }),
-      onProgress: () => {
-        if (wordLensToastShownRef.current) return;
-        wordLensToastShownRef.current = true;
-        eventDispatcher.dispatch('toast', {
-          type: 'info',
-          message: _('Downloading Word Lens data…'),
-        });
-      },
-    };
-  };
 
   const navigateStartHandler = useCallback(() => {
     if (navSpinnerTimerRef.current) clearTimeout(navSpinnerTimerRef.current);
@@ -866,11 +780,6 @@ const FoliateViewer: React.FC<{
     setLoading(false);
     // Layout/relayout warichu after paginator has set column-width via columnize()
     const contents = viewRef.current?.renderer?.getContents?.() || [];
-    const vs = getViewSettings(bookKey);
-    const bookLang = getBookData(bookKey)?.book?.primaryLanguage;
-    // Fixed-layout (pre-paginated) books have no reflow room; injecting ruby
-    // would overflow their fixed boxes, so skip Word Lens glosses there.
-    const isFixedLayout = bookDoc.rendition?.layout === 'pre-paginated';
     for (const { doc } of contents) {
       if (doc) {
         const hasPending = doc.querySelectorAll('.warichu-pending').length > 0;
@@ -879,9 +788,6 @@ const FoliateViewer: React.FC<{
           layoutWarichu(doc);
         } else if (hasExisting) {
           relayoutWarichu(doc);
-        }
-        if (vs && appService && !isFixedLayout) {
-          void refreshSectionGlosses(doc, vs, buildWordLensCtx(bookLang));
         }
       }
     }
@@ -1133,24 +1039,15 @@ const FoliateViewer: React.FC<{
       // The reader can close while view.open() is pending; its cleanup has run.
       if (unmountedRef.current) removeTransformListenersRef.current();
       view.renderer.setStyles?.(getStyles(viewSettings, undefined, getLoadedFonts()));
-      applyTranslationStyle(viewSettings);
 
       doubleClickDisabled.current = viewSettings.disableDoubleClick!;
       const animated = viewSettings.animated!;
-      const eink = viewSettings.isEink!;
       const maxBlockSize = viewSettings.maxBlockSize!;
       const screenOrientation = viewSettings.screenOrientation!;
       if (appService?.isMobileApp) {
         await lockScreenOrientation({ orientation: screenOrientation });
       }
-      view.renderer.toggleAttribute('animated', animated && !eink);
-      // Arms the foliate CursorAutohider — goes on the view element itself,
-      // not the renderer, and is re-checked on every mousemove so the
-      // ControlPanel toggle takes effect without recreating the view.
-      view.toggleAttribute(
-        'autohide-cursor',
-        !appService?.isMobile && !!useSettingsStore.getState().settings.autohideCursor,
-      );
+      view.renderer.toggleAttribute('animated', animated);
       applyPageTurnAttributes(view, viewSettings, bookDoc.rendition?.layout === 'pre-paginated');
       // iOS WebKit composites large/persistent page layers without the Android
       // high-DPR Blink freeze, so opt this renderer into the GPU-accelerated
@@ -1160,12 +1057,6 @@ const FoliateViewer: React.FC<{
       if (appService?.isIOSApp) {
         view.renderer.setAttribute('gpu-composite', '');
       }
-      if (eink) {
-        view.renderer.setAttribute('eink', '');
-      } else {
-        view.renderer.removeAttribute('eink');
-      }
-      applyEinkMode(eink);
       // Resolved after the awaits above: the Duo's pose can arrive while the
       // book opens, before the re-layout effect has a renderer to apply it to.
       const rendererLayout = getCurrentRendererLayout(viewSettings);
@@ -1419,7 +1310,6 @@ const FoliateViewer: React.FC<{
         applyThemeModeClass(doc, isDarkMode);
         classifyAndTagStandaloneDiagrams(doc, isDarkMode, bookData?.isFixedLayout);
         applyScrollModeClass(doc, viewSettings.scrolled || false);
-        applyEinkModeAttribute(doc, viewSettings.isEink || false);
         applyScrollbarStyle(document, viewSettings.hideScrollbar || false);
       });
 
@@ -1438,7 +1328,6 @@ const FoliateViewer: React.FC<{
     viewSettings?.applyThemeToPDF,
     viewSettings?.contrast,
     viewSettings?.hideScrollbar,
-    viewSettings?.isEink,
   ]);
 
   // The annotation overlay lives outside the content iframe, so its blend mode
@@ -1452,7 +1341,6 @@ const FoliateViewer: React.FC<{
       '--overlayer-highlight-blend-mode',
       getOverlayerBlendMode({
         isDarkMode,
-        isBwEink: !!viewSettings.isEink && !viewSettings.isColorEink,
         isFixedLayout: bookDoc.rendition?.layout === 'pre-paginated',
         invertImgColorInDark: !!viewSettings.invertImgColorInDark,
         applyThemeToPDF: !!getPageViewSettings(viewSettings).applyThemeToPDF,
@@ -1460,38 +1348,7 @@ const FoliateViewer: React.FC<{
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    isDarkMode,
-    viewSettings?.isEink,
-    viewSettings?.isColorEink,
-    viewSettings?.invertImgColorInDark,
-    viewSettings?.applyThemeToPDF,
-  ]);
-
-  useEffect(() => {
-    const contents = viewRef.current?.renderer?.getContents?.() || [];
-    const vs = getViewSettings(bookKey);
-    if (!vs || !appService) return;
-    const bookLang = getBookData(bookKey)?.book?.primaryLanguage;
-    const isFixedLayout = bookDoc.rendition?.layout === 'pre-paginated';
-    if (isFixedLayout) return;
-    // A settings change is the moment a fresh download may start; let the
-    // one-time "Downloading…" toast fire again for it.
-    wordLensToastShownRef.current = false;
-    for (const { doc } of contents) {
-      if (!doc) continue;
-      whenSelectionClears(doc, () => {
-        const latest = getViewSettings(bookKey);
-        if (latest) void refreshSectionGlosses(doc, latest, buildWordLensCtx(bookLang));
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    viewSettings?.wordLensEnabled,
-    viewSettings?.wordLensLevel,
-    viewSettings?.wordLensHintLang,
-    vocabularyMarksSignature,
-  ]);
+  }, [isDarkMode, viewSettings?.invertImgColorInDark, viewSettings?.applyThemeToPDF]);
 
   useEffect(() => {
     const mountCustomFonts = async () => {
@@ -1711,9 +1568,9 @@ const FoliateViewer: React.FC<{
             ref={autoScroll.wipeLineRef}
             className={clsx(
               'absolute left-0 top-0 h-2',
-              'not-eink:bg-linear-to-b theme-dark:from-black/55 from-black/30 to-transparent',
+              'bg-linear-to-b theme-dark:from-black/55 from-black/30 to-transparent',
               'theme-dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]',
-              'eink:border-base-content eink:border-t',
+              '',
             )}
           />
         </div>
@@ -1739,7 +1596,7 @@ const FoliateViewer: React.FC<{
           <Spinner loading={true} />
         </div>
       )}
-      <PositionFollowers bookKey={bookKey} viewRef={viewRef} />
+      <PositionFollowers bookKey={bookKey} />
     </>
   );
 };

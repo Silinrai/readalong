@@ -38,7 +38,6 @@ const settings = (pageTurnStyle: ViewSettings['pageTurnStyle']) =>
     animated: true,
     scrolled: false,
     disableSwipe: false,
-    isEink: false,
     zoomLevel: 100,
     zoomMode: 'fit-page',
   }) as ViewSettings;

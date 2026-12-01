@@ -13,30 +13,22 @@ import {
   isValidCoverSearchTemplate,
   type CoverSearchEngine,
 } from '@/services/metadata/coverSearch';
-import { openWebBrowser } from '@/services/webBrowser/webBrowser';
-import { getWebBrowserOptions } from '@/services/webBrowser/webBrowserOptions';
 import { openExternalUrl } from '@/utils/open';
 
 const NO_ENGINES: CoverSearchEngine[] = [];
 const ENGINE_ICONS = [SiGoogle, TbBrandBing, SiDuckduckgo];
 const ENGINE_TILE =
-  'group eink-bordered border-base-200 bg-base-100 focus-visible:ring-base-content/15 flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-lg border px-3 py-4 text-center focus-visible:outline-hidden focus-visible:ring-2 disabled:opacity-50';
+  'group border-base-200 bg-base-100 focus-visible:ring-base-content/15 flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-lg border px-3 py-4 text-center focus-visible:outline-hidden focus-visible:ring-2 disabled:opacity-50';
 
 interface CoverSearchDialogProps {
   title: string;
   author: string;
-  onSelect: (url: string, pageUrl?: string) => Promise<void> | void;
   onClose: () => void;
 }
 
-export default function CoverSearchDialog({
-  title,
-  author,
-  onSelect,
-  onClose,
-}: CoverSearchDialogProps) {
+export default function CoverSearchDialog({ title, author, onClose }: CoverSearchDialogProps) {
   const _ = useTranslation();
-  const { envConfig, appService } = useEnv();
+  const { envConfig } = useEnv();
   const customEngines = useSettingsStore(
     (state) => state.settings.coverSearchEngines ?? NO_ENGINES,
   );
@@ -46,7 +38,6 @@ export default function CoverSearchDialog({
   const [template, setTemplate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [pendingImage, setPendingImage] = useState<{ url: string; pageUrl: string } | null>(null);
 
   const persist = async (engines: CoverSearchEngine[]) => {
     const { settings, setSettings, saveSettings } = useSettingsStore.getState();
@@ -77,45 +68,11 @@ export default function CoverSearchDialog({
     }
   };
 
-  const selectImage = async () => {
-    if (!pendingImage) return;
-    setBusy(true);
+  // Search opens in the phone's browser: save an image there, then use
+  // Replace to choose it as the cover.
+  const search = (engine: CoverSearchEngine) => {
     setError('');
-    try {
-      await onSelect(pendingImage.url, pendingImage.pageUrl);
-      onClose();
-    } catch {
-      setError(
-        _('Could not load the cover image. Try another image or download it and use Replace.'),
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const search = async (engine: CoverSearchEngine) => {
-    const url = getCoverSearchUrl(engine, query.trim());
-    setError('');
-    setPendingImage(null);
-    if (appService?.appPlatform !== 'tauri') {
-      openExternalUrl(url);
-      return;
-    }
-    setBusy(true);
-    try {
-      const result = await openWebBrowser(url, {
-        ...getWebBrowserOptions(_, !!appService.isEink),
-        selectImage: true,
-      });
-      // Remote pages can forge browser result navigations; confirm in the app before fetching.
-      if (result.image) setPendingImage(result.image);
-    } catch {
-      setError(
-        _('Could not load the cover image. Try another image or download it and use Replace.'),
-      );
-    } finally {
-      setBusy(false);
-    }
+    openExternalUrl(getCoverSearchUrl(engine, query.trim()));
   };
 
   return (
@@ -130,36 +87,10 @@ export default function CoverSearchDialog({
     >
       <div className='flex flex-col gap-4 pb-2 pt-2'>
         <p className='text-neutral-content text-sm leading-relaxed'>
-          {appService?.appPlatform === 'tauri'
-            ? _('Browse for an image, choose the cover, then confirm it in the cover panel.')
-            : _(
-                'Search opens in a new tab. Download a cover image, then use Replace to choose the file.',
-              )}
+          {_(
+            'Search opens in your browser. Download a cover image, then use Replace to choose the file.',
+          )}
         </p>
-        {pendingImage && (
-          <div className='eink-bordered border-base-300 flex flex-col gap-3 rounded-lg border p-4'>
-            <p>{_('Use this image as the book cover?')}</p>
-            <p className='text-neutral-content break-all text-sm'>{pendingImage.url}</p>
-            <div className='flex flex-wrap justify-end gap-2'>
-              <button
-                type='button'
-                className='btn btn-ghost eink-bordered'
-                disabled={busy}
-                onClick={() => setPendingImage(null)}
-              >
-                {_('Cancel')}
-              </button>
-              <button
-                type='button'
-                className='btn btn-contrast'
-                disabled={busy}
-                onClick={() => void selectImage()}
-              >
-                {_('Use this cover')}
-              </button>
-            </div>
-          </div>
-        )}
         <div className='grid grid-cols-2 gap-3'>
           {BUILTIN_COVER_SEARCH_ENGINES.map((engine, index) => {
             const Icon = ENGINE_ICONS[index]!;
@@ -169,7 +100,7 @@ export default function CoverSearchDialog({
                 type='button'
                 className={ENGINE_TILE}
                 disabled={busy || !query.trim()}
-                onClick={() => void search(engine)}
+                onClick={() => search(engine)}
               >
                 <span className='bg-base-200 group-hover:bg-base-300 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-150'>
                   <Icon aria-hidden className='h-5 w-5' />
@@ -197,7 +128,7 @@ export default function CoverSearchDialog({
                 <button
                   type='button'
                   disabled={busy || !query.trim()}
-                  onClick={() => void search(engine)}
+                  onClick={() => search(engine)}
                   className='focus-visible:ring-base-content/15 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-start focus-visible:outline-hidden focus-visible:ring-2'
                 >
                   <MdLanguage aria-hidden className='h-5 w-5 shrink-0' />
@@ -226,7 +157,7 @@ export default function CoverSearchDialog({
             <label className='flex flex-col gap-1'>
               <span>{_('Name')}</span>
               <input
-                className='input eink-bordered w-full'
+                className='input w-full'
                 value={name}
                 disabled={busy}
                 onChange={(event) => setName(event.target.value)}
@@ -236,7 +167,7 @@ export default function CoverSearchDialog({
               <span>{_('URL Template')}</span>
               <input
                 type='url'
-                className='input eink-bordered w-full'
+                className='input w-full'
                 value={template}
                 disabled={busy}
                 placeholder='https://example.com/images?q=%WORD%'
@@ -249,7 +180,7 @@ export default function CoverSearchDialog({
             <div className='flex justify-end gap-2'>
               <button
                 type='button'
-                className='btn btn-ghost eink-bordered'
+                className='btn btn-ghost'
                 disabled={busy}
                 onClick={() => {
                   setAdding(false);

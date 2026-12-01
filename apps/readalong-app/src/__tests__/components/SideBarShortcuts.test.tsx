@@ -71,7 +71,7 @@ vi.mock('@/store/bookDataStore', () => ({
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: () => ({
     getView: () => ({ clearSearch: h.clearViewSearch }),
-    getViewSettings: () => ({ isEink: false, rtl: false }),
+    getViewSettings: () => ({ rtl: false }),
   }),
 }));
 
