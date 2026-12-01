@@ -104,7 +104,9 @@ class Inbox:
     # --- output ---------------------------------------------------------------
     def deliver(self) -> list[str]:
         """Copy each finished audiobook into Finished/ (again when re-voiced)."""
-        notes = []
+        # Books with one title share a file name: only the newest goes there,
+        # or they overwrite each other on every pass (and Drive re-uploads it).
+        newest: dict[str, tuple[float, Path, str]] = {}
         for job in self.store.all():
             if job.state != "completed" or not job.output_epub:
                 continue
@@ -113,7 +115,13 @@ class Inbox:
                 src = self.data_dir.parent / src
             if not src.exists():
                 continue
-            dest = self.root / "Finished" / finished_name(job.title)
+            name = finished_name(job.title)
+            done = job.finished_at or src.stat().st_mtime
+            if name.lower() not in newest or done > newest[name.lower()][0]:
+                newest[name.lower()] = (done, src, name)
+        notes = []
+        for _, src, name in newest.values():
+            dest = self.root / "Finished" / name
             s = src.stat()
             if dest.exists() and dest.stat().st_size == s.st_size and dest.stat().st_mtime >= s.st_mtime:
                 continue

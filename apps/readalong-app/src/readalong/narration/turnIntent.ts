@@ -33,3 +33,13 @@ export const readTurnIntent = (view: object | null | undefined) => ({
 export const consumeUserPageTurn = (view: object | null | undefined) => {
   if (view) userTurns.delete(view);
 };
+
+const swipeLocks = new WeakSet<object>();
+
+/** While narration plays, a sideways swipe must not turn the page. */
+export const setSwipeLock = (view: object, locked: boolean) => {
+  if (locked) swipeLocks.add(view);
+  else swipeLocks.delete(view);
+};
+
+export const isSwipeLocked = (view: object) => swipeLocks.has(view);

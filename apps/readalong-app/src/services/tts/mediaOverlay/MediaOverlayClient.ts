@@ -17,6 +17,7 @@
 // item's tracks) hands over a track list instead, and MultiTrackNarrationClock
 // presents those files as one timeline on top of the same per-platform player.
 
+import { DIAG_ENABLED, diag } from '@/readalong/diagnostics';
 import type { BookDoc } from '@/libs/document';
 import type { AppService } from '@/types/system';
 import { BlobAudioClock, HtmlAudioClock } from '@/services/audiobook/AudiobookClock';
@@ -683,8 +684,12 @@ export class MediaOverlayClient implements TTSClient {
       ) {
         await seekClock(audio, requestedPosition ?? first.clipBegin);
       }
+      // A pause that arrived while this run was loading stays a pause: audio
+      // playing under a paused session leaves the highlight behind.
+      const pausedMeanwhile = () => this.controller?.state === 'paused';
       try {
-        await audio.play();
+        if (!pausedMeanwhile()) await audio.play();
+        if (pausedMeanwhile()) audio.pause();
       } catch (e) {
         // An autoplay rejection is terminal for this attempt; the session's
         // gesture-time unblockAudio() is what normally prevents it.
@@ -707,6 +712,12 @@ export class MediaOverlayClient implements TTSClient {
           language: this.#lang,
         });
         yield { code: 'boundary', mark: par.markName, message: 'narration' };
+        if (DIAG_ENABLED) {
+          diag(
+            `par mark=${par.markName} clip=${par.clipBegin.toFixed(2)}-${par.clipEnd.toFixed(2)} ` +
+              `clock=${audio.currentTime.toFixed(2)} paused=${audio.paused}`,
+          );
+        }
 
         const outcome = await this.#waitUntil(
           audio,

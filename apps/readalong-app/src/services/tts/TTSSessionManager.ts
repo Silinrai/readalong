@@ -114,6 +114,7 @@ export class TTSSessionManager extends EventTarget {
     controller.stopAtChapterEnd = this.#stopAtChapterEnd;
     if (!this.#sleepTimer && this.#chosenSleepSec > 0) this.#armSleepTimer(this.#chosenSleepSec);
     this.#subscribe(controller);
+    ttsMediaBridge.onStopRequested = () => void this.stopActive('user');
     void ttsMediaBridge.bind(controller, meta);
     this.#emitSessionChanged('claimed');
   }

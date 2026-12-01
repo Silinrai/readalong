@@ -1196,3 +1196,22 @@ describe('MediaOverlayClient transport', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:audio');
   });
 });
+
+describe('MediaOverlayClient paused while a run is starting', () => {
+  test('stays paused instead of playing under a paused session, and resumes', async () => {
+    await setup();
+    const state = controller as unknown as { state: string };
+    state.state = 'playing';
+    const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
+    const first = iter.next();
+    // The pause lands while the recording is still loading.
+    state.state = 'paused';
+    await client.pause();
+    await first;
+    expect(audio().paused).toBe(true);
+
+    state.state = 'playing';
+    await client.resume();
+    expect(audio().paused).toBe(false);
+  });
+});

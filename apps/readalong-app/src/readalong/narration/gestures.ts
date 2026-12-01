@@ -3,7 +3,7 @@
 // - Drag up or down on a page: an outline sits on the narrated line under the
 //   finger and follows it, on whichever page of a spread was touched; letting
 //   go plays from that line.
-// - Swipe sideways: narration off; the page turns as usual.
+// - Swipe sideways: narration off. The page turns only if it was paused.
 // Taps are not narration gestures: the middle of the page shows the menu and
 // the sides turn the page (Readalong's zones, or the custom tap zones).
 

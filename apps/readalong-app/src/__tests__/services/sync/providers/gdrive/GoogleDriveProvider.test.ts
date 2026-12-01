@@ -325,3 +325,48 @@ describe('GoogleDriveProvider — Drive transport', () => {
     expect(h.url(7)).toContain('/NID?alt=media');
   });
 });
+
+describe('GoogleDriveProvider — rejected token (401)', () => {
+  const makeRefreshingDrive = () => {
+    let current = 'OLD';
+    const invalidate = vi.fn(async (_token: string) => {
+      current = 'NEW';
+    });
+    const fetchMock = vi.fn();
+    const provider = createGoogleDriveProvider(
+      { getAccessToken: async () => current, invalidate },
+      fetchMock as unknown as FetchFn,
+      { sleep: async () => {} },
+    );
+    const bearer = (n: number) =>
+      (fetchMock.mock.calls[n]?.[1] as { headers: Record<string, string> }).headers[
+        'Authorization'
+      ];
+    return { provider, fetchMock, invalidate, bearer };
+  };
+
+  test('drops the token and retries the same request once with a new one', async () => {
+    const h = makeRefreshingDrive();
+    h.fetchMock
+      .mockResolvedValueOnce(json({}, 401))
+      .mockResolvedValueOnce(json({ files: [folder('RID')] }))
+      .mockResolvedValueOnce(json({ files: [{ id: 'XID' }] }))
+      .mockResolvedValueOnce(text('HELLO'));
+    expect(await h.provider.readText('/Readalong/x.json')).toBe('HELLO');
+    expect(h.invalidate).toHaveBeenCalledTimes(1);
+    expect(h.invalidate).toHaveBeenCalledWith('OLD');
+    expect(h.fetchMock.mock.calls[1]?.[0]).toBe(h.fetchMock.mock.calls[0]?.[0]);
+    expect(h.bearer(0)).toBe('Bearer OLD');
+    expect(h.bearer(1)).toBe('Bearer NEW');
+  });
+
+  test('a second 401 surfaces AUTH_FAILED without looping', async () => {
+    const h = makeRefreshingDrive();
+    h.fetchMock.mockImplementation(async () => json({}, 401));
+    const error = await h.provider.readText('/Readalong/x.json').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(FileSyncError);
+    expect((error as FileSyncError).code).toBe('AUTH_FAILED');
+    expect(h.fetchMock).toHaveBeenCalledTimes(2);
+    expect(h.invalidate).toHaveBeenCalledTimes(1);
+  });
+});

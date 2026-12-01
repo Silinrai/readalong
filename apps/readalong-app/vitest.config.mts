@@ -40,6 +40,9 @@ export default defineConfig({
     },
   },
   test: {
+    // The default 5s is too short when the PC is busy (voicing queue, emulator):
+    // slow first module loads then fail tests that pass on their own.
+    testTimeout: 20_000,
     // Match PR CI's budget: more workers can push CPU-heavy tests past 5s
     // on shared machines (#7239). Override with --maxWorkers when needed.
     maxWorkers: 4,

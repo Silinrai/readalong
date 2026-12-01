@@ -10,7 +10,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { eventDispatcher } from '@/utils/event';
 import { type BookToSend, useAudiobookQueueStore } from './queueStore';
 import type { QueueJob, VoiceProfile } from './types';
-import { pickVoice, rememberVoice } from './voiceChoice';
+import { deletedVoice, pickVoice, rememberVoice } from './voiceChoice';
 import { useQueueClient } from './useQueueConnection';
 
 interface Props {
@@ -52,6 +52,7 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({
   // got the PC's default of that time, which may have changed since, so
   // no voice is marked as its current one then.
   const currentVoice = revoice?.profile || undefined;
+  const gone = deletedVoice(profiles, currentVoice);
 
   const reloadVoices = () => {
     if (!client) return;
@@ -203,6 +204,18 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({
                   <MdRefresh size={18} /> {_('Refresh Voices')}
                 </button>
               </div>
+              {gone && (
+                <p role='status' className='bg-warning/15 mx-3 rounded-lg px-3 py-2 text-sm'>
+                  {currentVoice
+                    ? _('This book was voiced with "{{voice}}", which is no longer on the PC.', {
+                        voice: gone,
+                      })
+                    : _(
+                        'The voice you used last time, "{{voice}}", is no longer on the PC. Check the voice selected below.',
+                        { voice: gone },
+                      )}
+                </p>
+              )}
               <div role='radiogroup' aria-label={_('PC Voice')} className='py-1'>
                 {profiles.length === 0 && (
                   <p className='text-base-content/70 px-4 py-3 text-sm'>

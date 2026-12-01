@@ -48,6 +48,7 @@ import {
 } from '@/readalong/bottombar/toggleBars';
 import { eventDispatcher } from '@/utils/event';
 import type { NativeTouchEventType } from '@/types/system';
+import { isSwipeLocked } from '@/readalong/narration/turnIntent';
 
 // Once the native snapshot fails (older webview, capture bug), stop trying
 // for the rest of the session: the renderer's own `turn-style` animations
@@ -121,7 +122,8 @@ export const applyPageTurnAttributes = (
   } else {
     view.renderer.removeAttribute('turn-style');
   }
-  if (viewSettings.disableSwipe || captured) {
+  // Readalong: narration holds the page still against swipes while it plays.
+  if (viewSettings.disableSwipe || captured || isSwipeLocked(view)) {
     view.renderer.setAttribute('no-swipe', '');
   } else {
     view.renderer.removeAttribute('no-swipe');

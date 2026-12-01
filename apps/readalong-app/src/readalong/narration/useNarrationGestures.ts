@@ -3,7 +3,8 @@
 // - Drag up or down on a page: an outline marks the narrated line under the
 //   finger and follows it, on whichever page of a two-page spread was touched.
 //   Letting go plays from that line.
-// - Swipe sideways: narration off; the page turns as usual.
+// - Swipe sideways while it plays: narration off, and the page stays put.
+//   While it is paused: narration off, and the page turns as usual.
 //
 // Taps do not move the narration: the middle of the page shows the menu and
 // the sides turn the page (narration follows), via Readalong's zones or the
@@ -12,9 +13,14 @@ import { useEffect, useRef } from 'react';
 import type { TTSController } from '@/services/tts';
 import { useReaderStore } from '@/store/readerStore';
 import { eventDispatcher } from '@/utils/event';
-import { registerTouchInterceptor, type TouchDetail } from '@/app/reader/hooks/useTouchInterceptor';
+import { applyPageTurnAttributes } from '@/app/reader/hooks/useCapturedTurn';
+import {
+  registerTouchInterceptor,
+  TOUCH_SWIPE_THRESHOLD_PX,
+  type TouchDetail,
+} from '@/app/reader/hooks/useTouchInterceptor';
 import { classifyNarrationSwipe, isNarrationDrag, textRangeNearWindowPoint } from './gestures';
-import { markSwipeOff, markUserPageTurn } from './turnIntent';
+import { markSwipeOff, markUserPageTurn, setSwipeLock } from './turnIntent';
 import { startsOnSystemGestureEdge } from '@/readalong/gestureEdge';
 import type { NarrationUi } from './useNarrationFollow';
 
@@ -49,6 +55,26 @@ export const useNarrationGestures = ({
   useEffect(() => {
     if (!controller) return;
     const live = () => controllerRef.current === controller;
+    // Not just 'playing': between paragraphs the state briefly reads stopped.
+    const sounding = () => !controller.state.includes('paused') && !controller.terminated;
+
+    // The paginator follows the finger itself, so it is told too.
+    const lockedViews = new Set<NonNullable<ReturnType<typeof getCurrentView>>>();
+    function getCurrentView() {
+      return useReaderStore.getState().getView(bookKey);
+    }
+    const setPageLock = (locked: boolean) => {
+      const view = getCurrentView();
+      const viewSettings = useReaderStore.getState().getViewSettings(bookKey);
+      if (!view || !viewSettings) return;
+      setSwipeLock(view, locked);
+      if (locked) lockedViews.add(view);
+      const isFixedLayout = view.book?.rendition?.layout === 'pre-paginated';
+      applyPageTurnAttributes(view, viewSettings, isFixedLayout);
+    };
+    const syncPageLock = () => setPageLock(sounding());
+    controller.addEventListener('tts-state-change', syncPageLock);
+    syncPageLock();
 
     const playFrom = (range: Range, index: number) => {
       void controller.playFromRange(range, index).then((result) => {
@@ -95,6 +121,26 @@ export const useNarrationGestures = ({
         const { getView, getViewSettings, hoveredBookKey } = useReaderStore.getState();
         const viewSettings = getViewSettings(bookKey);
         if (viewSettings?.scrolled || viewSettings?.readingRulerEnabled) return false;
+        // While it plays, a sideways swipe never turns the page: it is taken
+        // here, from every other swipe handler, and only stops the narration.
+        const sideways =
+          Math.abs(detail.deltaX) >= TOUCH_SWIPE_THRESHOLD_PX &&
+          Math.abs(detail.deltaX) > Math.abs(detail.deltaY);
+        if (sounding() && sideways && !dragging) {
+          if (detail.phase === 'move') return true;
+          if (detail.phase === 'end') {
+            const stops =
+              !hoveredBookKey &&
+              !viewSettings?.disableSwipe &&
+              classifyNarrationSwipe(detail.deltaX, detail.deltaY) === 'turn';
+            if (stops) {
+              const { toast, translate: _ } = uiRef.current;
+              toast(_('Narration off'));
+              eventDispatcher.dispatch('tts-stop', { bookKey });
+            }
+            return true;
+          }
+        }
         // Toolbars up: the swipe is about them.
         if (hoveredBookKey) {
           endDrag();
@@ -126,7 +172,7 @@ export const useNarrationGestures = ({
         }
         if (classifyNarrationSwipe(detail.deltaX, detail.deltaY) === 'turn') {
           if (viewSettings?.disableSwipe) return false;
-          // "I'll read now": narration off, the page turns as usual. Only if
+          // Paused. "I'll read now": narration off, the page turns. Only if
           // it did turn: a short swipe springs back, and the voice goes on.
           const view = getView(bookKey);
           const before = useReaderStore.getState().getProgress(bookKey)?.location;
@@ -153,6 +199,10 @@ export const useNarrationGestures = ({
     return () => {
       unregister();
       endDrag();
+      controller.removeEventListener('tts-state-change', syncPageLock);
+      const current = getCurrentView();
+      if (current) setPageLock(false);
+      for (const view of lockedViews) setSwipeLock(view, false);
     };
   }, [bookKey, controller, controllerRef]);
 };

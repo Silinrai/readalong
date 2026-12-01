@@ -332,7 +332,7 @@ describe('TauriMediaSession.setActive', () => {
     let listenerCount = 0;
     vi.mocked(addPluginListener).mockImplementation(async () => {
       const unregister = vi.fn().mockResolvedValue(undefined);
-      (listenerCount++ < 8 ? oldUnregisters : newUnregisters).push(unregister);
+      (listenerCount++ < 9 ? oldUnregisters : newUnregisters).push(unregister);
       return { unregister } as unknown as PluginListener;
     });
 
@@ -364,9 +364,9 @@ describe('TauriMediaSession.setActive', () => {
     await staleTeardown;
     await session.updateMetadata({ title: 'Replacement' });
 
-    expect(oldUnregisters).toHaveLength(8);
+    expect(oldUnregisters).toHaveLength(9);
     expect(oldUnregisters.every((unregister) => unregister.mock.calls.length === 1)).toBe(true);
-    expect(newUnregisters).toHaveLength(8);
+    expect(newUnregisters).toHaveLength(9);
     expect(newUnregisters.every((unregister) => unregister.mock.calls.length === 0)).toBe(true);
     expect(invoke).toHaveBeenLastCalledWith('plugin:native-tts|update_media_session_metadata', {
       payload: { title: 'Replacement', sessionId: 'new-session' },

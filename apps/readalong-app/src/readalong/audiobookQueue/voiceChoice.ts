@@ -30,3 +30,12 @@ export const pickVoice = (profiles: VoiceProfile[], avoid?: string): string => {
   const last = lastVoice();
   return (pool.find((p) => p.name === last) ?? pool.find((p) => p.default) ?? pool[0])!.name;
 };
+
+/** A remembered voice the PC no longer has (deleted or renamed in
+ *  VoiceStudio), to tell the user about. `bookVoice` (Voice Again: the voice
+ *  the book was made with) comes before the voice used last time. */
+export const deletedVoice = (profiles: VoiceProfile[], bookVoice?: string): string | null => {
+  if (!profiles.length) return null;
+  const remembered = bookVoice ?? lastVoice();
+  return remembered && !profiles.some((p) => p.name === remembered) ? remembered : null;
+};

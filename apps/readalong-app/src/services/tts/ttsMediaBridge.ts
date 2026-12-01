@@ -15,7 +15,6 @@ import { buildTTSMediaMetadata } from '@/utils/ttsMetadata';
 import { fetchImageAsBase64 } from '@/utils/image';
 import { getMediaSession, TauriMediaSession } from '@/libs/mediaSession';
 import { isTauriAppPlatform } from '@/services/environment';
-import { getOSPlatform } from '@/utils/misc';
 import { notifyCarPlayState } from './carPlaySession';
 import { SILENCE_DATA } from './TTSData';
 import { resumePlayback, type PlaybackSource } from '@/services/playback/playbackSource';
@@ -57,7 +56,11 @@ export const unblockAudio = (): void => {
   // Desktop Tauri: the plugin drives the OS media controls, so the element
   // has nothing to host, and on Windows it would register WebView2's own
   // media session next to the native one.
-  if (isTauriAppPlatform() && getOSPlatform() !== 'android') return;
+  //
+  // Readalong, Android: the element made the WebView take audio focus from the
+  // app's own narration service, which paused the narration as it started and
+  // left the highlight stuck. Autoplay needs no unlock there.
+  if (isTauriAppPlatform()) return;
   if (unblockerAudio) return;
   unblockerAudio = document.createElement('audio');
   unblockerAudio.setAttribute('x-webkit-airplay', 'deny');
@@ -133,6 +136,9 @@ export class TTSMediaBridge {
   constructor(resolveMediaSession: () => BridgeMediaSession | null = getMediaSession) {
     this.#resolveMediaSession = resolveMediaSession;
   }
+
+  /** Ends the session: the Android notification's Stop. Set by its owner. */
+  onStopRequested: (() => void) | null = null;
 
   get isBound(): boolean {
     return this.#controller !== null;
@@ -350,9 +356,13 @@ export class TTSMediaBridge {
       // togglePlayPauseCommand (lock-screen center button, headset click).
       mediaSession.setActionHandler('toggle', togglePlay);
     }
-    // 'stop' keeps its long-standing pause mapping; the hard stop lives in
-    // the in-app surfaces (panel, now-playing bar).
+    // Readalong: the app's own notification (Tauri) really stops. A browser's
+    // 'stop' only pauses; the hard stop lives in the in-app surfaces.
     mediaSession.setActionHandler('stop', () => {
+      if (mediaSession instanceof TauriMediaSession && this.onStopRequested) {
+        this.onStopRequested();
+        return;
+      }
       const ctrl = controller();
       if (ctrl?.state === 'playing') void ctrl.pause();
     });

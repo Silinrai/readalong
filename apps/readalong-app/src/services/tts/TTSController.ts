@@ -1,4 +1,5 @@
 import { FoliateView, ViewTTS } from '@/types/view';
+import { DIAG_ENABLED, diag } from '@/readalong/diagnostics';
 import { firstRangeStartingIn, narratedRangeAt } from '@/readalong/narration/gestures';
 import { AppService } from '@/types/system';
 import type { PageInfo, PairedAudiobook } from '@/types/book';
@@ -2795,6 +2796,13 @@ export class TTSController extends EventTarget {
         const range = this.#getTts()?.setMark(mark.name);
         this.#suppressMarkHighlight = false;
         if (range) this.#lastSetMark = { name: mark.name, range };
+        // Readalong: why a highlight stayed behind (diagnostic builds only).
+        if (DIAG_ENABLED) {
+          diag(
+            `highlight mark=${mark.name} found=${!!range} section=${this.#ttsSectionIndex} ` +
+              `shown=${this.#getPrimaryContent()?.index} attached=${this.#attached} state=${this.state}`,
+          );
+        }
         this.#speakWordsArmed = !!range;
         if (wordMode && range) {
           // The previous sentence's last word is no longer sounding.

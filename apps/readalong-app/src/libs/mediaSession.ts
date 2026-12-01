@@ -88,6 +88,14 @@ export class TauriMediaSession {
       });
       listeners.push(pauseListener);
 
+      // Android: the narration notification's Stop (or swiping it away).
+      const stopListener = await addPluginListener('native-tts', 'media-session-stop', () => {
+        if (this.handlers['stop']) {
+          (this.handlers['stop'] as () => void)();
+        }
+      });
+      listeners.push(stopListener);
+
       // iOS single-button toggle (lock-screen center button, headset click).
       // Distinct from 'play'/'pause', which are directional so that audio-focus
       // events (interruptions, route loss) can reuse them safely.

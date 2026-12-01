@@ -572,6 +572,31 @@ def test_drop_folder_queues_settled_epubs_and_delivers_finished_ones(env):
     assert box.deliver() == []                    # unchanged: not copied again
 
 
+def test_two_finished_books_with_one_title_deliver_only_the_newest(env):
+    from genqueue.inbox import Inbox
+    store, tmp = env
+    box = Inbox(store, tmp, tmp / "Inbox", settle=0, nudge=lambda: None, log=lambda m: None)
+    jobs = {}
+    for name, text, finished in (("old", b"first voicing, longer", 100.0), ("new", b"second", 200.0)):
+        make_epub(tmp / "Inbox" / f"{name}.epub", "Same Title", extra=name)
+        box.scan(now=0)
+        box.scan(now=1)
+        job = next(j for j in store.all() if j.title == "Same Title" and j.id not in jobs.values())
+        jobs[name] = job.id
+        out = tmp / "out" / name / "book.narrated.epub"
+        out.parent.mkdir(parents=True)
+        out.write_bytes(text)
+        for state in ("importing", "processing", "completed"):
+            store.update(job.id, state=state)
+        store.update(job.id, output_epub=str(out), finished_at=finished)
+
+    dest = tmp / "Inbox" / "Finished" / "Same Title (narrated).epub"
+    assert box.deliver() == ["finished: Same Title (narrated).epub"]
+    assert dest.read_bytes() == b"second"
+    assert box.deliver() == []                    # the older one never takes it back
+    assert dest.read_bytes() == b"second"
+
+
 # --- found by the phone-side bug hunt ------------------------------------------
 
 def test_an_upload_that_never_finished_cant_be_retried(env):

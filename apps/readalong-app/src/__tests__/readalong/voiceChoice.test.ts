@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pickVoice, rememberVoice } from '@/readalong/audiobookQueue/voiceChoice';
+import { deletedVoice, pickVoice, rememberVoice } from '@/readalong/audiobookQueue/voiceChoice';
 import { QueueClient } from '@/readalong/audiobookQueue/client';
 import type { VoiceProfile } from '@/readalong/audiobookQueue/types';
 
@@ -39,6 +39,32 @@ describe('which PC voice the send dialog starts on', () => {
     expect(pickVoice(voices, 'Nov 24')).toBe('Better');
     localStorage.clear();
     expect(pickVoice(voices, 'Nov 24')).toBe('Sunless');
+  });
+});
+
+describe('notice for a voice deleted on the PC', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('names the voice used last time when the PC no longer has it', () => {
+    rememberVoice('Deleted on the PC');
+    expect(deletedVoice(voices)).toBe('Deleted on the PC');
+  });
+
+  it("Voice Again: names the book's voice when the PC no longer has it", () => {
+    rememberVoice('Sunless');
+    expect(deletedVoice(voices, 'Old narrator')).toBe('Old narrator');
+    expect(deletedVoice(voices, 'Better')).toBeNull();
+  });
+
+  it('says nothing the first time, or when the voice is still there', () => {
+    expect(deletedVoice(voices)).toBeNull();
+    rememberVoice('Sunless');
+    expect(deletedVoice(voices)).toBeNull();
+  });
+
+  it('says nothing without a voice list (the PC did not answer)', () => {
+    rememberVoice('Sunless');
+    expect(deletedVoice([], 'Old narrator')).toBeNull();
   });
 });
 

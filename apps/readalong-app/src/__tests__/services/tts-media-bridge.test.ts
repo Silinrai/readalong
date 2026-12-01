@@ -153,6 +153,36 @@ describe('TTSMediaBridge', () => {
     expect(controller.start).toHaveBeenCalled();
   });
 
+  test("the app notification's stop ends the session; a browser's only pauses", async () => {
+    class RecordingTauriSession extends TauriMediaSession {
+      actions = new Map<string, (() => void) | ((position: number) => void)>();
+      override setActionHandler(
+        action: string,
+        handler: (() => void) | ((position: number) => void) | null,
+      ) {
+        if (handler) this.actions.set(action, handler);
+        else this.actions.delete(action);
+      }
+      override async setActive() {}
+      override async updateMetadata() {}
+      override async updatePlaybackState() {}
+    }
+    const onStop = vi.fn();
+    const tauriSession = new RecordingTauriSession();
+    const tauriBridge = new TTSMediaBridge(() => tauriSession as unknown as MediaSession);
+    tauriBridge.onStopRequested = onStop;
+    await tauriBridge.bind(controller as unknown as TTSController, meta());
+    (tauriSession.actions.get('stop') as () => void)();
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(controller.pause).not.toHaveBeenCalled();
+
+    bridge.onStopRequested = onStop;
+    await bind();
+    fake.handlers.get('stop')!({} as MediaSessionActionDetails);
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(controller.pause).toHaveBeenCalled();
+  });
+
   // #7048: a media key after a mid-sentence pause re-read the sentence from
   // its start, while Space continued in place. An exact 'paused' resumes the
   // audio where it stopped, like the in-app play button; the other paused

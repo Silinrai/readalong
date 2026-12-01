@@ -655,7 +655,7 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
                 val artworkBitmap = args.artwork?.let { loadArtworkFromUrl(it) }
                 // In-process update on the running service; never startService()
                 // — that throws "app is in background" once backgrounded.
-                MediaPlaybackService.pushMetadata(args.sessionId, title, artist, artworkBitmap)
+                NarrationService.pushMetadata(args.sessionId, title, artist, artworkBitmap)
                 invoke.resolve()
             } catch (e: Exception) {
                 invoke.reject("Failed to update metadata: ${e.message}")
@@ -669,16 +669,7 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
         val isPlaying = args.playing ?: false
 
         try {
-            // In-process update on the running service; never startService()
-            // — that throws "app is in background" once backgrounded. position
-            // and duration are null on a bare play/pause flip; the service
-            // keeps the last known values so the scrubber does not reset.
-            MediaPlaybackService.pushPlaybackState(
-                args.sessionId,
-                isPlaying,
-                args.position?.toLong(),
-                args.duration?.toLong(),
-            )
+            NarrationService.pushPlaybackState(args.sessionId, isPlaying)
             invoke.resolve()
         } catch (e: Exception) {
             invoke.reject("Failed to update playback state: ${e.message}")
@@ -689,13 +680,10 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
     fun update_media_library(invoke: Invoke) {
         val args = invoke.parseArgs(UpdateMediaLibraryArgs::class.java)
         try {
-            MediaPlaybackService.saveLibrary(activity, args.booksJson ?: "[]")
-            // Keep a process-local route from Android Auto selections back to
-            // the WebView even while no TTS session is active.
-            MediaPlaybackService.setPluginEventTrigger { event, data -> trigger(event, data) }
+            // Readalong: there is no car library to publish to.
             invoke.resolve()
         } catch (e: Exception) {
-            invoke.reject("Failed to update Android Auto library: ${e.message}")
+            invoke.reject("Failed to update media library: ${e.message}")
         }
     }
 
@@ -712,35 +700,29 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
         try {
             if (active) {
                 cancelIdleTimer()
-                MediaPlaybackService.currentTitle = FOREGROUND_SERVICE_TITLE
-                MediaPlaybackService.currentArtist = FOREGROUND_SERVICE_TEXT
-                // Set before the service starts: activateSession reads it to
-                // decide whether to take audio focus for this session.
-                MediaPlaybackService.ownsAudioFocus = args.ownsAudioFocus ?: true
+                NarrationService.currentTitle = FOREGROUND_SERVICE_TITLE
+                NarrationService.currentArtist = FOREGROUND_SERVICE_TEXT
+                // Set before the service starts: activation reads it to decide
+                // whether to take audio focus for this session.
+                NarrationService.ownsAudioFocus = args.ownsAudioFocus ?: true
                 // Record ownership before service creation. A late teardown
                 // from the prior book must not deactivate this replacement.
-                MediaPlaybackService.requestActivation(args.sessionId, args.bookHash)
-                MediaPlaybackService.setPluginEventTrigger { event, data -> trigger(event, data) }
-                // Persist the book so the Android Auto browse tree can offer a
-                // "Resume last book" entry after the process is cold.
-                args.bookHash?.let {
-                    MediaPlaybackService.saveLastBook(activity, it, args.bookTitle, args.bookAuthor)
-                }
-                val intent = Intent(activity, MediaPlaybackService::class.java).apply {
-                    action = MediaPlaybackService.ACTION_ACTIVATE_SESSION
+                NarrationService.requestActivation(args.sessionId)
+                NarrationService.pluginEventTrigger = { event, data -> trigger(event, data) }
+                val intent = Intent(activity, NarrationService::class.java).apply {
+                    action = NarrationService.ACTION_ACTIVATE_SESSION
                 }
                 Log.d(TAG, "set_media_session_active: startForegroundService")
                 ContextCompat.startForegroundService(activity, intent)
             } else {
-                // Not stopService: Android Auto may keep the service bound for
-                // browsing, in which case stopService would leave the foreground
-                // notification and the keep-alive player running.
-                MediaPlaybackService.requestDeactivation(args.sessionId)
+                // In process, not stopService: a stale stop from the previous
+                // book must not end its replacement.
+                NarrationService.requestDeactivation(args.sessionId)
             }
             invoke.resolve()
         } catch (e: Exception) {
             if (active) {
-                MediaPlaybackService.requestDeactivation(args.sessionId)
+                NarrationService.requestDeactivation(args.sessionId)
             }
             invoke.reject("Failed to set media session active state: ${e.message}")
         }
@@ -1085,8 +1067,8 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
             pauseNarrationNow = null
             resumeNarrationNow = null
 
-            MediaPlaybackService.requestDeactivation()
-            MediaPlaybackService.setPluginEventTrigger(null)
+            NarrationService.requestDeactivation()
+            NarrationService.pluginEventTrigger = null
 
             coroutineScope.cancel()
             textToSpeech?.shutdown()

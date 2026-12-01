@@ -44,6 +44,18 @@ describe('unblockAudio', () => {
     spy.mockRestore();
   });
 
+  test('does not create the keep-alive element on Android', () => {
+    // A playing element makes the WebView take audio focus from the app's own
+    // narration service, which reads it as an interruption and pauses the
+    // narration a moment after it starts.
+    vi.mocked(getOSPlatform).mockReturnValue('android');
+    vi.mocked(isTauriAppPlatform).mockReturnValue(true);
+    const spy = vi.spyOn(document, 'createElement');
+    unblockAudio();
+    expect(spy).not.toHaveBeenCalledWith('audio');
+    spy.mockRestore();
+  });
+
   test('creates the keep-alive element on other platforms', () => {
     // Desktop Chromium only surfaces hardware media keys while an
     // HTMLMediaElement is playing; iOS Safari (web) still needs it against

@@ -25,6 +25,8 @@ const mockView = {
   renderer: {
     getContents: () => [{ index: 0, doc: document as unknown as Document }],
     scrollToAnchor: vi.fn(),
+    setAttribute: vi.fn(),
+    removeAttribute: vi.fn(),
     primaryIndex: 0,
     scrolled: false,
     nextSection: vi.fn(),
