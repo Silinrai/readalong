@@ -371,7 +371,10 @@ const BookmarkPullDown: React.FC<BookmarkPullDownProps> = ({ bookKey, ribbonHidd
             >
               <RiArrowDownLine
                 aria-hidden
-                className={clsx('transition-transform duration-200', pastThreshold && 'rotate-180')}
+                className={clsx(
+                  'transition-transform duration-(--motion-fast)',
+                  pastThreshold && 'rotate-180',
+                )}
               />
               <span>{hintText}</span>
             </div>

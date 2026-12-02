@@ -187,6 +187,8 @@ export interface SystemSettings {
   /** Mouse wheel down turns to the previous page in paginated mode (#6439). */
   /** Hide the e-ink library's Previous/Next buttons; keys still page. */
   alwaysShowStatusBar: boolean;
+  /** Readalong: no slides, scaling or page curl, whatever the system setting says. */
+  reduceMotion?: boolean;
   /** Readalong: keep Android's status bar hidden even while the reader's bars show. */
   hideStatusBarWhileReading?: boolean;
   /** Readalong: the PC that voices audiobooks (genqueue), e.g. http://192.168.0.9:3910. */

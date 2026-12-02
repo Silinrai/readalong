@@ -206,7 +206,8 @@ const SideBar = ({}) => {
         ref={sidebarRef}
         className={clsx(
           'sidebar-container flex min-w-60 select-none flex-col',
-          'full-height transition-[padding-top] duration-300',
+          'full-height',
+          !isSideBarPinned && 'ra-enter-panel ra-enter-panel-start',
           'bg-base-200',
           appService?.hasRoundedWindow && 'rounded-window-top-left rounded-window-bottom-left',
           isSideBarPinned ? 'z-20' : 'z-[45] shadow-2xl',

@@ -380,7 +380,7 @@ const ImportFromFolderDialog: React.FC<ImportFromFolderDialogProps> = ({
             disabled={picking}
             className={clsx(
               'flex w-full items-center gap-2 rounded-lg px-3 py-2.5',
-              'text-start text-sm transition-colors duration-150',
+              'text-start text-sm transition-colors duration-(--motion-instant)',
               'border-base-300 bg-base-200/40 hover:bg-base-200/70',
               'focus-visible:ring-primary/40 focus-visible:outline-hidden focus-visible:ring-2',
               picking && 'opacity-60',

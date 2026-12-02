@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useState } from 'react';
-import { MdCheckCircle, MdCheckCircleOutline, MdOutlineOfflinePin } from 'react-icons/md';
+import { MdOutlineOfflinePin } from 'react-icons/md';
 import { LiaCloudDownloadAltSolid, LiaHeadphonesSolid, LiaInfoCircleSolid } from 'react-icons/lia';
 
 import { Book } from '@/types/book';
@@ -17,6 +17,7 @@ import { getBookTags } from '../utils/libraryUtils';
 import ReadingProgress from './ReadingProgress';
 import BookCover from '@/components/BookCover';
 import { CoverProgress } from '@/readalong/library/CoverProgress';
+import { SelectionMark } from '@/readalong/library/SelectionMark';
 
 interface BookItemProps {
   book: Book;
@@ -131,8 +132,9 @@ const BookItem: React.FC<BookItemProps> = ({
       <div
         title={coverOnly ? book.title : undefined}
         className={clsx(
-          'bookitem-main relative flex justify-center overflow-hidden rounded-sm',
+          'bookitem-main relative flex justify-center overflow-hidden rounded-lg',
           !fitCoverInGrid && 'aspect-28/41',
+          'ra-cover',
           coverFit === 'crop' && 'shadow-md',
           mode === 'grid' && 'items-end',
           mode === 'list' && 'w-20 shrink-0 items-center',
@@ -144,7 +146,7 @@ const BookItem: React.FC<BookItemProps> = ({
           book={book}
           coverFit={coverFit}
           showSpine={showSpine}
-          imageClassName={clsx('shadow-md', showSpine ? 'rounded-none' : 'rounded-sm')}
+          imageClassName={clsx('shadow-md', showSpine ? 'rounded-none' : 'rounded-lg')}
           onAspectRatioChange={setCoverAspect}
         />
         {/* Readalong: progress line, shown in the shelf look only (CSS). */}
@@ -175,24 +177,14 @@ const BookItem: React.FC<BookItemProps> = ({
             #{seriesIndex}
           </span>
         )}
-        {bookSelected && (
-          <div className='absolute inset-0 bg-black opacity-30 transition-opacity duration-300'></div>
-        )}
-        {isSelectMode && (
-          <div className='absolute bottom-1 right-1'>
-            {bookSelected ? (
-              <MdCheckCircle className='fill-blue-500' />
-            ) : (
-              <MdCheckCircleOutline className='fill-gray-300 drop-shadow-xs' />
-            )}
-          </div>
-        )}
+        {bookSelected && <div className='ra-selected-wash' aria-hidden='true' />}
+        {isSelectMode && <SelectionMark selected={bookSelected} />}
       </div>
       {!coverOnly && (
         <div
           className={clsx(
             'flex w-full flex-col p-0',
-            mode === 'grid' && 'pt-2',
+            mode === 'grid' && 'pt-2.5 gap-0.5',
             mode === 'list' && 'gap-1 py-0',
           )}
         >
@@ -200,8 +192,8 @@ const BookItem: React.FC<BookItemProps> = ({
             <h4
               title={book.title}
               className={clsx(
-                'overflow-hidden text-ellipsis font-semibold',
-                mode === 'grid' && 'block whitespace-nowrap text-xs',
+                'overflow-hidden text-ellipsis font-medium',
+                mode === 'grid' && 'line-clamp-2 min-h-[2.75em] text-[0.8125rem] leading-snug',
                 mode === 'list' && 'line-clamp-1 text-base',
               )}
             >

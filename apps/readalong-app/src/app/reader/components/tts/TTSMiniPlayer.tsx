@@ -226,11 +226,13 @@ const TTSMiniPlayer = ({
         'absolute z-40 inset-x-4 sm:inset-x-0 sm:mx-auto sm:w-full sm:max-w-md',
         // Readalong: room for the title and time left on an unfolded Fold.
         'min-[700px]:max-w-xl',
-        'transition-[bottom,opacity] duration-300',
+        'ra-mini-player',
         visible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
       )}
       style={{
-        bottom: `${bottomOffset}px`,
+        bottom: 0,
+        // Moved by a transform: animating `bottom` lays the page out each frame.
+        translate: `0 ${-bottomOffset}px`,
         marginBottom: `${safeAreaMargin}px`,
         // iPhone Duo's status-bar strip reports as a large left/right inset
         // (#6307); clear it without losing the card's inset-x-4 margin. Width
@@ -250,11 +252,11 @@ const TTSMiniPlayer = ({
       {/* Readalong: no overflow-hidden on the card itself, so the sleep timer
           menu can open above it; the progress line is clipped by its own
           rounded wrapper instead. */}
-      <div className='bg-base-300 relative rounded-2xl shadow-lg'>
+      <div className='ra-floating relative rounded-3xl'>
         {hasTimeline && (
           <div
             aria-hidden='true'
-            className='pointer-events-none absolute inset-0 overflow-hidden rounded-2xl'
+            className='pointer-events-none absolute inset-0 overflow-hidden rounded-3xl'
           >
             {/* E-ink has no legible grey tints: delineate the track with a crisp
                 1px hairline, drop the buffer fill, and paint progress solid. */}
@@ -275,7 +277,7 @@ const TTSMiniPlayer = ({
           </div>
         )}
         {playerStyle === 'full' ? (
-          <div className='text-base-content flex h-14 items-center gap-1 px-2'>
+          <div className='text-base-content flex h-16 items-center gap-1 px-3'>
             <div
               role='button'
               tabIndex={0}
@@ -291,12 +293,18 @@ const TTSMiniPlayer = ({
                 <img
                   src={book.coverImageUrl}
                   alt=''
-                  className='h-10 w-10 shrink-0 rounded-lg object-cover'
+                  className='h-11 w-11 shrink-0 rounded-xl object-cover'
                   onError={() => setCoverFailed(true)}
                 />
               ) : null}
-              <div className='flex min-w-0 flex-col'>
-                <span className='truncate text-sm'>{book?.title ?? ''}</span>
+              {/* A phone has room for the cover or a two-letter title, not both. */}
+              <div
+                className={clsx(
+                  'min-w-0 flex-col',
+                  book?.coverImageUrl && !coverFailed ? 'hidden min-[500px]:flex' : 'flex',
+                )}
+              >
+                <span className='truncate text-sm font-medium'>{book?.title ?? ''}</span>
                 {(sectionLabel || timeLabel) && (
                   <span className='text-base-content/70 truncate text-xs tabular-nums'>
                     {[sectionLabel, timeLabel].filter(Boolean).join(' · ')}
@@ -329,7 +337,7 @@ const TTSMiniPlayer = ({
             <div dir='ltr' className='flex shrink-0 items-center gap-1'>
               <button
                 type='button'
-                className='shrink-0 rounded-full p-1'
+                className='ra-press shrink-0 rounded-full p-1'
                 aria-label={audioTransport ? _('Back 15 Seconds') : _('Previous Sentence')}
                 onClick={() => onBackward(true)}
               >
@@ -341,7 +349,7 @@ const TTSMiniPlayer = ({
               </button>
               <button
                 type='button'
-                className='relative shrink-0 rounded-full p-0.5'
+                className='ra-press relative shrink-0 rounded-full p-0.5'
                 aria-label={isPlaying ? _('Pause') : _('Play')}
                 aria-busy={buffering}
                 onClick={onTogglePlay}
@@ -358,7 +366,7 @@ const TTSMiniPlayer = ({
               </button>
               <button
                 type='button'
-                className='shrink-0 rounded-full p-1'
+                className='ra-press shrink-0 rounded-full p-1'
                 aria-label={audioTransport ? _('Forward 30 Seconds') : _('Next Sentence')}
                 onClick={() => onForward(true)}
               >
@@ -370,7 +378,7 @@ const TTSMiniPlayer = ({
               </button>
               <button
                 type='button'
-                className='shrink-0 rounded-full p-1'
+                className='ra-press shrink-0 rounded-full p-1'
                 aria-label={_('Stop reading aloud')}
                 onClick={onStop}
               >
@@ -407,7 +415,7 @@ const TTSMiniPlayer = ({
             </button>
             <button
               type='button'
-              className='shrink-0 rounded-full p-1'
+              className='ra-press shrink-0 rounded-full p-1'
               aria-label={audioTransport ? _('Previous Chapter') : _('Previous Paragraph')}
               onClick={() => onBackward(false)}
             >
@@ -419,7 +427,7 @@ const TTSMiniPlayer = ({
             </button>
             <button
               type='button'
-              className='shrink-0 rounded-full p-1'
+              className='ra-press shrink-0 rounded-full p-1'
               aria-label={audioTransport ? _('Back 15 Seconds') : _('Previous Sentence')}
               onClick={() => onBackward(true)}
             >
@@ -442,7 +450,7 @@ const TTSMiniPlayer = ({
             </button>
             <button
               type='button'
-              className='shrink-0 rounded-full p-1'
+              className='ra-press shrink-0 rounded-full p-1'
               aria-label={audioTransport ? _('Forward 30 Seconds') : _('Next Sentence')}
               onClick={() => onForward(true)}
             >
@@ -458,7 +466,7 @@ const TTSMiniPlayer = ({
                 started it. */}
             <button
               type='button'
-              className='shrink-0 rounded-full p-1'
+              className='ra-press shrink-0 rounded-full p-1'
               aria-label={audioTransport ? _('Next Chapter') : _('Next Paragraph')}
               onClick={() => onForward(false)}
             >

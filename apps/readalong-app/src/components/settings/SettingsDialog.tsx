@@ -39,6 +39,7 @@ import {
   stepBackSettingsSubPage,
   trackSettingsScroll,
 } from './settingsSubPageBack';
+import { prefersReducedMotion, scrollBehavior } from '@/utils/motion';
 
 export type SettingsPanelType =
   | 'Font'
@@ -202,17 +203,12 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
 
     const finish = () => {
       pull = null;
-      panel.style.transition = 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)';
+      panel.style.transition = 'transform var(--motion-normal) var(--ease-out-expo)';
       panel.style.transform = '';
     };
     const start = (event: TouchEvent) => {
       finish();
-      if (
-        event.touches.length !== 1 ||
-        document.documentElement.dataset['eink'] === 'true' ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      )
-        return;
+      if (event.touches.length !== 1 || prefersReducedMotion()) return;
       const target = event.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable]')) return;
       // A nested scroller keeps its own gestures.
@@ -372,7 +368,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
         `[data-setting-id="${activeSettingsItemId}"]`,
       );
       if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        element.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
         element.classList.add('settings-highlight');
         setTimeout(() => element.classList.remove('settings-highlight'), 2000);
       }
@@ -445,7 +441,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
     const container = tabsRef.current;
     if (!container) return;
     const amount = container.clientWidth * 0.7;
-    container.scrollBy({ left: isRtl ? -amount : amount, behavior: 'smooth' });
+    container.scrollBy({ left: isRtl ? -amount : amount, behavior: scrollBehavior() });
   };
 
   const currentPanel = tabConfig.find((tab) => tab.tab === activePanel);
@@ -531,7 +527,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
               role='group'
               aria-label={_('Settings Panels') + ' - ' + (currentPanel?.label || '')}
               className={clsx(
-                'dialog-tabs ms-1 flex h-10 w-full items-center gap-1 overflow-x-auto sm:ms-0',
+                'dialog-tabs ms-1 flex h-12 w-full items-center gap-1 overflow-x-auto sm:ms-0',
               )}
               style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
             >
@@ -544,8 +540,10 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
                     tabIndex={0}
                     title={label}
                     className={clsx(
-                      'btn btn-ghost text-base-content btn-sm gap-1 px-2 max-[350px]:px-1',
-                      activePanel === tab ? 'btn-active' : '',
+                      'btn btn-ghost btn-sm h-10 min-h-10 gap-1.5 rounded-full px-3 max-[350px]:px-1',
+                      activePanel === tab
+                        ? 'bg-base-content/10 text-base-content'
+                        : 'text-base-content/65',
                     )}
                     onClick={() => handleSetActivePanel(tab)}
                   >

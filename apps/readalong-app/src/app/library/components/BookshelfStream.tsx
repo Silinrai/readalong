@@ -228,7 +228,7 @@ export const BookshelfCarousel = ({
               aria-label={direction < 0 ? _('Scroll left') : _('Scroll right')}
               onClick={() => scrollPage(direction, true)}
               style={{ top: coverCenter ?? '50%' }}
-              className={`bg-base-100 border-base-content/10 hover:border-base-content/30 pointer-events-none absolute -translate-y-1/2 rounded-full border p-1 opacity-0 shadow-xs transition-[opacity,border-color] duration-200 group-hover/carousel:pointer-events-auto group-hover/carousel:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 ${direction < 0 ? 'start-2' : 'end-2'}`}
+              className={`bg-base-100 border-base-content/10 hover:border-base-content/30 pointer-events-none absolute -translate-y-1/2 rounded-full border p-1 opacity-0 shadow-xs transition-[opacity,border-color] duration-(--motion-fast) group-hover/carousel:pointer-events-auto group-hover/carousel:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 ${direction < 0 ? 'start-2' : 'end-2'}`}
             >
               <Icon
                 size={20}

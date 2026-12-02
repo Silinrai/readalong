@@ -91,7 +91,7 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
         <div
           className={clsx(
             'absolute left-1/2 top-0 z-50 -translate-x-1/2',
-            'transition-opacity duration-300',
+            'transition-opacity duration-(--motion-normal)',
             isBackButtonVisible ? 'opacity-100' : 'opacity-0',
             safeAreaInsets?.top ? '' : 'py-1',
           )}

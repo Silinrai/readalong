@@ -78,7 +78,7 @@ export const NoteActions: React.FC<{ bookKey: string; item: BookNote; revealClas
     }
   };
 
-  const buttonClass = `btn btn-ghost btn-xs p-0 opacity-0 transition duration-300 ease-in-out hover:border-transparent hover:bg-transparent ${revealClass}`;
+  const buttonClass = `btn btn-ghost btn-xs p-0 opacity-0 transition duration-(--motion-normal) ease-in-out hover:border-transparent hover:bg-transparent ${revealClass}`;
 
   return (
     <>

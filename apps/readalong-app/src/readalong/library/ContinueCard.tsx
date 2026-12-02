@@ -16,11 +16,14 @@ type Props = {
     book: Book,
     options?: { redownload?: boolean; queued?: boolean },
   ) => Promise<boolean>;
+  /** While books are being selected the card stays, dimmed: removing it would
+   *  move the shelf under the finger that is still holding a book. */
+  isSelectMode?: boolean;
 };
 
 const noop = () => {};
 
-export const ContinueCard = ({ books, handleBookDownload }: Props) => {
+export const ContinueCard = ({ books, handleBookDownload, isSelectMode = false }: Props) => {
   const _ = useTranslation();
   const book = useMemo(() => continueReadingBook(books), [books]);
   const { openBook } = useOpenBook({ setLoading: noop, handleBookDownload });
@@ -30,6 +33,7 @@ export const ContinueCard = ({ books, handleBookDownload }: Props) => {
     <button
       type='button'
       className='ra-continue-card'
+      disabled={isSelectMode}
       aria-label={`${_('Continue')}: ${book.title}`}
       onClick={() => void openBook(book)}
     >

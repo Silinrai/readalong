@@ -167,7 +167,7 @@ const MiscPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
           />
           <button
             className={clsx(
-              'hover:bg-base-300 bg-base-200 absolute bottom-2 end-4 h-8 items-center rounded-md px-3 text-xs font-medium transition-colors duration-150',
+              'hover:bg-base-300 bg-base-200 absolute bottom-2 end-4 h-8 items-center rounded-md px-3 text-xs font-medium transition-colors duration-(--motion-instant)',
               'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
               // Tailwind 4 orders `inline-flex` after `hidden`, so the display
               // must be exclusive rather than an override.

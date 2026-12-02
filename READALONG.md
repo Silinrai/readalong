@@ -360,3 +360,17 @@ Not done: item 5 (chapter number alone on a page), automatic left alignment
 on narrow columns, the drag-taller sheet on the cover screen, chapter / time
 left / play on the Continue card. 15 new strings translated into all 34
 locales (by Claude; worth a native-speaker pass).
+
+## Motion and visual refresh (2026-12-02)
+
+- **Motion tokens** in `styles/readalong-motion.css`; transitions animate only
+  transform and opacity. Page curl, page text and the narration highlight are
+  unchanged.
+- **Reduce Motion** switch (Settings > Behavior > Animation, `reduceMotion` in
+  the system settings, off by default): `utils/motion.ts` + `data-reduce-motion`.
+  It overrides page animation without changing the reader's own choice.
+- **Look**: `styles/readalong-ui.css` (floating surfaces, hairline bars, covers,
+  menus, selection marks). The reader's top and bottom bars share `base-200`.
+- **Long-press selection**: the Continue card stays in place, dimmed, while
+  selecting, and `useLongPress` ignores a `contextmenu` that lands on an item
+  other than the one pressed.

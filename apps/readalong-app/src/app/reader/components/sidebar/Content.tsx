@@ -88,10 +88,13 @@ const SidebarContent: React.FC<{
           defer
         >
           <div
-            className={clsx('scroll-container h-full transition-opacity duration-300 ease-in-out', {
-              'opacity-0': fade,
-              'opacity-100': !fade,
-            })}
+            className={clsx(
+              'scroll-container h-full transition-opacity duration-(--motion-normal) ease-in-out',
+              {
+                'opacity-0': fade,
+                'opacity-100': !fade,
+              },
+            )}
           >
             {targetTab === 'toc' && (bookDoc.toc || bookDoc.getPageThumbnail) && (
               <TOCView toc={bookDoc.toc ?? []} bookDoc={bookDoc} bookKey={sideBarBookKey} />

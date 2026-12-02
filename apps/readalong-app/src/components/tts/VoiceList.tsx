@@ -130,7 +130,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
             aria-pressed={!!status}
             onClick={() => preview.toggle(group, voice)}
             className={clsx(
-              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-(--motion-instant)',
               'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
               status ? 'bg-base-content text-base-100' : 'bg-base-200 hover:bg-base-300',
             )}
@@ -193,7 +193,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
             title={isFavorite ? _('Remove from favorites') : _('Add to favorites')}
             onClick={() => toggleFavorite(group, voice)}
             className={clsx(
-              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-(--motion-instant)',
               'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
               isFavorite ? 'text-base-content' : 'text-base-content/50 hover:text-base-content',
             )}

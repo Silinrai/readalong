@@ -269,7 +269,7 @@ export default function AppLockDialog() {
                   '',
                   'h-10 rounded-lg px-4 text-sm font-medium',
                   'text-base-content hover:bg-base-200',
-                  'transition-colors duration-150',
+                  'transition-colors duration-(--motion-instant)',
                   'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
                   'disabled:cursor-not-allowed disabled:opacity-60',
                   'disabled:hover:bg-transparent',

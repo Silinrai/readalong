@@ -53,7 +53,7 @@ const SubPageHeader: React.FC<SubPageHeaderProps> = ({
           <button
             type='button'
             onClick={onBack}
-            className='hover:text-primary transition-colors duration-150 focus-visible:underline focus-visible:outline-hidden'
+            className='hover:text-primary transition-colors duration-(--motion-instant) focus-visible:underline focus-visible:outline-hidden'
           >
             {parentLabel}
           </button>

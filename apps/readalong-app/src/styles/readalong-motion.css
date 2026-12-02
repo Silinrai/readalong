@@ -1,0 +1,166 @@
+/* Readalong motion (.claude/skills/ui-motion). Only opacity, transform and the
+   individual transform properties move; nothing here overshoots. */
+
+:root {
+  --motion-instant: 100ms; /* hover, press, focus */
+  --motion-fast: 180ms; /* menus, toggles, small state changes */
+  --motion-normal: 260ms; /* sheets, drawers, dialogs */
+  --motion-slow: 380ms; /* whole views */
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-in-out-cubic: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Press feedback: at once under the finger, easing back on release. */
+.btn:not(:disabled),
+.ra-press {
+  transition:
+    color var(--motion-instant) var(--ease-out-quart),
+    background-color var(--motion-instant) var(--ease-out-quart),
+    border-color var(--motion-instant) var(--ease-out-quart),
+    opacity var(--motion-instant) var(--ease-out-quart),
+    scale var(--motion-fast) var(--ease-out-quart);
+}
+.btn:not(:disabled):active,
+.ra-press:not(:disabled):active {
+  scale: 0.96;
+  translate: none;
+}
+
+/* Reader panels above the bottom bar. `visibility` waits for the slide out. */
+.ra-sheet-slide {
+  transition:
+    translate var(--motion-normal) var(--ease-out-expo),
+    visibility 0s linear;
+}
+.ra-sheet-slide.invisible {
+  transition:
+    translate var(--motion-fast) var(--ease-out-quart),
+    visibility 0s linear var(--motion-fast);
+}
+
+/* Drawers and overlays enter from @starting-style, so a reversal picks up from
+   wherever they are. At rest nothing is transformed. */
+.ra-enter-panel {
+  transition: translate var(--motion-normal) var(--ease-out-expo);
+}
+@starting-style {
+  .ra-enter-panel-start {
+    translate: -100% 0;
+  }
+  .ra-enter-panel-end {
+    translate: 100% 0;
+  }
+}
+@media (max-width: 639px) {
+  @starting-style {
+    .ra-enter-panel-start,
+    .ra-enter-panel-end {
+      translate: 0 100%;
+    }
+  }
+}
+
+.ra-enter-fade {
+  transition: opacity var(--motion-fast) var(--ease-out-quart);
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.ra-enter-rise {
+  transition:
+    opacity var(--motion-fast) var(--ease-out-quart),
+    translate var(--motion-normal) var(--ease-out-expo);
+  @starting-style {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+
+.ra-mini-player {
+  transition:
+    translate var(--motion-normal) var(--ease-out-expo),
+    opacity var(--motion-fast) var(--ease-out-quart);
+}
+
+/* A filled bar: scaled, not resized. --ra-progress is 0 to 1. */
+.ra-progress-fill {
+  width: 100%;
+  transform: scaleX(var(--ra-progress, 0));
+  transform-origin: left center;
+  transition: transform var(--motion-normal) var(--ease-out-quart);
+}
+[dir='rtl'] .ra-progress-fill {
+  transform-origin: right center;
+}
+
+/* Bottom sheets come up from the edge they sit on. */
+@media (max-width: 639px) {
+  .modal > .modal-box.settings-content {
+    scale: 1;
+    opacity: 1;
+    translate: 0 100%;
+  }
+  .modal:is(.modal-open, [open]) > .modal-box.settings-content {
+    translate: 0 0;
+    @starting-style {
+      translate: 0 100%;
+    }
+  }
+}
+.modal > .modal-box {
+  transition:
+    translate var(--motion-normal) var(--ease-out-expo),
+    scale var(--motion-fast) var(--ease-out-quart),
+    opacity var(--motion-fast) var(--ease-out-quart);
+}
+
+/* Reduce Motion (Settings > Behavior) and e-ink: changes happen at once. The
+   system setting gets the same rules below; CSS cannot share one block between
+   a selector and a media query. */
+html:is([data-reduce-motion='true'], [data-eink='true']),
+html:is([data-reduce-motion='true'], [data-eink='true']) *,
+html:is([data-reduce-motion='true'], [data-eink='true']) *::before,
+html:is([data-reduce-motion='true'], [data-eink='true']) *::after,
+html:is([data-reduce-motion='true'], [data-eink='true'])::view-transition-group(*),
+html:is([data-reduce-motion='true'], [data-eink='true'])::view-transition-old(*),
+html:is([data-reduce-motion='true'], [data-eink='true'])::view-transition-new(*) {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+html:is([data-reduce-motion='true'], [data-eink='true']) foliate-view::part(container) {
+  transition: none;
+}
+/* Loading marks stay, without moving: three dots instead of daisyUI's animated
+   mask, and a still ring for the spinners. */
+html:is([data-reduce-motion='true'], [data-eink='true']) .loading {
+  mask-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='4' cy='12' r='3'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Ccircle cx='20' cy='12' r='3'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  foliate-view::part(container) {
+    transition: none;
+  }
+  .loading {
+    mask-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='4' cy='12' r='3'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Ccircle cx='20' cy='12' r='3'/%3E%3C/svg%3E");
+  }
+}

@@ -92,7 +92,7 @@ const IntegrationRow: React.FC<IntegrationRowProps> = ({ icon: Icon, title, stat
       onClick={onClick}
       className={clsx(
         'group flex w-full items-center gap-3 px-4 py-3 text-left',
-        'transition-colors duration-150',
+        'transition-colors duration-(--motion-instant)',
         'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset',
       )}
     >
@@ -100,7 +100,7 @@ const IntegrationRow: React.FC<IntegrationRowProps> = ({ icon: Icon, title, stat
         className={clsx(
           'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
           'bg-base-200 text-base-content/70',
-          'transition-colors duration-150',
+          'transition-colors duration-(--motion-instant)',
           'group-hover:bg-base-300/70',
         )}
       >

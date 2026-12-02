@@ -14,6 +14,7 @@ import { getDirFromUILanguage } from '@/utils/rtl';
 import { eventDispatcher } from '@/utils/event';
 import { getHorizontalInsetStyle } from '@/utils/insets';
 import { Overlay } from './Overlay';
+import { prefersReducedMotion } from '@/utils/motion';
 
 const VELOCITY_THRESHOLD = 0.5;
 const SNAP_THRESHOLD = 0.2;
@@ -258,7 +259,7 @@ const Dialog: React.FC<DialogProps> = ({
       overlay.style.opacity = `${1 - heightFraction}`;
 
       setIsFullHeightInMobile(top < 44);
-      modal.style.transition = `padding-top 0.3s ease-out`;
+      modal.style.transition = 'none';
     }
   };
 
@@ -313,10 +314,8 @@ const Dialog: React.FC<DialogProps> = ({
       modal.style.transform = `translateY(${currentTop - restingTop}px)`;
       // Commit the equivalent position before animating back to rest.
       modal.getBoundingClientRect();
-      const reduceMotion =
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-        document.documentElement.dataset['eink'] === 'true';
-      const easing = '0.3s cubic-bezier(0.22, 1, 0.36, 1)';
+      const reduceMotion = prefersReducedMotion();
+      const easing = 'var(--motion-normal) var(--ease-out-expo)';
       modal.style.transition = reduceMotion ? 'none' : `transform ${easing}`;
       modal.style.transform = '';
       overlay.style.transition = reduceMotion ? 'none' : `opacity ${easing}`;
@@ -325,7 +324,7 @@ const Dialog: React.FC<DialogProps> = ({
       // dialog is opened without snap
       setIsFullHeightInMobile(true);
       modal.style.height = '100%';
-      modal.style.transition = `transform 0.3s ease-out`;
+      modal.style.transition = 'transform var(--motion-normal) var(--ease-out-expo)';
       modal.style.transform = `translateY(0%)`;
       overlay.style.opacity = '0';
     }
@@ -413,7 +412,7 @@ const Dialog: React.FC<DialogProps> = ({
         onTouchMove={handleSheetTouchMove}
         onTouchCancel={handleSheetTouchCancel}
         className={clsx(
-          'modal-box settings-content absolute z-20 flex flex-col rounded-none rounded-tl-2xl rounded-tr-2xl p-0 sm:rounded-2xl',
+          'modal-box settings-content absolute z-20 flex flex-col rounded-none rounded-tl-3xl rounded-tr-3xl p-0 sm:rounded-3xl',
           'h-full max-h-full w-full max-w-full',
           fullScreen
             ? 'rounded-none!'
@@ -450,12 +449,12 @@ const Dialog: React.FC<DialogProps> = ({
         <div
           className={clsx(
             'drag-handle mb-2 h-6 max-h-6 min-h-6 w-full cursor-row-resize items-center justify-center',
-            'transition-padding-top flex duration-300 ease-out sm:hidden',
+            'flex sm:hidden',
           )}
           onMouseDown={beginDrag}
           onTouchStart={beginDrag}
         >
-          <div className='bg-base-content/50 h-1 w-10 rounded-full'></div>
+          <div className='bg-base-content/25 h-1 w-9 rounded-full'></div>
         </div>
         <div className='dialog-header sticky top-1 z-10 flex items-center justify-between px-2 sm:pe-3 sm:ps-2'>
           {header ? (
@@ -479,7 +478,7 @@ const Dialog: React.FC<DialogProps> = ({
                 )}
               </button>
               <div className='z-15 pointer-events-none absolute inset-0 flex h-11 items-center justify-center'>
-                <span className='line-clamp-1 text-center font-bold'>{title ?? ''}</span>
+                <span className='line-clamp-1 text-center font-semibold'>{title ?? ''}</span>
               </div>
               <button
                 aria-label={_('Close')}

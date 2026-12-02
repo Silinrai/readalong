@@ -93,7 +93,7 @@ const AutoScrollControl: React.FC<AutoScrollControlProps> = ({
 
   const buttonClass = clsx(
     'flex items-center justify-center rounded-full p-1.5',
-    'transition-all duration-200 ease-out',
+    'transition-[color,background-color,border-color,opacity,scale,translate] duration-(--motion-fast) ease-out',
     'hover:bg-base-200 active:scale-90',
   );
 
@@ -109,7 +109,7 @@ const AutoScrollControl: React.FC<AutoScrollControlProps> = ({
         // column is off the window center and the pill must stay under the
         // text it controls.
         'absolute bottom-6 left-1/2 z-50 -translate-x-1/2',
-        'transition-[opacity,filter,transform] duration-200 ease-out',
+        'transition-[opacity,filter,transform] duration-(--motion-fast) ease-out',
         isVisible
           ? 'pointer-events-auto translate-y-0 scale-100 opacity-100 blur-0'
           : 'pointer-events-none translate-y-4 scale-90 opacity-0 blur-xs',

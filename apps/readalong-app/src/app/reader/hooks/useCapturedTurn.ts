@@ -49,6 +49,7 @@ import {
 import { eventDispatcher } from '@/utils/event';
 import type { NativeTouchEventType } from '@/types/system';
 import { isSwipeLocked } from '@/readalong/narration/turnIntent';
+import { pagesAnimate } from '@/utils/motion';
 
 // Once the native snapshot fails (older webview, capture bug), stop trying
 // for the rest of the session: the renderer's own `turn-style` animations
@@ -65,7 +66,7 @@ const isPanningFixedLayout = (viewSettings: ViewSettings) =>
   viewSettings.zoomLevel > 100 || viewSettings.zoomMode !== 'fit-page';
 
 const canCaptureTurn = (viewSettings: ViewSettings) =>
-  isTauriAppPlatform() && !captureBroken && viewSettings.animated && !viewSettings.scrolled;
+  isTauriAppPlatform() && !captureBroken && pagesAnimate(viewSettings) && !viewSettings.scrolled;
 
 /**
  * The turn style the captured-page pipeline should drive for this view, or

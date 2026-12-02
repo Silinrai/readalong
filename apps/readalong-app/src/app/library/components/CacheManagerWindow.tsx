@@ -265,8 +265,8 @@ export const CacheManagerWindow = () => {
             <div className='space-y-2'>
               <div className='bg-base-200 h-1.5 w-full overflow-hidden rounded-full'>
                 <div
-                  className='bg-base-content h-full rounded-full transition-all duration-300'
-                  style={{ width: `${progressPercentage}%` }}
+                  className='bg-base-content ra-progress-fill h-full rounded-full'
+                  style={{ '--ra-progress': progressPercentage / 100 } as React.CSSProperties}
                 />
               </div>
               <div className='text-base-content/55 flex items-center justify-between gap-3 text-xs'>

@@ -129,7 +129,7 @@ const ResultGroupMatches = memo(
               key={`${match.locator.section}:${match.locator.start}:${match.locator.end}`}
               type='button'
               className={clsx(
-                'transition-colors mx-1.5 block w-[calc(100%-0.75rem)] rounded-lg px-2.5 py-2 text-start duration-150',
+                'transition-colors mx-1.5 block w-[calc(100%-0.75rem)] rounded-lg px-2.5 py-2 text-start duration-(--motion-instant)',
                 'hover:bg-base-200/60 focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset',
                 '',
               )}
@@ -383,7 +383,7 @@ const LibrarySearchResults = ({
               </span>
               <button
                 type='button'
-                className='hover:text-base-content transition-colors shrink-0 font-medium duration-150'
+                className='hover:text-base-content transition-colors shrink-0 font-medium duration-(--motion-instant)'
                 onClick={cancel}
               >
                 {_('Cancel')}
@@ -437,7 +437,7 @@ const LibrarySearchResults = ({
                         count: group.matchCount,
                       })}
                       className={clsx(
-                        'transition-colors flex min-h-14 w-full items-center gap-3 rounded-t-xl px-3 py-2 text-start duration-150',
+                        'transition-colors flex min-h-14 w-full items-center gap-3 rounded-t-xl px-3 py-2 text-start duration-(--motion-instant)',
                         'hover:bg-base-200/60 focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset',
                         !isExpanded && 'rounded-b-xl',
                       )}
@@ -462,7 +462,7 @@ const LibrarySearchResults = ({
                         height='6'
                         aria-hidden='true'
                         className={clsx(
-                          'text-base-content/40 transition-transform shrink-0 duration-150',
+                          'text-base-content/40 transition-transform shrink-0 duration-(--motion-instant)',
                           isExpanded ? 'rotate-180' : 'rotate-0',
                         )}
                         fill='none'

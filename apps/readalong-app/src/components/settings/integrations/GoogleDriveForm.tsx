@@ -18,7 +18,7 @@ const disconnectButtonClass = clsx(
   '',
   'h-10 rounded-lg px-4 text-sm font-medium',
   'text-error hover:bg-error/10',
-  'transition-colors duration-150',
+  'transition-colors duration-(--motion-instant)',
   'focus-visible:ring-error/40 focus-visible:outline-hidden focus-visible:ring-2',
 );
 

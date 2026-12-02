@@ -127,6 +127,7 @@ import TableViewer from './TableViewer';
 import ExternalLinkConfirm from './ExternalLinkConfirm';
 import { getTTSMiniPlayerClearance } from '../utils/ttsMiniPlayerPosition';
 import { getDrawingDockClearance } from '../utils/drawingDock';
+import { pagesAnimate } from '@/utils/motion';
 
 declare global {
   interface Window {
@@ -1041,7 +1042,7 @@ const FoliateViewer: React.FC<{
       view.renderer.setStyles?.(getStyles(viewSettings, undefined, getLoadedFonts()));
 
       doubleClickDisabled.current = viewSettings.disableDoubleClick!;
-      const animated = viewSettings.animated!;
+      const animated = pagesAnimate(viewSettings);
       const maxBlockSize = viewSettings.maxBlockSize!;
       const screenOrientation = viewSettings.screenOrientation!;
       if (appService?.isMobileApp) {

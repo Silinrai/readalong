@@ -6,6 +6,8 @@ import { EnvProvider } from '@/context/EnvContext';
 import Providers from '@/components/Providers';
 
 import '../styles/globals.css';
+import '../styles/readalong-motion.css';
+import '../styles/readalong-ui.css';
 
 const url = 'https://web.readalong.invalid/';
 const title = 'Readalong — Read and Listen Along';

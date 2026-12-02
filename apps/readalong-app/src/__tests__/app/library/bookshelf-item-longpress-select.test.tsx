@@ -155,6 +155,36 @@ describe('long-press selection on Android (issue #5596)', () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
+  // Readalong: entering select mode can move the shelf, so the WebView's late
+  // contextmenu lands on whichever book slid under the finger.
+  it('ignores a contextmenu that lands on another book during the same press', () => {
+    const onToggle = vi.fn();
+    render(
+      <>
+        <Harness onToggle={onToggle} />
+        <Harness onToggle={onToggle} />
+      </>,
+    );
+    const [pressed, neighbour] = screen.getAllByRole('button', { name: 'Test Book' });
+
+    fireEvent.pointerDown(pressed!, { pointerId: 1, clientX: 50, clientY: 50 });
+    act(() => void vi.advanceTimersByTime(500));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    fireEvent.contextMenu(neighbour!, { clientX: 50, clientY: 50 });
+    act(() => void vi.advanceTimersByTime(500));
+    fireEvent.pointerUp(pressed!, { pointerId: 1, clientX: 50, clientY: 50 });
+    act(() => void vi.advanceTimersByTime(500));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    // The next press on the neighbour works as usual.
+    fireEvent.pointerDown(neighbour!, { pointerId: 2, clientX: 50, clientY: 50 });
+    act(() => void vi.advanceTimersByTime(300));
+    fireEvent.contextMenu(neighbour!, { clientX: 50, clientY: 50 });
+    act(() => void vi.advanceTimersByTime(500));
+    expect(onToggle).toHaveBeenCalledTimes(2);
+  });
+
   it('still toggles on a plain tap once select mode is on', () => {
     const onToggle = vi.fn();
     render(<Harness onToggle={onToggle} />);

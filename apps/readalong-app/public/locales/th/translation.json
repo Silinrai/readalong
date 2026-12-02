@@ -2922,5 +2922,7 @@
   "Left": "ซ้าย",
   "Highlight Style": "รูปแบบไฮไลต์",
   "Wavy": "หยัก",
-  "Colors and Brightness": "สีและความสว่าง"
+  "Colors and Brightness": "สีและความสว่าง",
+  "Reduce Motion": "ลดการเคลื่อนไหว",
+  "No slides, page curls or scaling.": "ไม่มีการเลื่อน การม้วนหน้า หรือการย่อขยาย"
 }

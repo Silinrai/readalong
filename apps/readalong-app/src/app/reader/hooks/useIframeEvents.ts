@@ -20,6 +20,7 @@ import {
 } from './useTouchInterceptor';
 import { startsOnSystemGestureEdge } from '@/readalong/gestureEdge';
 import { hasVerticalPanning } from './usePagination';
+import { pagesAnimate } from '@/utils/motion';
 
 export const useMouseEvent = (
   bookKey: string,
@@ -186,7 +187,7 @@ export const useTouchEvent = (bookKey: string) => {
       renderer?.getAttribute?.(NATIVE_CAPTURED_TURN_ATTRIBUTE);
     return (
       (turnStyle === 'slide' || turnStyle === 'curl' || turnStyle === 'push') &&
-      viewSettings.animated &&
+      pagesAnimate(viewSettings) &&
       !viewSettings.scrolled &&
       !viewSettings.disableSwipe
     );

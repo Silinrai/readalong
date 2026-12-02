@@ -101,24 +101,23 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
   return (
     <div
       ref={rootRef}
-      className='fixed bottom-0 left-0 right-0 z-40'
+      className='ra-enter-rise pointer-events-none fixed bottom-0 left-0 right-0 z-40'
       style={{
         paddingBottom: `${safeAreaBottom + 16}px`,
       }}
     >
       <div
         className={clsx(
-          'text-base-content text-xs shadow-lg',
-          'bg-base-300',
-          'mx-auto w-fit max-w-[calc(100vw-1rem)] rounded-lg p-4',
-          'flex flex-wrap items-center justify-center gap-x-6 gap-y-3',
-          'max-[500px]:grid max-[500px]:grid-cols-4 max-[500px]:gap-x-6 max-[500px]:gap-y-3',
+          'text-base-content ra-floating pointer-events-auto text-xs',
+          'mx-auto w-fit max-w-[calc(100vw-1rem)] rounded-3xl p-2',
+          'flex flex-wrap items-center justify-center gap-1',
+          'max-[500px]:grid max-[500px]:grid-cols-4',
         )}
       >
         <button
           onClick={onOpen}
           className={clsx(
-            'flex flex-col items-center justify-center gap-1',
+            'ra-action ra-press',
             (!hasSelection || !hasValidBooks) && 'btn-disabled opacity-50',
           )}
         >
@@ -127,10 +126,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
         </button>
         <button
           onClick={onGroup}
-          className={clsx(
-            'flex flex-col items-center justify-center gap-1',
-            !hasSelection && 'btn-disabled opacity-50',
-          )}
+          className={clsx('ra-action ra-press', !hasSelection && 'btn-disabled opacity-50')}
         >
           <LuFolderPlus />
           <div>{_('Group')}</div>
@@ -138,10 +134,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
         <button
           onClick={onTag}
           disabled={!hasSelection}
-          className={clsx(
-            'flex flex-col items-center justify-center gap-1',
-            !hasSelection && 'btn-disabled opacity-50',
-          )}
+          className={clsx('ra-action ra-press', !hasSelection && 'btn-disabled opacity-50')}
         >
           <MdLabelOutline />
           <div>{_('Tag')}</div>
@@ -149,7 +142,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
         <button
           onClick={onStatus}
           className={clsx(
-            'flex flex-col items-center justify-center gap-1',
+            'ra-action ra-press',
             (!hasSelection || !hasValidBooks) && 'btn-disabled opacity-50',
           )}
         >
@@ -159,7 +152,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
         <button
           onClick={onDetails}
           className={clsx(
-            'flex flex-col items-center justify-center gap-1',
+            'ra-action ra-press',
             (!hasSingleSelection || !hasValidBooks) && 'btn-disabled opacity-50',
           )}
         >
@@ -168,10 +161,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
         </button>
         <button
           onClick={onDownload}
-          className={clsx(
-            'flex flex-col items-center justify-center gap-1',
-            !canDownload && 'btn-disabled opacity-50',
-          )}
+          className={clsx('ra-action ra-press', !canDownload && 'btn-disabled opacity-50')}
         >
           <MdOutlineCloudDownload />
           <div>{_('Download')}</div>
@@ -180,7 +170,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
           <button
             onClick={onSend}
             className={clsx(
-              'flex flex-col items-center justify-center gap-1',
+              'ra-action ra-press',
               (!hasSingleSelection || !hasValidBooks) && 'btn-disabled opacity-50',
             )}
           >
@@ -192,7 +182,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
           <button
             onClick={onAudiobook}
             className={clsx(
-              'flex flex-col items-center justify-center gap-1',
+              'ra-action ra-press',
               (!hasSelection || !hasValidBooks) && 'btn-disabled opacity-50',
             )}
           >
@@ -204,7 +194,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
           <button
             onClick={onPack}
             className={clsx(
-              'flex flex-col items-center justify-center gap-1',
+              'ra-action ra-press',
               (!hasSelection || !hasValidBooks) && 'btn-disabled opacity-50',
             )}
           >
@@ -214,15 +204,12 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
         )}
         <button
           onClick={onDelete}
-          className={clsx(
-            'flex flex-col items-center justify-center gap-1',
-            !hasSelection && 'btn-disabled opacity-50',
-          )}
+          className={clsx('ra-action ra-press', !hasSelection && 'btn-disabled opacity-50')}
         >
           <MdDelete className='text-red-500' />
           <div className='text-red-500'>{_('Delete')}</div>
         </button>
-        <button onClick={onCancel} className='flex flex-col items-center justify-center gap-1'>
+        <button onClick={onCancel} className='ra-action ra-press'>
           <MdOutlineCancel />
           <div>{_('Cancel')}</div>
         </button>

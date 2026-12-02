@@ -35,6 +35,7 @@ import { resolveBookshelfGroupBy } from '@/services/bookshelves/grouping';
 import { bookshelfItemId } from '@/services/bookshelves/ordering';
 import type { LibraryGroupByType } from '@/types/settings';
 import type { ShelfSection } from './BookshelfStream';
+import { prefersReducedMotion } from '@/utils/motion';
 
 type DropMode = 'before' | 'after' | 'group';
 export type BookshelfDrop = {
@@ -63,8 +64,7 @@ const measureCover = (cell: Element | null | undefined): CoverBox | null => {
 const dragId = (shelf: BookshelfDefinition, item: Book | BooksGroup) =>
   JSON.stringify([shelf.id, bookshelfItemId(item)]);
 const parentDropId = (shelf: BookshelfDefinition) => `parent:${shelf.id}`;
-const motionAllowed = (element: HTMLElement | null) =>
-  !!element && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionAllowed = (element: HTMLElement | null) => !!element && !prefersReducedMotion();
 const DropContext = createContext<{
   intent: Intent | null;
   move: (shelf: BookshelfDefinition, item: Book | BooksGroup, step: number) => void;

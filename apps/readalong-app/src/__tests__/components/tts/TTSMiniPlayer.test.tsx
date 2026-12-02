@@ -353,7 +353,7 @@ describe('TTSMiniPlayer', () => {
     render(<TTSMiniPlayer {...makeProps()} />);
     const card = screen.getByRole('status');
     // Desktop footer bar (52px) + 8px gap; the card stays interactive.
-    expect(card.style.bottom).toBe('60px');
+    expect(card.style.translate).toBe('0 -60px');
     expect(card.className).not.toContain('pointer-events-none');
   });
 
@@ -390,23 +390,23 @@ describe('TTSMiniPlayer', () => {
     panel.getBoundingClientRect = () => ({ top: 800, height: panelHeight }) as DOMRect;
     try {
       const { rerender, unmount } = render(<TTSMiniPlayer {...makeProps()} />);
-      expect(screen.getByRole('status').style.bottom).toBe(initialTab ? '292px' : '92px');
+      expect(screen.getByRole('status').style.translate).toBe(initialTab ? '0 -292px' : '0 -92px');
       readerState.bottomBarTab = 'progress';
       rerender(<TTSMiniPlayer {...makeProps()} />);
-      expect(screen.getByRole('status').style.bottom).toBe('292px');
+      expect(screen.getByRole('status').style.translate).toBe('0 -292px');
 
       // Content/font-size changes can resize the open panel without a tab change.
       panelHeight = 240;
       act(() => resizeCallback([], {} as ResizeObserver));
-      expect(screen.getByRole('status').style.bottom).toBe('332px');
+      expect(screen.getByRole('status').style.translate).toBe('0 -332px');
 
       readerState.bottomBarTab = '';
       rerender(<TTSMiniPlayer {...makeProps()} />);
-      expect(screen.getByRole('status').style.bottom).toBe('92px');
+      expect(screen.getByRole('status').style.translate).toBe('0 -92px');
       readerState.hoveredBookKey = '';
       rerender(<TTSMiniPlayer {...makeProps()} />);
-      expect(screen.getByRole('status').style.bottom).toBe(
-        `${DEFAULT_BOOK_LAYOUT.marginBottomPx}px`,
+      expect(screen.getByRole('status').style.translate).toBe(
+        `0 ${-DEFAULT_BOOK_LAYOUT.marginBottomPx}px`,
       );
       unmount();
       expect(disconnectObserver).toHaveBeenCalled();
@@ -417,7 +417,9 @@ describe('TTSMiniPlayer', () => {
 
   test('rests above the footer info band once the bar is dismissed', () => {
     render(<TTSMiniPlayer {...makeProps()} />);
-    expect(screen.getByRole('status').style.bottom).toBe(`${DEFAULT_BOOK_LAYOUT.marginBottomPx}px`);
+    expect(screen.getByRole('status').style.translate).toBe(
+      `0 ${-DEFAULT_BOOK_LAYOUT.marginBottomPx}px`,
+    );
   });
 
   // The full card fades out with the reader chrome (#5310); it stays mounted so

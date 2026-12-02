@@ -26,7 +26,7 @@ const BrightnessOverlay: React.FC<BrightnessOverlayProps> = ({ visible, level })
       dir='ltr'
       className={clsx(
         'pointer-events-none absolute left-0 top-1/2 z-[15] -translate-y-1/2',
-        'transition-opacity duration-200 motion-reduce:transition-none',
+        'transition-opacity duration-(--motion-fast) motion-reduce:transition-none',
         visible ? 'opacity-100' : 'opacity-0',
       )}
       style={{ marginInlineStart: 'calc(env(safe-area-inset-left) + 12px)' }}

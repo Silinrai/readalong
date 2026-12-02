@@ -173,7 +173,7 @@ export default function AppLockScreen() {
               className={clsx(
                 '',
                 'mt-2 h-10 rounded-lg px-4 text-sm font-medium',
-                'text-base-content hover:bg-base-200 transition-colors duration-150',
+                'text-base-content hover:bg-base-200 transition-colors duration-(--motion-instant)',
               )}
             >
               {_('Use {{biometry}}', { biometry: biometryLabel })}

@@ -26,6 +26,7 @@ import PageTurnerSettings from './PageTurnerSettings';
 import AnnotationToolbarCustomizer from './AnnotationToolbarCustomizer';
 import { DEFAULT_ANNOTATION_TOOLBAR_ITEMS } from '@/utils/annotationToolbar';
 import { canShareText } from '@/utils/share';
+import { applyReduceMotion, pagesAnimate } from '@/utils/motion';
 
 const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }) => {
   const _ = useTranslation();
@@ -69,6 +70,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   const [copyToNotebook, setCopyToNotebook] = useState(viewSettings.copyToNotebook);
   const [showToolbarCustomizer, setShowToolbarCustomizer] = useState(false);
   const [animated, setAnimated] = useState(viewSettings.animated);
+  const [reduceMotion, setReduceMotion] = useState(!!settings.reduceMotion);
   const [pageTurnStyle, setPageTurnStyle] = useState(viewSettings.pageTurnStyle || 'push');
   const [alwaysShowStatusBar, setAlwaysShowStatusBar] = useState(settings.alwaysShowStatusBar);
   const [autoScreenBrightness, setAutoScreenBrightness] = useState(settings.autoScreenBrightness);
@@ -210,6 +212,23 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
     }
   };
 
+  const applyAnimated = () => {
+    if (pagesAnimate({ animated })) {
+      getView(bookKey)?.renderer.setAttribute('animated', '');
+    } else {
+      getView(bookKey)?.renderer.removeAttribute('animated');
+    }
+  };
+
+  const handleReduceMotion = () => {
+    const next = !reduceMotion;
+    setReduceMotion(next);
+    applyReduceMotion(next);
+    void saveSysSettings(envConfig, 'reduceMotion', next);
+    applyAnimated();
+    applyTurnAttributes();
+  };
+
   useEffect(() => {
     saveViewSettings(envConfig, bookKey, 'disableSwipe', isDisableSwipe, false, false);
     applyTurnAttributes();
@@ -251,11 +270,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   }, [animated]);
 
   useEffect(() => {
-    if (animated) {
-      getView(bookKey)?.renderer.setAttribute('animated', '');
-    } else {
-      getView(bookKey)?.renderer.removeAttribute('animated');
-    }
+    applyAnimated();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [animated]);
 
@@ -531,9 +546,16 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
             onChange={(e) => setPageTurnStyle(e.target.value as PageTurnStyle)}
             ariaLabel={_('Animation Style')}
             options={turnStyleOptions}
-            disabled={!animated}
+            disabled={!animated || reduceMotion}
           />
         </SettingsRow>
+        <SettingsSwitchRow
+          label={_('Reduce Motion')}
+          description={_('No slides, page curls or scaling.')}
+          checked={reduceMotion}
+          onChange={handleReduceMotion}
+          data-setting-id='settings.control.reduceMotion'
+        />
       </BoxedList>
 
       <BoxedList title={_('Device')} data-setting-id='settings.control.device'>

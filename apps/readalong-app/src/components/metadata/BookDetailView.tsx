@@ -253,7 +253,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
             onClick={toggleOthersCollapse}
           >
             <span className='text-neutral-content/85 text-base font-semibold'>{_('Metadata')}</span>
-            <div className='transition-transform duration-200'>
+            <div className='transition-transform duration-(--motion-fast)'>
               {settings.metadataOthersCollapsed ? (
                 <MdExpandMore className='h-5 w-5' />
               ) : (
@@ -400,7 +400,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
             onClick={toggleSeriesCollapse}
           >
             <span className='text-neutral-content/85 text-base font-semibold'>{_('Series')}</span>
-            <div className='transition-transform duration-200'>
+            <div className='transition-transform duration-(--motion-fast)'>
               {settings.metadataSeriesCollapsed ? (
                 <MdExpandMore className='h-5 w-5' />
               ) : (
@@ -437,7 +437,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
             <span className='text-neutral-content/85 text-base font-semibold'>
               {_('Description')}
             </span>
-            <div className='transition-transform duration-200'>
+            <div className='transition-transform duration-(--motion-fast)'>
               {settings.metadataDescriptionCollapsed ? (
                 <MdExpandMore className='h-5 w-5' />
               ) : (

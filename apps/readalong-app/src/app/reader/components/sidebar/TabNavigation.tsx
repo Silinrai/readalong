@@ -49,7 +49,7 @@ const TabNavigation: React.FC<{
           tabIndex={0}
           role='button'
           className={clsx(
-            'flex-1 m-1.5 cursor-pointer rounded-lg transition-colors duration-200',
+            'flex-1 m-1.5 cursor-pointer rounded-lg transition-colors duration-(--motion-fast)',
             activeTab === tab && 'bg-base-300/85',
             isMobile ? 'p-3' : 'p-2',
           )}

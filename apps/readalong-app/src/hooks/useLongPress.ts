@@ -22,6 +22,12 @@ interface UseLongPressResult {
   };
 }
 
+// Readalong: the press in progress anywhere, by the timer ref of the hook it
+// started on. A long press can move the layout under a still finger; the
+// WebView then delivers its native `contextmenu` to whatever slid there, and
+// that element must not take the press for its own.
+let pressOwner: object | null = null;
+
 export const useLongPress = (
   {
     onTap,
@@ -59,9 +65,11 @@ export const useLongPress = (
   const handlePointerDown = useCallback(
     (e: React.PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) {
+        pressOwner = null;
         return;
       }
 
+      pressOwner = timerRef;
       hasPointerEventsRef.current = true;
       if (pointerEventTimeoutRef.current) {
         clearTimeout(pointerEventTimeoutRef.current);
@@ -96,6 +104,7 @@ export const useLongPress = (
       if (deltaX > moveThreshold || deltaY > moveThreshold) {
         onCancel?.();
         reset();
+        if (pressOwner === timerRef) pressOwner = null;
       }
     },
     [moveThreshold, onCancel, reset],
@@ -118,6 +127,7 @@ export const useLongPress = (
 
       pointerEventTimeoutRef.current = setTimeout(() => {
         hasPointerEventsRef.current = false;
+        if (pressOwner === timerRef) pressOwner = null;
       }, 200);
     },
     [onTap, moveThreshold, reset],
@@ -131,6 +141,7 @@ export const useLongPress = (
 
       pointerEventTimeoutRef.current = setTimeout(() => {
         hasPointerEventsRef.current = false;
+        if (pressOwner === timerRef) pressOwner = null;
       }, 200);
     },
     [onCancel, reset],
@@ -152,10 +163,11 @@ export const useLongPress = (
       // won the race it has already fired for this press, and running
       // onContextMenu too would toggle the item twice (issue #5596).
       const handledByTimer = isLongPressTriggered.current;
+      const startedElsewhere = pressOwner !== null && pressOwner !== timerRef;
       if (onContextMenu) {
         e.preventDefault();
         e.stopPropagation();
-        if (!handledByTimer) {
+        if (!handledByTimer && !startedElsewhere) {
           setTimeout(() => {
             onContextMenu(e);
           }, 100);
@@ -174,6 +186,13 @@ export const useLongPress = (
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
+
+  useEffect(
+    () => () => {
+      if (pressOwner === timerRef) pressOwner = null;
+    },
+    [],
+  );
 
   return {
     pressing,

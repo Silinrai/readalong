@@ -18,6 +18,7 @@ import { useBackgroundTexture } from '@/hooks/useBackgroundTexture';
 import { getLocale } from '@/utils/misc';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { getAndroidPatchedViewportContent } from '@/utils/viewport';
+import { applyReduceMotion } from '@/utils/motion';
 import { getLibraryViewSettings } from '@/helpers/settings';
 import { DropdownProvider } from '@/context/DropdownContext';
 import { CommandPaletteProvider, CommandPalette } from '@/components/command-palette';
@@ -93,6 +94,7 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
         if (migrated) void appService.saveSettings(migrated);
         const globalViewSettings = settings.globalViewSettings;
         applyUILanguage(globalViewSettings.uiLanguage);
+        applyReduceMotion(!!settings.reduceMotion);
         // Seed the customTextureStore with the disk-loaded textures (preserving
         // their saved ids) so the boot-time applyBackgroundTexture below can
         // resolve a custom textureId. Without this, the store is empty until

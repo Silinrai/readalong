@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useEffect, useRef, useState } from 'react';
-import { MdCheckCircle, MdCheckCircleOutline, MdChevronRight, MdChevronLeft } from 'react-icons/md';
+import { MdChevronRight, MdChevronLeft } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
@@ -8,6 +8,8 @@ import { BooksGroup } from '@/types/book';
 import { LibraryViewModeType, LibraryCoverFitType } from '@/types/settings';
 import BookCover from '@/components/BookCover';
 import { useSettingsStore } from '@/store/settingsStore';
+import { scrollBehavior } from '@/utils/motion';
+import { SelectionMark } from '@/readalong/library/SelectionMark';
 
 interface GroupItemProps {
   mode: LibraryViewModeType;
@@ -81,7 +83,7 @@ const GroupItem: React.FC<GroupItemProps> = ({
       const scrollAmount = container.clientWidth * 0.5;
       const currentScroll = container.scrollLeft;
       const targetScroll = Math.max(0, currentScroll - scrollAmount);
-      container.scrollTo({ left: targetScroll, behavior: 'smooth' });
+      container.scrollTo({ left: targetScroll, behavior: scrollBehavior() });
     }
   };
 
@@ -92,7 +94,7 @@ const GroupItem: React.FC<GroupItemProps> = ({
       const currentScroll = container.scrollLeft;
       const maxScroll = container.scrollWidth - container.clientWidth;
       const targetScroll = Math.min(maxScroll, currentScroll + scrollAmount);
-      container.scrollTo({ left: targetScroll, behavior: 'smooth' });
+      container.scrollTo({ left: targetScroll, behavior: scrollBehavior() });
     }
   };
 
@@ -179,9 +181,9 @@ const GroupItem: React.FC<GroupItemProps> = ({
                 onPointerMove={(e) => stopEvent(e)}
                 onPointerCancel={(e) => stopEvent(e)}
                 onPointerLeave={(e) => stopEvent(e)}
-                className='absolute left-2 top-1/2 -translate-y-1/2 transition-all duration-200 hover:scale-110'
+                className='absolute left-2 top-1/2 -translate-y-1/2 transition-[color,background-color,border-color,opacity,scale,translate] duration-(--motion-fast) hover:scale-110'
               >
-                <div className='bg-base-100 border-base-content/10 hover:border-base-content/30 rounded-full border p-1 shadow-xs transition-colors duration-200'>
+                <div className='bg-base-100 border-base-content/10 hover:border-base-content/30 rounded-full border p-1 shadow-xs transition-colors duration-(--motion-fast)'>
                   <MdChevronLeft
                     size={16}
                     className='text-base-content/50 hover:text-base-content/70'
@@ -201,9 +203,9 @@ const GroupItem: React.FC<GroupItemProps> = ({
                 onPointerMove={(e) => stopEvent(e)}
                 onPointerCancel={(e) => stopEvent(e)}
                 onPointerLeave={(e) => stopEvent(e)}
-                className='absolute right-2 top-1/2 -translate-y-1/2 transition-all duration-200 hover:scale-110'
+                className='absolute right-2 top-1/2 -translate-y-1/2 transition-[color,background-color,border-color,opacity,scale,translate] duration-(--motion-fast) hover:scale-110'
               >
-                <div className='bg-base-100 border-base-content/10 hover:border-base-content/30 rounded-full border p-1 shadow-xs transition-colors duration-200'>
+                <div className='bg-base-100 border-base-content/10 hover:border-base-content/30 rounded-full border p-1 shadow-xs transition-colors duration-(--motion-fast)'>
                   <MdChevronRight
                     size={16}
                     className='text-base-content/50 hover:text-base-content/70'
@@ -221,25 +223,15 @@ const GroupItem: React.FC<GroupItemProps> = ({
             {groupLabel}
           </div>
         )}
-        {groupSelected && (
-          <div className='absolute inset-0 bg-black opacity-30 transition-opacity duration-300'></div>
-        )}
-        {isSelectMode && (
-          <div className='absolute bottom-1 right-1'>
-            {groupSelected ? (
-              <MdCheckCircle className='fill-blue-500' />
-            ) : (
-              <MdCheckCircleOutline className='fill-gray-300 drop-shadow-xs' />
-            )}
-          </div>
-        )}
+        {groupSelected && <div className='ra-selected-wash' aria-hidden='true' />}
+        {isSelectMode && <SelectionMark selected={groupSelected} />}
       </div>
       {mode === 'grid' && !coverOnly && (
         <div className={clsx('flex w-full flex-col pt-2')}>
           <div className='min-w-0 flex-1'>
             <h4
               title={groupLabel}
-              className='block overflow-hidden text-ellipsis whitespace-nowrap text-xs font-semibold'
+              className='line-clamp-2 min-h-[2.75em] text-[0.8125rem] leading-snug font-medium'
             >
               {groupLabel}
             </h4>

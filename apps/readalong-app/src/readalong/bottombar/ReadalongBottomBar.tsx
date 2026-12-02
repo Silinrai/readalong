@@ -59,10 +59,10 @@ const ToolButton = ({
     title={label}
     onClick={onClick}
     className={clsx(
-      'flex h-12 min-w-11 flex-1 items-center justify-center rounded-xl',
+      'flex h-12 min-w-11 flex-1 items-center justify-center rounded-2xl',
       'focus-visible:ring-base-content/20 outline-none focus-visible:ring-2',
-      '',
-      active ? 'text-primary' : 'text-base-content/80 hover:bg-base-content/5',
+      'ra-press',
+      active ? 'text-primary bg-primary/12' : 'text-base-content/80 hover:bg-base-content/5',
     )}
   >
     {children}
@@ -125,7 +125,7 @@ export const ReadalongBottomBar: React.FC<Props> = ({
   return (
     <div
       ref={barRef}
-      className={clsx('bg-base-200', 'z-30 mt-auto flex w-full flex-col px-2')}
+      className={clsx('bg-base-200 ra-bar', 'z-30 mt-auto flex w-full flex-col px-2')}
       style={{
         paddingBottom: appService?.isAndroidApp
           ? 'env(safe-area-inset-bottom)'
@@ -137,7 +137,7 @@ export const ReadalongBottomBar: React.FC<Props> = ({
       <div className='flex h-12 items-center gap-1'>
         <button
           type='button'
-          className='text-base-content/70 flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
+          className='text-base-content/70 ra-press hover:bg-base-content/5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
           aria-label={_('Previous Section')}
           onClick={rtl ? navigationHandlers.onNextSection : navigationHandlers.onPrevSection}
         >
@@ -164,7 +164,7 @@ export const ReadalongBottomBar: React.FC<Props> = ({
         <button
           type='button'
           className={clsx(
-            'h-11 min-w-14 shrink-0 rounded-full px-2 text-sm tabular-nums',
+            'h-11 min-w-14 shrink-0 rounded-full px-2 text-sm font-medium tabular-nums ra-press',
             actionTab === 'progress' ? 'text-primary' : 'text-base-content/80',
           )}
           aria-label={_('Go to Page')}
@@ -175,7 +175,7 @@ export const ReadalongBottomBar: React.FC<Props> = ({
         </button>
         <button
           type='button'
-          className='text-base-content/70 flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
+          className='text-base-content/70 ra-press hover:bg-base-content/5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
           aria-label={_('Next Section')}
           onClick={rtl ? navigationHandlers.onPrevSection : navigationHandlers.onNextSection}
         >

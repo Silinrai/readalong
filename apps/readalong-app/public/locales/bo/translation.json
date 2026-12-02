@@ -2922,5 +2922,7 @@
   "Left": "གཡོན།",
   "Highlight Style": "གསལ་འདེབས་ཀྱི་རྣམ་པ།",
   "Wavy": "རྦ་རླབས།",
-  "Colors and Brightness": "ཚོན་མདོག་དང་གསལ་ཚད།"
+  "Colors and Brightness": "ཚོན་མདོག་དང་གསལ་ཚད།",
+  "Reduce Motion": "འགུལ་སྐྱོད་ཉུང་དུ་གཏོང་བ།",
+  "No slides, page curls or scaling.": "འདྲེད་འགུལ་དང་ཤོག་ལྷེ་ལྡེབ་པ། ཆེ་ཆུང་འགྱུར་བ་མེད།"
 }

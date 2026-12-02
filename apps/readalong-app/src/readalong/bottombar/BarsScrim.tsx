@@ -7,7 +7,7 @@ export const BarsScrim = ({ visible }: { visible: boolean }) => (
   <div
     aria-hidden='true'
     className={clsx(
-      'ra-bars-scrim pointer-events-none absolute inset-0 z-[9] transition-opacity duration-300',
+      'ra-bars-scrim pointer-events-none absolute inset-0 z-[9] transition-opacity duration-(--motion-normal)',
       '',
       visible ? 'opacity-100' : 'opacity-0',
     )}

@@ -102,7 +102,7 @@ export default function CoverSearchDialog({ title, author, onClose }: CoverSearc
                 disabled={busy || !query.trim()}
                 onClick={() => search(engine)}
               >
-                <span className='bg-base-200 group-hover:bg-base-300 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-150'>
+                <span className='bg-base-200 group-hover:bg-base-300 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-(--motion-instant)'>
                   <Icon aria-hidden className='h-5 w-5' />
                 </span>
                 <span className='w-full truncate'>{engine.name}</span>
@@ -115,7 +115,7 @@ export default function CoverSearchDialog({ title, author, onClose }: CoverSearc
             disabled={busy}
             onClick={() => setAdding(true)}
           >
-            <span className='bg-base-200 group-hover:bg-base-300 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-150'>
+            <span className='bg-base-200 group-hover:bg-base-300 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-(--motion-instant)'>
               <MdAdd aria-hidden className='h-5 w-5' />
             </span>
             <span>{_('Add Search Engine')}</span>

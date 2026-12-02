@@ -385,7 +385,7 @@ const ABSServerDetail: React.FC<ABSServerDetailProps> = ({
       <button
         type='button'
         onClick={onBack}
-        className='text-base-content/70 hover:text-primary -mt-2 px-4 text-[0.85em] transition-colors duration-150 focus-visible:underline focus-visible:outline-hidden'
+        className='text-base-content/70 hover:text-primary -mt-2 px-4 text-[0.85em] transition-colors duration-(--motion-instant) focus-visible:underline focus-visible:outline-hidden'
       >
         {_('All Servers')}
       </button>
@@ -476,7 +476,7 @@ const ABSServerDetail: React.FC<ABSServerDetailProps> = ({
           className={clsx(
             'h-9 rounded-lg px-4 text-sm font-medium',
             'text-error hover:bg-error/10',
-            'transition-colors duration-150',
+            'transition-colors duration-(--motion-instant)',
             'focus-visible:ring-error/40 focus-visible:outline-hidden focus-visible:ring-2',
             isRemoving && 'opacity-60',
           )}

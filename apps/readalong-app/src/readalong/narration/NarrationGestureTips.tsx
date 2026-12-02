@@ -127,7 +127,7 @@ export const NarrationGestureTips = ({ bookKey, scrolled, customZones = false }:
         }
       }}
       className={clsx(
-        'fixed z-[60] motion-safe:transition-opacity motion-safe:duration-200',
+        'fixed z-[60] motion-safe:transition-opacity motion-safe:duration-(--motion-fast)',
         shown ? 'opacity-100' : 'opacity-0',
       )}
       style={box}

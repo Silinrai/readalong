@@ -82,7 +82,7 @@ const SetStatusAlert: React.FC<SetStatusAlertProps> = ({
               key={label}
               className={clsx(
                 'flex items-center gap-2 rounded-full border px-4 py-2',
-                'shadow-xs transition-all duration-200 ease-out active:scale-[0.97]',
+                'shadow-xs transition-[color,background-color,border-color,scale] duration-(--motion-fast) ease-out active:scale-[0.97]',
                 className,
               )}
               onClick={() => onUpdateStatus(status)}
@@ -95,7 +95,7 @@ const SetStatusAlert: React.FC<SetStatusAlertProps> = ({
               'hidden items-center gap-2 rounded-full border px-4 py-2',
               'bg-base-300 text-base-content border-base-content/10 shadow-xs',
               '',
-              'transition-all duration-200 ease-out active:scale-[0.97]',
+              'transition-[color,background-color,border-color,scale] duration-(--motion-fast) ease-out active:scale-[0.97]',
               'sm:flex',
             )}
             onClick={onCancel}

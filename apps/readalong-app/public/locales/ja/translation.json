@@ -2922,5 +2922,7 @@
   "Left": "左揃え",
   "Highlight Style": "ハイライトのスタイル",
   "Wavy": "波線",
-  "Colors and Brightness": "色と明るさ"
+  "Colors and Brightness": "色と明るさ",
+  "Reduce Motion": "視差効果を減らす",
+  "No slides, page curls or scaling.": "スライド、ページめくり、拡大縮小をなくします。"
 }

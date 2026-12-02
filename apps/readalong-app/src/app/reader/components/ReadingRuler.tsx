@@ -1137,7 +1137,7 @@ const ReadingRuler: React.FC<ReadingRulerProps> = ({
       <div
         ref={containerRef}
         className={clsx(
-          'pointer-events-none absolute inset-0 z-[5] transition-opacity duration-150 ease-out',
+          'pointer-events-none absolute inset-0 z-[5] transition-opacity duration-(--motion-instant) ease-out',
           isVisible ? 'opacity-100' : 'opacity-0',
         )}
       >
@@ -1204,7 +1204,7 @@ const ReadingRuler: React.FC<ReadingRulerProps> = ({
       <div
         ref={containerRef}
         className={clsx(
-          'pointer-events-none absolute inset-0 z-[5] transition-opacity duration-150 ease-out',
+          'pointer-events-none absolute inset-0 z-[5] transition-opacity duration-(--motion-instant) ease-out',
           isVisible ? 'opacity-100' : 'opacity-0',
         )}
       >
@@ -1279,7 +1279,7 @@ const ReadingRuler: React.FC<ReadingRulerProps> = ({
       <div
         ref={containerRef}
         className={clsx(
-          'pointer-events-none absolute inset-0 z-[5] transition-opacity duration-150 ease-out',
+          'pointer-events-none absolute inset-0 z-[5] transition-opacity duration-(--motion-instant) ease-out',
           isVisible ? 'opacity-100' : 'opacity-0',
         )}
       >
@@ -1346,7 +1346,7 @@ const ReadingRuler: React.FC<ReadingRulerProps> = ({
     <div
       ref={containerRef}
       className={clsx(
-        'pointer-events-none absolute inset-0 z-[5] transition-opacity duration-150 ease-out',
+        'pointer-events-none absolute inset-0 z-[5] transition-opacity duration-(--motion-instant) ease-out',
         isVisible ? 'opacity-100' : 'opacity-0',
       )}
     >

@@ -6,6 +6,7 @@ import { LibraryCoverFitType } from '@/types/settings';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLongPress } from '@/hooks/useLongPress';
 import BookItem from './BookItem';
+import { scrollBehavior } from '@/utils/motion';
 
 /**
  * How many recently-read books the top shelf holds. Fixed (no user option) so
@@ -108,13 +109,13 @@ const RecentSlide: React.FC<RecentSlideProps> = ({
       <div
         className={clsx(
           'visible-focus-inset-2 group flex h-full cursor-pointer select-none flex-col',
-          'sm:hover:bg-base-300/50 px-0 py-2 sm:rounded-md sm:px-4 sm:py-4',
+          'sm:hover:bg-base-300/50 px-0 py-2 sm:rounded-2xl sm:px-4 sm:py-4',
           pressing ? 'scale-95' : 'scale-100',
         )}
         role='button'
         tabIndex={0}
         aria-label={book.title}
-        style={{ transition: 'transform 0.2s' }}
+        style={{ transition: 'scale var(--motion-fast) var(--ease-out-quart)' }}
         onKeyDown={handleKeyDown}
         {...handlers}
       >
@@ -210,7 +211,7 @@ const RecentShelf: React.FC<RecentShelfProps> = ({
   const scrollByPage = (direction: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: 'smooth' });
+    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: scrollBehavior() });
   };
 
   return (
@@ -256,7 +257,7 @@ const RecentShelf: React.FC<RecentShelfProps> = ({
             aria-label={_('Scroll left')}
             onClick={() => scrollByPage(-1)}
             style={{ top: coverCenter ?? '50%' }}
-            className='bg-base-100 border-base-content/10 hover:border-base-content/30 absolute start-2 -translate-y-1/2 rounded-full border p-1 shadow-xs transition-colors duration-200'
+            className='bg-base-100 border-base-content/10 hover:border-base-content/30 absolute start-2 -translate-y-1/2 rounded-full border p-1 shadow-xs transition-colors duration-(--motion-fast)'
           >
             <MdChevronLeft
               size={20}
@@ -270,7 +271,7 @@ const RecentShelf: React.FC<RecentShelfProps> = ({
             aria-label={_('Scroll right')}
             onClick={() => scrollByPage(1)}
             style={{ top: coverCenter ?? '50%' }}
-            className='bg-base-100 border-base-content/10 hover:border-base-content/30 absolute end-2 -translate-y-1/2 rounded-full border p-1 shadow-xs transition-colors duration-200'
+            className='bg-base-100 border-base-content/10 hover:border-base-content/30 absolute end-2 -translate-y-1/2 rounded-full border p-1 shadow-xs transition-colors duration-(--motion-fast)'
           >
             <MdChevronRight
               size={20}

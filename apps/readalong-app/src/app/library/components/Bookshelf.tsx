@@ -1219,12 +1219,12 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           aria-label={_('Import Books')}
           aria-haspopup='menu'
           className={clsx(
-            'bookitem-main bg-base-100/50 hover:bg-base-300/50 flex aspect-28/41 w-full items-center justify-center rounded-sm',
+            'bookitem-main ra-import-tile flex aspect-28/41 w-full items-center justify-center rounded-lg',
             'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
           )}
           onClick={(event) => handleImportBooks(event.currentTarget)}
         >
-          <PiPlus aria-hidden className='text-base-content/60 size-10' />
+          <PiPlus aria-hidden className='text-base-content/50 size-8' />
         </button>
       </div>
     ) : undefined;
@@ -1250,7 +1250,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
             className={clsx(
               'border-base-200 bg-base-100 hover:border-base-300 hover:bg-base-300/40',
               'text-base-content/80 hover:text-base-content transition-colors',
-              'flex h-9 items-center gap-2 rounded-lg border px-4 text-sm font-medium duration-150',
+              'flex h-9 items-center gap-2 rounded-lg border px-4 text-sm font-medium duration-(--motion-instant)',
               'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
             )}
           >

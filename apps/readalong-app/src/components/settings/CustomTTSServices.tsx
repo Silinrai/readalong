@@ -16,7 +16,7 @@ const AddButton: React.FC<{ label: string; onClick: () => void }> = ({ label, on
       'group flex h-11 items-center justify-center gap-2.5',
       'border-base-200 bg-base-100 rounded-lg border px-4',
       'text-base-content text-sm font-medium',
-      'transition-colors duration-150',
+      'transition-colors duration-(--motion-instant)',
       'hover:border-base-300 hover:bg-base-300/40',
       'active:bg-base-200/80',
       'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
@@ -26,7 +26,7 @@ const AddButton: React.FC<{ label: string; onClick: () => void }> = ({ label, on
       className={clsx(
         'flex h-5 w-5 items-center justify-center rounded-full',
         'bg-base-200 text-base-content/60',
-        'transition-colors duration-150',
+        'transition-colors duration-(--motion-instant)',
         'group-hover:bg-base-content group-hover:text-base-100',
       )}
     >

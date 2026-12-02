@@ -74,7 +74,7 @@ const SortableSortRow: React.FC<SortableSortRowProps> = ({
       role='listitem'
       style={style}
       className={clsx(
-        'text-base-content flex min-h-8 w-full min-w-0 flex-row items-center rounded-md py-1 pe-1 ps-0 transition-colors duration-200',
+        'text-base-content flex min-h-8 w-full min-w-0 flex-row items-center rounded-md py-1 pe-1 ps-0 transition-colors duration-(--motion-fast)',
         isDragging
           ? 'bg-base-300 z-10 shadow-sm'
           : isJustDropped

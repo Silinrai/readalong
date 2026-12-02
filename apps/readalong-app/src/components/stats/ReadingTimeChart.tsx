@@ -184,7 +184,7 @@ const ReadingTimeChart: React.FC<ReadingTimeChartProps> = ({ daily }) => {
             >
               <span
                 className={clsx(
-                  'mx-auto w-full max-w-10 rounded-t-sm transition-colors duration-150',
+                  'mx-auto w-full max-w-10 rounded-t-sm transition-colors duration-(--motion-instant)',
                   selected === index
                     ? 'bg-base-content'
                     : 'bg-base-content/55 group-hover:bg-base-content/80',

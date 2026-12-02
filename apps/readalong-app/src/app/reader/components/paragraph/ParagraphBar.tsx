@@ -228,7 +228,7 @@ const ParagraphBar: React.FC<ParagraphBarProps> = ({
         'fixed bottom-6 left-1/2 z-50 -translate-x-1/2',
         // Plain fade, like the reader's other transient chrome — the slide,
         // scale, and blur it used to animate read as a different app (#5275).
-        'transition-opacity duration-300 ease-out',
+        'transition-opacity duration-(--motion-normal) ease-out',
         isVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
       )}
       style={{

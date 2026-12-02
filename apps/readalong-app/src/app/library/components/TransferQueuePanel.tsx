@@ -144,8 +144,8 @@ const TransferItemRow: React.FC<{
         {transfer.status === 'in_progress' && transfer.progress >= 0 && (
           <div className='bg-base-300 mt-1 h-1.5 w-full overflow-hidden rounded-full'>
             <div
-              className='bg-primary h-full transition-all'
-              style={{ width: `${transfer.progress}%` }}
+              className='bg-primary ra-progress-fill h-full'
+              style={{ '--ra-progress': transfer.progress / 100 } as React.CSSProperties}
             />
           </div>
         )}

@@ -151,7 +151,7 @@ export const VisualOptionsSheet = ({
         // Two pages: over the right page, so the left one shows each change.
         twoPages ? 'end-0 w-1/2 max-w-none' : 'inset-x-0 mx-auto w-full max-w-2xl',
         'bg-base-200',
-        'rounded-t-2xl shadow-[0_-8px_24px_rgba(0,0,0,0.25)] transition-all',
+        'rounded-t-3xl shadow-[0_-8px_24px_rgba(0,0,0,0.18)] ra-sheet-slide',
         !forceMobileLayout && 'sm:hidden',
         open
           ? 'pointer-events-auto translate-y-0 ease-out'
@@ -168,7 +168,7 @@ export const VisualOptionsSheet = ({
         >
           <MdChevronLeft size={28} aria-hidden='true' />
         </button>
-        <h2 className='text-lg font-medium'>{_('Visual Options')}</h2>
+        <h2 className='text-base font-semibold'>{_('Visual Options')}</h2>
       </div>
       <div
         className={clsx(

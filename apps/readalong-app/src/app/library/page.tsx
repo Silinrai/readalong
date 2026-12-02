@@ -1858,7 +1858,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           aria-label={_('Library Search Progress')}
           aria-hidden={librarySearchProgress != null ? 'false' : 'true'}
           className={clsx(
-            'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-200 sm:translate-y-[4px]',
+            'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-(--motion-fast) sm:translate-y-[4px]',
             librarySearchProgress != null ? 'opacity-100' : 'opacity-0',
           )}
           value={librarySearchProgress ?? 0}
@@ -1868,7 +1868,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           aria-label={_('Library Sync Progress')}
           aria-hidden={isSyncing ? 'false' : 'true'}
           className={clsx(
-            'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-200 sm:translate-y-[4px]',
+            'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-(--motion-fast) sm:translate-y-[4px]',
             isSyncing ? 'opacity-100' : 'opacity-0',
           )}
           value={syncProgress * 100}
@@ -1881,11 +1881,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         </div>
       )}
       {currentGroupPath && (
-        <div
-          className={`transition-all duration-300 ease-in-out ${
-            currentGroupPath ? 'opacity-100' : 'max-h-0 opacity-0'
-          }`}
-        >
+        <div className='ra-enter-fade'>
           <div className='flex flex-wrap items-center gap-y-1 px-4 text-base'>
             <button
               onClick={() => handleNavigateToPath(undefined)}
@@ -1937,8 +1933,12 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           >
             <DropIndicator />
             {/* Readalong: resume the book read most recently. */}
-            {!isSelectMode && !searchParams?.get('q') && (
-              <ContinueCard books={libraryBooks} handleBookDownload={handleBookDownload} />
+            {!searchParams?.get('q') && (
+              <ContinueCard
+                books={libraryBooks}
+                handleBookDownload={handleBookDownload}
+                isSelectMode={isSelectMode}
+              />
             )}
             <Bookshelf
               libraryBooks={libraryBooks}

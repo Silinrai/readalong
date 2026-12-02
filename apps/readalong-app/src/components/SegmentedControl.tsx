@@ -54,7 +54,7 @@ const SegmentedControl = <T extends string | number>({
       role='radiogroup'
       aria-label={ariaLabel}
       className={clsx(
-        'bg-base-200 rounded-lg p-0.5',
+        'bg-base-content/7 rounded-xl p-1',
         fullWidth ? 'flex w-full' : 'inline-flex',
         className,
       )}
@@ -74,7 +74,7 @@ const SegmentedControl = <T extends string | number>({
               if (!selected) onChange(option.value);
             }}
             className={clsx(
-              'rounded-md font-medium transition-colors disabled:opacity-50',
+              'rounded-lg font-medium transition-colors disabled:opacity-50',
               fullWidth && 'flex-1',
               sizeClasses,
               // Picking a segment isn't a call to action, so no brand color: the

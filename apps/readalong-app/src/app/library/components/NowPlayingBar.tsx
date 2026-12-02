@@ -171,7 +171,7 @@ const NowPlayingBar = ({ isSelectMode }: NowPlayingBarProps) => {
       aria-label={`${_('Reading aloud')}: ${title}`}
       className={clsx(
         'fixed bottom-0 start-1/2 z-40 -translate-x-1/2 rtl:translate-x-1/2',
-        'motion-safe:transition-all motion-safe:duration-200',
+        'transition-[translate,opacity] duration-(--motion-fast)',
         entered ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
       )}
       style={{ paddingBottom: `${(safeAreaInsets?.bottom ?? 0) / 4 + 16}px` }}
@@ -185,7 +185,7 @@ const NowPlayingBar = ({ isSelectMode }: NowPlayingBarProps) => {
         }}
         aria-label={`${_('Open Book')}: ${title}`}
         className={clsx(
-          'bg-base-300 flex items-center gap-2 rounded-full shadow-lg',
+          'ra-floating ra-press flex items-center gap-2 rounded-full',
           'h-14 max-w-[calc(100vw-2rem)] min-w-[60vw] sm:min-w-0 cursor-pointer px-2',
           'focus-visible:ring-primary focus-visible:ring-2 focus-visible:outline-hidden',
         )}
@@ -198,7 +198,7 @@ const NowPlayingBar = ({ isSelectMode }: NowPlayingBarProps) => {
             className='h-10 w-10 shrink-0 rounded-full object-cover'
           />
         ) : null}
-        <span className='min-w-0 flex-1 truncate text-sm'>{title}</span>
+        <span className='min-w-0 flex-1 truncate text-sm font-medium'>{title}</span>
         {timerLabel && (
           <span className='shrink-0 text-xs tabular-nums opacity-70'>{timerLabel}</span>
         )}

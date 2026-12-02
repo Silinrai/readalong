@@ -48,7 +48,7 @@ const Alert: React.FC<{
         // defeating `justify-end`. We want a plain flex-column surface.
         className={clsx(
           'flex flex-col gap-3',
-          'bg-base-300 rounded-lg p-4 shadow-2xl',
+          'ra-floating ra-enter-rise rounded-3xl p-5',
           'w-full max-w-md sm:max-w-lg md:max-w-xl',
         )}
       >

@@ -96,7 +96,7 @@ const AnimatedParagraph: React.FC<{
       lang={presentation.lang}
       dir={presentation.dir}
       className={clsx(
-        'paragraph-content text-base-content transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+        'paragraph-content text-base-content transition-[opacity,transform] duration-(--motion-normal) ease-[cubic-bezier(0.22,1,0.36,1)]',
         // The reader page turns selection off; the clone turns it back on so
         // its text can be selected like the book page's (#6200).
         'cursor-text select-text',
@@ -140,7 +140,7 @@ const SectionTransitionIndicator: React.FC<{
     <div
       className={clsx(
         'flex w-full items-center justify-center',
-        'duration-400 transition-all ease-out',
+        'duration-(--motion-normal) transition-[opacity,translate] ease-out',
         isReady ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0',
       )}
     >
@@ -934,7 +934,7 @@ const ParagraphOverlay: React.FC<ParagraphOverlayProps> = ({
         // a tab stop, so suppress the focus ring that would otherwise outline the
         // whole viewport.
         'outline-hidden',
-        'transition-opacity duration-300 ease-out',
+        'transition-opacity duration-(--motion-normal) ease-out',
         isOverlayMounted ? 'opacity-100' : 'opacity-0',
       )}
       style={{

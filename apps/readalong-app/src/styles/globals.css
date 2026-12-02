@@ -18,6 +18,11 @@
 @custom-variant hover (&:hover);
 
 @theme {
+  /* Motion tokens: see readalong-motion.css. */
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
   /* Tailwind 4 replaced the default palette with wider-gamut oklch values, so
@@ -364,7 +369,7 @@
   }
 
   .hover-bar-anim:hover ~ .foliate-viewer {
-    animation: scaleUpAndDown 0.3s ease forwards;
+    animation: none;
   }
 
   .window-button {
@@ -448,7 +453,12 @@
      narrower than it ends up (#5259 regression guard in dropdown-viewport). */
   :where(.dropdown .dropdown-content) {
     animation: none;
-    transition: none;
+    /* Opacity only: it cannot change the measured box. */
+    transition: opacity var(--motion-fast) var(--ease-out-quart);
+
+    @starting-style {
+      opacity: 0;
+    }
   }
 
   /* daisyUI 4 hid a closed dropdown with `visibility: hidden`; v5 relies on
@@ -625,7 +635,6 @@
     max-height: 0;
     visibility: hidden;
     overflow: visible;
-    transition: max-height 0.3s ease-out;
   }
 
   .search-bar-visible {
@@ -693,7 +702,6 @@
     outline: 2px dashed #4a90e2 !important;
     outline-offset: -2px;
     background-color: rgba(74, 144, 226, 0.1) !important;
-    transition: all 0.2s ease-in-out;
   }
 
   .drag-overlay {
@@ -1441,11 +1449,11 @@
    while the pointer dwells on it. Neutral colours only; e-ink and reduced
    motion keep every state but drop the movement. */
 .bookshelf-drag-item {
-  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--motion-fast) var(--ease-out-quart);
 }
 .bookshelf-drag-item > :first-child {
   transition:
-    transform 200ms cubic-bezier(0.2, 0, 0, 1),
+    transform var(--motion-fast) var(--ease-out-quart),
     opacity 150ms ease-out;
 }
 .bookshelf-drag-item[data-drag-source] > :first-child {
@@ -1481,7 +1489,7 @@
 }
 .bookshelf-drag-preview {
   transition:
-    transform 200ms cubic-bezier(0.2, 0, 0, 1),
+    transform var(--motion-fast) var(--ease-out-quart),
     opacity 150ms ease-out;
 }
 .bookshelf-drag-preview[data-shrink='true'] {
@@ -1489,14 +1497,14 @@
   opacity: 0.85;
 }
 .bookshelf-drag-cover {
-  animation: bookshelf-lift 200ms cubic-bezier(0.2, 0, 0, 1) forwards;
+  animation: bookshelf-lift 200ms var(--ease-out-quart) forwards;
 }
 .bookshelf-parent-drop {
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
   transition:
     background-color 150ms ease-out,
     color 150ms ease-out;
-  animation: bookshelf-parent-reveal 200ms cubic-bezier(0.2, 0, 0, 1);
+  animation: bookshelf-parent-reveal 200ms var(--ease-out-quart);
 }
 .bookshelf-parent-name {
   opacity: 0.6;

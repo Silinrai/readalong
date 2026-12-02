@@ -15,6 +15,7 @@ import {
 import { formatDuration } from '@/utils/duration';
 import { getLocale } from '@/utils/misc';
 import { createWheelGestureDetector } from '@/app/reader/utils/wheelGesture';
+import { prefersReducedMotion } from '@/utils/motion';
 
 interface ReadingCalendarProps {
   db: Pick<StatisticsDb, 'getBookQuarterHourDurations'>;
@@ -23,8 +24,7 @@ interface ReadingCalendarProps {
 }
 
 const canAnimateMonth = (element: HTMLElement) =>
-  typeof element.animate === 'function' &&
-  !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  typeof element.animate === 'function' && !prefersReducedMotion();
 
 const ReadingCalendar: React.FC<ReadingCalendarProps> = ({ db, daily }) => {
   const _ = useTranslation();

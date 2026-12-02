@@ -43,13 +43,6 @@ export const Toast = () => {
     error: 'toast-error toast-top sm:toast-end toast-center',
   };
 
-  const alertClassMap = {
-    info: 'alert-primary border-base-300',
-    success: 'alert-success from-green-500 to-emerald-500',
-    warning: 'alert-warning from-amber-500 to-orange-500',
-    error: 'alert-error from-red-500 to-rose-500',
-  };
-
   const iconMap = {
     info: (
       <svg className='h-5 w-5' fill='currentColor' viewBox='0 0 20 20'>
@@ -166,7 +159,7 @@ export const Toast = () => {
         // Keep daisyUI's content-sized width, but retain the desktop cap
         // without allowing it to override the mobile viewport gutters.
         className={clsx(
-          'toast z-[130] max-w-[min(var(--breakpoint-sm),calc(100vw-2rem))] transition-all duration-300',
+          'toast z-[130] max-w-[min(var(--breakpoint-sm),calc(100vw-2rem))] transition-[opacity,scale] duration-(--motion-fast)',
           // An action toast sits at the top, clear of the page text: during
           // narration a tap on the text jumps the voice there.
           toastAction ? 'toast-top toast-center' : toastClassMap[toastType],
@@ -198,13 +191,10 @@ export const Toast = () => {
           style={toastAction ? { width: 'min(26rem, calc(100vw - 2rem))' } : undefined}
           aria-live={toastType === 'error' ? 'assertive' : 'polite'}
           className={clsx(
-            'alert flex items-center gap-3 shadow-2xl backdrop-blur-xs',
+            'alert ra-floating flex items-center gap-3',
             'min-h-0 rounded-2xl px-5 py-4',
             toastAction && 'flex-wrap gap-y-2 py-3 pe-3',
-            'bg-linear-to-r border-0',
-            alertClassMap[toastType],
-            '',
-            toastType !== 'info' && 'text-white',
+            'text-base-content',
           )}
         >
           {/* Icon */}
@@ -220,7 +210,7 @@ export const Toast = () => {
                   // being truncated away.
                   'min-w-[10rem] whitespace-normal break-words'
                 : toastType === 'info'
-                  ? 'max-w-[60vw] truncate sm:max-w-[80vw]'
+                  ? 'max-w-[70vw] whitespace-normal break-words sm:max-w-80'
                   : 'min-w-[60vw] max-w-[80vw] whitespace-normal break-words sm:min-w-40 sm:max-w-80',
               messageClass,
             )}
@@ -240,10 +230,7 @@ export const Toast = () => {
               className={clsx(
                 'ms-auto shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors',
                 'min-h-11 underline-offset-2 focus-visible:underline',
-                toastType === 'info'
-                  ? 'bg-base-content/10 hover:bg-base-content/20 active:bg-base-content/25'
-                  : 'bg-white/20 hover:bg-white/30 active:bg-white/40',
-                '',
+                'bg-base-content/10 hover:bg-base-content/20 active:bg-base-content/25',
               )}
             >
               {toastAction.label}
@@ -255,9 +242,8 @@ export const Toast = () => {
             onClick={handleDismiss}
             className={clsx(
               'shrink-0 rounded-lg p-1 transition-colors',
-              toastType === 'info'
-                ? clsx('hover:bg-base-300', toastAction ? 'min-h-11 min-w-11' : 'hidden')
-                : 'hover:bg-white/20 active:bg-white/30',
+              'hover:bg-base-content/10 active:bg-base-content/20',
+              toastType === 'info' && (toastAction ? 'min-h-11 min-w-11' : 'hidden'),
             )}
             aria-label='Dismiss'
           >

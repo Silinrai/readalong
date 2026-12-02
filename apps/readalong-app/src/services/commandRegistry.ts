@@ -553,6 +553,12 @@ const controlPanelItems = [
     section: 'Animation',
   },
   {
+    id: 'settings.control.reduceMotion',
+    labelKey: _('Reduce Motion'),
+    keywords: ['reduce', 'motion', 'animation', 'accessibility', 'curl'],
+    section: 'Animation',
+  },
+  {
     id: 'settings.control.alwaysShowStatusBar',
     labelKey: _('Always Show Status Bar'),
     keywords: ['status', 'bar', 'system', 'clock', 'battery', 'fullscreen'],

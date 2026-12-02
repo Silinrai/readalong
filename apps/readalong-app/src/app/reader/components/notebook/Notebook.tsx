@@ -201,7 +201,8 @@ const Notebook: React.FC = () => {
         ref={notebookRef}
         className={clsx(
           'notebook-container right-0 flex min-w-60 select-none flex-col',
-          'full-height font-sans text-base font-normal transition-[padding-top] duration-300 sm:text-sm',
+          'full-height font-sans text-base font-normal sm:text-sm',
+          !isNotebookPinned && 'ra-enter-panel ra-enter-panel-end',
           'bg-base-200',
           appService?.hasRoundedWindow && 'rounded-window-top-right rounded-window-bottom-right',
           isNotebookPinned ? 'z-20' : 'z-[45] shadow-2xl',

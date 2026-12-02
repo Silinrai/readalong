@@ -431,7 +431,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
           dismissed && 'opacity-0',
           // Hide immediately so a page turn during the old 300 ms fade cannot
           // repaint a partly visible footer. Showing may still fade in.
-          !dismissed && 'transition-opacity duration-300',
+          !dismissed && 'transition-opacity duration-(--motion-normal)',
           isVertical ? 'h-full' : 'w-full',
           // Sticky bar grows on the start side; the info widgets pack to the
           // end side with even gaps. Without it, keep the 3-zone row/column.

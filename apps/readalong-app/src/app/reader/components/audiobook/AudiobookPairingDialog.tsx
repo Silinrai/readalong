@@ -558,11 +558,11 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
         className={clsx(
           'group flex min-h-28 w-full flex-col items-center justify-center gap-3',
           'border-base-200 bg-base-100 rounded-lg border px-6 py-5',
-          'hover:border-base-300 hover:bg-base-200/60 transition-colors duration-150',
+          'hover:border-base-300 hover:bg-base-200/60 transition-colors duration-(--motion-instant)',
           'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
         )}
       >
-        <span className='bg-base-200 group-hover:bg-base-content group-hover:text-base-100 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-150'>
+        <span className='bg-base-200 group-hover:bg-base-content group-hover:text-base-100 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-(--motion-instant)'>
           <MdFolderOpen className='h-6 w-6' />
         </span>
         <span className='font-medium'>{_('Select Audio Files')}</span>
@@ -576,11 +576,11 @@ const AudiobookPairingDialog = ({ bookKey, bookDoc, onClose }: AudiobookPairingD
           className={clsx(
             'group mt-4 flex min-h-28 w-full flex-col items-center justify-center gap-3',
             'border-base-200 bg-base-100 rounded-lg border px-6 py-5',
-            'hover:border-base-300 hover:bg-base-200/60 transition-colors duration-150',
+            'hover:border-base-300 hover:bg-base-200/60 transition-colors duration-(--motion-instant)',
             'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
           )}
         >
-          <span className='bg-base-200 group-hover:bg-base-content group-hover:text-base-100 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-150'>
+          <span className='bg-base-200 group-hover:bg-base-content group-hover:text-base-100 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-(--motion-instant)'>
             <MdHeadphones className='h-6 w-6' />
           </span>
           <span className='font-medium'>{_('Choose from Audiobookshelf')}</span>

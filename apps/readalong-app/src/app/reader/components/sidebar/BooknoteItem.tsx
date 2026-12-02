@@ -199,7 +199,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
         className={clsx(
           'border-base-300 content group relative my-2 cursor-pointer rounded-lg p-2',
           isCurrent ? 'bg-base-300/85 hover:bg-base-300' : 'hover:bg-base-300/55 bg-base-100',
-          'transition-all duration-300 ease-in-out',
+          'transition-colors duration-(--motion-normal)',
         )}
       >
         {/* Same anatomy as AnnotationNoteEditor — the field, then a
@@ -246,7 +246,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
         isCurrent
           ? 'bg-base-300/85 hover:bg-base-300 focus:bg-base-300'
           : 'hover:bg-base-300/55 focus:bg-base-300/55 bg-base-100',
-        'transition-all duration-300 ease-in-out',
+        'transition-colors duration-(--motion-normal)',
       )}
       ref={itemRef}
       tabIndex={0}
@@ -278,7 +278,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
           <kind.Icon size={kindIconSize} aria-hidden='true' />
         </span>
         <div
-          className={clsx('min-h-4 min-w-0 flex-1 p-0 transition-all duration-300 ease-in-out')}
+          className={'min-h-4 min-w-0 flex-1 p-0'}
           style={
             {
               '--top-override': '0.7rem',
@@ -337,7 +337,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
       <div
         className={clsx(
           'max-h-0 overflow-hidden p-0',
-          'transition-[max-height] duration-300 ease-in-out',
+
           'group-focus-within:overflow-visible',
           isEditable ? 'group-focus-within:max-h-12' : 'group-focus-within:max-h-8',
           revealOnHover && 'group-hover:overflow-visible',
@@ -372,7 +372,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
             <button
               onClick={handleCopyLink}
               className={clsx(
-                'btn btn-ghost btn-xs text-base-content p-0 opacity-0 transition duration-300 ease-in-out hover:border-transparent hover:bg-transparent',
+                'btn btn-ghost btn-xs text-base-content p-0 opacity-0 transition duration-(--motion-normal) ease-in-out hover:border-transparent hover:bg-transparent',
                 actionButtonReveal,
               )}
               aria-label={_('Copy')}
@@ -383,7 +383,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
             <button
               onClick={deleteNote.bind(null, item)}
               className={clsx(
-                'btn btn-ghost btn-xs p-0 text-red-500 opacity-0 transition duration-300 ease-in-out hover:border-transparent hover:bg-transparent',
+                'btn btn-ghost btn-xs p-0 text-red-500 opacity-0 transition duration-(--motion-normal) ease-in-out hover:border-transparent hover:bg-transparent',
                 actionButtonReveal,
               )}
               aria-label={_('Delete')}
@@ -401,7 +401,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
                       : editNote.bind(null, item)
                 }
                 className={clsx(
-                  'btn btn-ghost btn-xs p-0 text-blue-500 opacity-0 transition duration-300 ease-in-out hover:border-transparent hover:bg-transparent',
+                  'btn btn-ghost btn-xs p-0 text-blue-500 opacity-0 transition duration-(--motion-normal) ease-in-out hover:border-transparent hover:bg-transparent',
                   actionButtonReveal,
                 )}
                 aria-label={item.note || item.type === 'bookmark' ? _('Edit') : _('Add Note')}

@@ -316,7 +316,6 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
   const touchStartTime = useRef(0);
   const isDraggingProgressBar = useRef(false);
   const wasPlayingBeforeDrag = useRef(false);
-  const [isProgressBarDragging, setIsProgressBarDragging] = useState(false);
   const SWIPE_THRESHOLD = 50;
   const TAP_THRESHOLD = 10;
 
@@ -757,7 +756,6 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
   const handleProgressBarPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     isDraggingProgressBar.current = true;
-    setIsProgressBarDragging(true);
     wasPlayingBeforeDrag.current = state.playing;
     if (state.playing) controller.pause();
     controller.seekToPosition(getProgressBarPercentage(event.clientX, event.currentTarget));
@@ -771,7 +769,6 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
   const handleProgressBarPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isDraggingProgressBar.current) return;
     isDraggingProgressBar.current = false;
-    setIsProgressBarDragging(false);
     // pointercancel can fire after the browser has already released the
     // capture itself (e.g. multitouch, app backgrounding), so calling
     // releasePointerCapture unconditionally would throw NotFoundError.
@@ -1030,7 +1027,7 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
           <span className='flex-1 text-left'>{_('Context')}</span>
           <IoChevronDown
             className={clsx(
-              'h-3.5 w-3.5 transition-transform duration-200',
+              'h-3.5 w-3.5 transition-transform duration-(--motion-fast)',
               !contextCollapsed && 'rotate-180',
             )}
           />
@@ -1231,11 +1228,11 @@ const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
             title={_('Drag to seek')}
           >
             <div
-              className={`absolute left-0 top-0 h-full rounded-sm ${isProgressBarDragging ? '' : 'transition-[width] duration-100'}`}
+              className='absolute left-0 top-0 h-full rounded-sm'
               style={{ width: `${state.progress}%`, backgroundColor: accentColor }}
             />
             <div
-              className={`absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-sm ${isProgressBarDragging ? '' : 'transition-[left] duration-100'}`}
+              className='absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-sm'
               style={{ left: `${state.progress}%`, backgroundColor: accentColor }}
             />
           </div>

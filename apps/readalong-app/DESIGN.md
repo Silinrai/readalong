@@ -90,12 +90,11 @@ When a button hovers, **one focal element changes**, not the whole button. The i
 inverts; the label stays steady. The badge intensifies; the row stays neutral. This reads
 as deliberate, not decorative.
 
-#### 2.5 Motion is color, not transform
+#### 2.5 Motion explains, then gets out of the way
 
-Default to `transition-colors duration-150`. No `scale`, no `translate`, no `rotate` unless
-the motion **is** the message (a chevron rotating to indicate expansion is fine; a button
-that scales on hover is not). Transforms break under `[data-eink='true']` and feel
-gimmicky under Adwaita's calm rhythm.
+Hover is colour only. A press may scale a control slightly (`ra-press`), and a surface may
+slide or fade in from where it came from. Nothing bounces, nothing moves near the page
+text, and the library's covers never cascade in. All of it stands still under Reduce Motion.
 
 #### 2.6 Eink-first by default
 
@@ -209,6 +208,7 @@ Border treatment:
 
 Corner radius:
 
+- **Boxed list / Continue card / floating surfaces**: `rounded-2xl` or `rounded-3xl`.
 - **Card / View**: `rounded-lg` (8px) — Readalong's house radius. Adwaita uses 9px; 8px is
   close enough and matches Tailwind's scale.
 - **Modal / Sheet**: `modal-box` default (~1rem / 16px) — bigger surfaces get bigger radii.
@@ -384,7 +384,7 @@ rather than inlining the chassis classes:
 The primitive renders:
 
 ```tsx
-<div className='card eink-bordered border-base-200 bg-base-100 border'>
+<div className='card eink-bordered border-base-200 bg-base-100 rounded-2xl border'>
   <div className='divide-base-200 divide-y'>{children}</div>
 </div>
 ```
@@ -698,7 +698,9 @@ For dictionary lookups, annotation editors, and other anchored overlays. Uses th
 `Popup` component with a triangle pointer.
 
 - **Width**: clamp to fit content; ~320–420px typical.
-- **Surface**: `bg-base-100`, `rounded-lg`, soft shadow (eink removes shadow).
+- **Surface**: `bg-base-100`, `rounded-lg`, soft shadow (eink removes shadow). Menus,
+  toasts, players and action bars that float over a page use `ra-floating`
+  (`src/styles/readalong-ui.css`) or the dropdown style there.
 - **Triangle**: pointer toward the anchor; eink has special triangle classes.
 - **Padding**: `p-3` to `p-4` for content.
 
@@ -747,30 +749,23 @@ together.
 
 #### Motion
 
-- Default duration: **150ms** for color transitions.
-- Default easing: browser default (`ease`) or `ease-out`. Never `ease-in`.
-- Longer transitions (300ms+) only for layout changes (sheet snap, panel slide).
-- **Never** use `transform` for hover unless the transform IS the message
-  (chevron rotation, drag-handle drag visualization). E-ink doesn't render mid-transitions
-  cleanly and Adwaita's identity is calm.
-
-```tsx
-// Good — hover:bg-base-200 with transition-colors
-className = 'transition-colors duration-150 hover:bg-base-200';
-
-// Bad — scale on hover
-className = 'transition-transform hover:scale-105';
-```
-
-Existing exceptions: `.window-button` in globals.css uses `hover:scale-105`. That's
-legacy; new code shouldn't follow it.
+- Use the tokens in `src/styles/readalong-motion.css`: `--motion-instant` (100ms, press and
+  hover), `--motion-fast` (180ms, menus, toggles), `--motion-normal` (260ms, sheets, panels,
+  bars), `--motion-slow` (380ms, full views). In Tailwind: `duration-(--motion-fast)`.
+- Easing: `--ease-out-expo` for entrances, `--ease-out-quart` for state changes,
+  `--ease-in-out-cubic` for swaps. No springs.
+- Animate `transform`/`translate`/`scale` and `opacity` only. Never `transition-all`, and
+  never width, height, offsets, margins or shadows. A progress bar is `ra-progress-fill`.
+- Menus fade; they do not scale (#5259). No resting transform on an element with
+  `position: fixed` descendants.
+- **Never** transform on hover.
 
 #### Reduced motion
 
-Reduced-motion preference is honored via the `no-transitions` class
-(`globals.css:624`). Layout-changing transitions should respect
-`prefers-reduced-motion: reduce` either via this class or `motion-safe:` Tailwind
-prefixes.
+Reduce Motion (Settings > Behavior > Animation) sets `html[data-reduce-motion]`; the
+system's `prefers-reduced-motion` counts as on. The CSS is one block in
+`readalong-motion.css`; script asks `prefersReducedMotion()`, `scrollBehavior()` or
+`pagesAnimate()` from `src/utils/motion.ts`. The `animated` view setting is not written.
 
 #### Focus
 

@@ -19,6 +19,7 @@ import {
   presetMatches,
   ReadingPreset,
 } from '@/readalong/readingPresets';
+import { pagesAnimate } from '@/utils/motion';
 
 interface FineTuneSectionProps {
   bookKey: string;
@@ -89,7 +90,7 @@ export const FineTuneSection: React.FC<FineTuneSectionProps> = ({
     const view = getView(bookKey);
     const fresh = getViewSettings(bookKey);
     if (!view || !fresh) return;
-    view.renderer.toggleAttribute('animated', fresh.animated);
+    view.renderer.toggleAttribute('animated', pagesAnimate(fresh));
     const isFixedLayout = !!useBookDataStore.getState().getBookData(bookKey)?.isFixedLayout;
     applyPageTurnAttributes(view, fresh, isFixedLayout);
   };

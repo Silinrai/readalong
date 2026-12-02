@@ -31,6 +31,17 @@ describe('ContinueCard', () => {
     expect(openBook).toHaveBeenCalledWith(book);
   });
 
+  it('keeps its place but cannot be opened while books are being selected', () => {
+    openBook.mockClear();
+    const { container } = render(
+      <ContinueCard books={[book]} handleBookDownload={vi.fn()} isSelectMode />,
+    );
+    const card = container.querySelector('.ra-continue-card') as HTMLButtonElement;
+    expect(card.disabled).toBe(true);
+    fireEvent.click(card);
+    expect(openBook).not.toHaveBeenCalled();
+  });
+
   it('is absent when no book is in progress', () => {
     const { container } = render(
       <ContinueCard books={[{ ...book, progress: null }]} handleBookDownload={vi.fn()} />,
