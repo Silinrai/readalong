@@ -65,6 +65,33 @@ app highlight along. A small service on the PC keeps the queue:
 
 See the [setup guide](tools/audiobook-queue/README.md).
 
+## Building the APK yourself
+
+On Windows 10/11. Install these once (about 10 GB in all):
+
+- [Git](https://git-scm.com/), [Node.js 24 LTS](https://nodejs.org/) and
+  [Python 3](https://www.python.org/) with Pillow (`pip install pillow`)
+- Visual Studio 2022 Build Tools with the "Desktop development with C++" workload
+- Rust: `winget install Rustlang.Rustup`
+- JDK 17: `winget install EclipseAdoptium.Temurin.17.JDK`
+- [Android Studio](https://developer.android.com/studio), then in
+  SDK Manager > SDK Tools tick "Android SDK Command-line Tools" and
+  "NDK (Side by side)"
+
+Then:
+
+```powershell
+git clone --recurse-submodules https://github.com/Silinrai/readalong.git
+cd readalong
+powershell -ExecutionPolicy Bypass -File scripts\build-android-readalong.ps1
+```
+
+The first build takes a while (Rust compiles everything once). The APK lands
+in `dist\Readalong-arm64.apk`. The script makes a signing key for you in
+`%USERPROFILE%\.readalong\`: keep it, because updates only install over the
+app when they are signed with the same key. For the same reason, an APK you
+build won't install over one from Releases; uninstall that first.
+
 ## License
 
 GNU Affero General Public License v3.0: see [LICENSE](LICENSE) and

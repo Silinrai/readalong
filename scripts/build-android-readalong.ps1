@@ -68,7 +68,7 @@ try {
   } else { throw 'Python not found: needed for scripts\android-patches.py' }
 
   # --- Readalong icons (launcher, themed icon, startup screen) -------------
-  # gen/android isn't in git, so write them on every build from data/icons.
+  # Rewritten on every build from data/icons so icon changes reach the APK.
   $py = (Get-Command python -ErrorAction SilentlyContinue).Source
   if ($py) {
     & $py (Join-Path $appRoot 'scripts\android-icons.py')

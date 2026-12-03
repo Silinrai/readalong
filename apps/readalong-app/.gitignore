@@ -59,7 +59,8 @@ next-env.d.ts
 .eslintcache
 
 #generated
-src-tauri/gen
+src-tauri/gen/*
+!src-tauri/gen/android
 
 # local dev overrides (personal signing, etc.)
 src-tauri/tauri.*.local.json
