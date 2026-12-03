@@ -81,6 +81,44 @@ queued with the default voice (`profile_name`), and the original moves to
 saying why. Each finished audiobook is copied to `Finished\` as "<title>
 (narrated).epub", and copied again if the book is re-voiced.
 
+## Use your own audiobook (instead of a PC voice)
+
+If you have a DRM-free recording of a book you also have as an EPUB (MP3, M4A,
+FLAC and so on, one file per chapter), Readalong can use the recording as the
+narration: an external tool listens to it and finds when each sentence is
+spoken, and the result is packed like any narrated book, so the highlight
+follows the human narrator. VoiceStudio isn't used.
+
+Audible `.aax`/`.aaxc` files and other copy-protected audio can't be used: the
+tool reads ordinary audio files only.
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-align.txt   # stable-ts (Whisper); needs PyTorch
+.venv\Scripts\python.exe align_book.py book.epub --list
+.venv\Scripts\python.exe align_book.py book.epub --audio-dir "D:\Audiobooks\My Book"
+```
+
+- **One audio file per chapter**, matched to the EPUB's chapters in order (`--list`
+  shows them). A single big file (an M4B of the whole book) has to be split by
+  chapter first, for example with `m4b-tool split` or ffmpeg.
+- Opening credits are an extra file: `--skip-files 1`. To cover only some
+  chapters: `--chapter 3 4 5`. For exact control: `--pair 3=part3.mp3 4=part4.mp3`.
+- Non-MP3 files are converted with **ffmpeg** (on your PATH). MP3 files are used as
+  they are.
+- The finished book is `out\<book>\<book>.aligned.epub`; open it in Readalong and
+  press play. Each chapter also gets a `chNN.check.html` to hear the sync in a
+  browser, and `chNN.timings.json` with an `alignment` section.
+- **It warns when the audio and the text don't match** (abridged recording, a
+  long intro or outro, a wrong file): look for lines starting with `!`.
+  Finished chapters are cached, so a re-run only repeats what failed.
+- Speed: the first run downloads the Whisper model. With an NVIDIA GPU a chapter
+  takes a small fraction of its length; on a CPU expect closer to real time with
+  the `small` model. Try `--model base` for speed or `--model medium` for accuracy.
+- **Other aligners:** `[align] tool = "aeneas"` uses aeneas, and `"custom"` runs any
+  command that writes an aeneas-style JSON sync map (see `aligners.py` for the
+  few lines of contract). The aligner can live in its own Python: set
+  `[align] python` to its `python.exe`.
+
 ## 4. Reach it from the phone (Tailscale)
 
 The queue listens on this PC only. Tailscale forwards your tailnet to it, so
@@ -127,4 +165,4 @@ name). Then enter the pairing code. Turn it off with
   sentence when the GPU is full.
 - If voicing gets slow, check VoiceStudio's log for "whisperx transcribing"
   lines and for other programs transcribing through it.
-- Tests: `.venv\Scripts\python.exe -m pytest tests`.
+- Tests: `.venv\Scripts\python.exe -m pytest tests` (the alignment tests use a fake aligner, so they need no GPU or model).

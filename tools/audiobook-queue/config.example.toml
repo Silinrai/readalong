@@ -61,3 +61,14 @@ keep_wav = false
 # Drop EPUBs in this folder to have them voiced; Added/, Problems/ and
 # Finished/ are made inside it. Empty = "Audiobook Inbox" next to this file.
 inbox = ''
+
+# "Use your own audiobook" (align_book.py): an external tool finds when each
+# sentence is spoken in a recording you already have. See README.
+[align]
+tool = "stable-ts"       # "stable-ts" (default), "aeneas", or "custom"
+model = "small"          # stable-ts: tiny, base, small, medium, large-v3 (bigger = slower, more exact)
+python = ""              # Python that has the aligner installed; empty = the one running this script
+language = ""            # empty = the EPUB's language
+timeout_s = 3600         # per chapter
+# aeneas needs a three-letter code if the language isn't a common one: language3 = "eng"
+# command = ["{python}", "my_aligner.py", "{audio}", "{text}", "{out}"]   # for tool = "custom"

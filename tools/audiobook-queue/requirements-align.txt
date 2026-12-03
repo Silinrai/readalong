@@ -1,0 +1,4 @@
+# Only for "Use your own audiobook" (align_book.py). Install in the same venv,
+# or in a separate one and point [align] python at it in config.toml.
+# Needs PyTorch; for an NVIDIA GPU install the CUDA build of torch first (pytorch.org).
+stable-ts>=2.19
