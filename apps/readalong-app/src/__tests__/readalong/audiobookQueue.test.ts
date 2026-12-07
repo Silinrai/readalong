@@ -140,6 +140,30 @@ describe('QueueClient', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the request timeout active while reading the response body', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetcher = vi.fn(async (_url: string, init?: RequestInit) => ({
+        ok: true,
+        status: 200,
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError')),
+            );
+          }),
+      }) as Response);
+      const client = new QueueClient('http://pc:3910', 'code', fetcher as unknown as typeof fetch);
+      const pending = client.status();
+
+      await vi.advanceTimersByTimeAsync(15000);
+
+      await expect(pending).rejects.toThrow('The PC did not answer in time');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sends the pairing code and reports the PC error message', async () => {
     const fetcher = vi.fn(async (_url: string, init?: RequestInit) => {
       expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer code');
