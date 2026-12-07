@@ -66,32 +66,34 @@ export class QueueClient {
   private async request<T>(path: string, init: RequestInit = {}, timeoutMs = 15000): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let response: Response;
     try {
-      response = await this.fetcher(`${this.baseUrl}${path}`, {
+      const response = await this.fetcher(`${this.baseUrl}${path}`, {
         ...init,
         signal: controller.signal,
         headers: { Authorization: `Bearer ${this.token}`, ...(init.headers ?? {}) },
       });
+      if (!response.ok) {
+        let message = `${response.status}`;
+        try {
+          message = ((await response.json()) as { error?: string }).error || message;
+        } catch {
+          // not JSON
+        }
+        throw new QueueError(message, response.status);
+      }
+      // Keep the timeout active until the response body has been consumed. Fetch
+      // resolves when headers arrive, but json() can still stall indefinitely.
+      return (await response.json()) as T;
     } catch (e) {
+      if (e instanceof QueueError) throw e;
       throw new QueueError(
         controller.signal.aborted
           ? 'The PC did not answer in time'
-          : `Can't reach the PC (${(e as Error).message || e})`,
+          : `Can't reach the PC (${(e as Error)?.message || e})`,
       );
     } finally {
       clearTimeout(timer);
     }
-    if (!response.ok) {
-      let message = `${response.status}`;
-      try {
-        message = ((await response.json()) as { error?: string }).error || message;
-      } catch {
-        // not JSON
-      }
-      throw new QueueError(message, response.status);
-    }
-    return (await response.json()) as T;
   }
 
   private post<T>(path: string, body: unknown = {}): Promise<T> {
