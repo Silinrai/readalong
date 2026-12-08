@@ -34,7 +34,20 @@ class UploadService : Service() {
         private const val EXTRA_TEXT = "text"
         private const val EXTRA_PERCENT = "percent"
 
+        // True while the service is in the foreground. Updates then go straight
+        // to the notification: starting the service again from the background
+        // is refused on Android 12+, which stopped the service (taking the
+        // notification with it) and then had the app killed for never calling
+        // startForeground.
+        @Volatile
+        private var running = false
+
         fun show(context: Context, title: String, text: String, percent: Int) {
+            if (running) {
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                manager.notify(NOTIFICATION_ID, build(context, title, text, percent))
+                return
+            }
             val intent = Intent(context, UploadService::class.java)
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_TEXT, text)
@@ -44,6 +57,38 @@ class UploadService : Service() {
 
         fun hide(context: Context) {
             context.stopService(Intent(context, UploadService::class.java))
+        }
+
+        private fun build(context: Context, title: String, text: String, percent: Int): Notification {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                manager.getNotificationChannel(CHANNEL_ID) == null
+            ) {
+                manager.createNotificationChannel(
+                    NotificationChannel(CHANNEL_ID, "Sending to your PC", NotificationManager.IMPORTANCE_LOW).apply {
+                        description = "Shows an audiobook being sent to your PC for syncing"
+                        setShowBadge(false)
+                    },
+                )
+            }
+            val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                PendingIntent.getActivity(
+                    context, 0, it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
+            return NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setProgress(100, percent.coerceIn(0, 100), percent < 0)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .apply { open?.let { setContentIntent(it) } }
+                .build()
         }
     }
 
@@ -56,7 +101,7 @@ class UploadService : Service() {
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: "Sending to your PC"
         val text = intent?.getStringExtra(EXTRA_TEXT) ?: ""
         val percent = intent?.getIntExtra(EXTRA_PERCENT, -1) ?: -1
-        val notification = build(title, text, percent)
+        val notification = build(this, title, text, percent)
         try {
             ServiceCompat.startForeground(
                 this,
@@ -73,6 +118,7 @@ class UploadService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        running = true
         holdLocks()
         // Not sticky: if Android kills the app anyway, the upload is gone and
         // the notification must go with it.
@@ -86,6 +132,7 @@ class UploadService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         releaseLocks()
         super.onDestroy()
     }
@@ -113,37 +160,5 @@ class UploadService : Service() {
         wakeLock = null
         wifiLock?.takeIf { it.isHeld }?.release()
         wifiLock = null
-    }
-
-    private fun build(title: String, text: String, percent: Int): Notification {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            manager.getNotificationChannel(CHANNEL_ID) == null
-        ) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Sending to your PC", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shows an audiobook being sent to your PC for syncing"
-                    setShowBadge(false)
-                },
-            )
-        }
-        val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
-            PendingIntent.getActivity(
-                this, 0, it,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setProgress(100, percent.coerceIn(0, 100), percent < 0)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .apply { open?.let { setContentIntent(it) } }
-            .build()
     }
 }
