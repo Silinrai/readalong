@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
-import { PiGear, PiChartBar, PiCardsThree, PiHeadphones } from 'react-icons/pi';
+import { PiGear, PiChartBar, PiCardsThree, PiHeadphones, PiMusicNotesPlus } from 'react-icons/pi';
 import { useQueueUi } from '@/readalong/audiobookQueue/queueUi';
 import { PiSun, PiMoon } from 'react-icons/pi';
 import { TbSunMoon } from 'react-icons/tb';
@@ -201,6 +201,12 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
     useQueueUi.getState().openQueue();
   };
 
+  // Readalong: a book plus its bought audiobook, synced on the PC.
+  const openCombineAudiobook = () => {
+    setIsDropdownOpen?.(false);
+    useQueueUi.getState().openCombine();
+  };
+
   const openReadingStats = () => {
     setIsDropdownOpen?.(false);
     setReadingStatsDialogVisible(true);
@@ -330,6 +336,11 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
       />
       <MenuItem label={_('Reading Statistics')} Icon={PiChartBar} onClick={openReadingStats} />
       <MenuItem label={_('Audiobook Queue')} Icon={PiHeadphones} onClick={openAudiobookQueue} />
+      <MenuItem
+        label={_('Combine Audiobook')}
+        Icon={PiMusicNotesPlus}
+        onClick={openCombineAudiobook}
+      />
       <MenuItem label={_('Vocabulary')} Icon={PiCardsThree} onClick={openVocabulary} />
       <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
       <hr aria-hidden='true' className='border-base-200 my-1' />

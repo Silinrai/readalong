@@ -74,4 +74,8 @@ describe('inboxBookTitle', () => {
     expect(inboxBookTitle('He Who Fights (narrated).epub')).toBe('He Who Fights');
     expect(inboxBookTitle('Plain.EPUB')).toBe('Plain');
   });
+
+  test('drops the "(synced)" suffix of a synced audiobook', () => {
+    expect(inboxBookTitle('He Who Fights (synced).epub')).toBe('He Who Fights');
+  });
 });

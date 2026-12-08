@@ -34,7 +34,8 @@ import {
   elapsedLine,
   estimateLine,
   overallLine,
-  stateLabel,
+  jobStateLabel,
+  syncStageLine,
   stateTone,
   summaryLine,
   type Tone,
@@ -156,11 +157,11 @@ const ConnectForm: React.FC<{ onConnected: () => void }> = ({ onConnected }) => 
   );
 };
 
-const JobRow: React.FC<{ job: QueueJob; client: QueueClient; busy: boolean }> = ({
-  job,
-  client,
-  busy,
-}) => {
+const JobRow: React.FC<{
+  job: QueueJob;
+  client: QueueClient;
+  busy: boolean;
+}> = ({ job, client, busy }) => {
   const _ = useTranslation();
   const act = useAudiobookQueueStore((s) => s.act);
   const importError = useAudiobookQueueStore((s) => s.importErrors[job.id]);
@@ -202,7 +203,7 @@ const JobRow: React.FC<{ job: QueueJob; client: QueueClient; busy: boolean }> = 
               toneClass[stateTone(job.state)],
             )}
           >
-            {stateLabel(_, job.state)}
+            {jobStateLabel(_, job)}
           </span>
         </div>
         {pct != null && job.state !== 'completed' && (
@@ -220,6 +221,7 @@ const JobRow: React.FC<{ job: QueueJob; client: QueueClient; busy: boolean }> = 
         <p className='text-base-content/70 mt-1.5 text-xs'>
           {[
             queued && job.queue_position ? _('#{{n}} in queue', { n: job.queue_position }) : '',
+            syncStageLine(_, job),
             job.profile ? _('Voice: {{voice}}', { voice: job.profile }) : '',
             detail,
             job.stage_note,
@@ -287,7 +289,7 @@ const JobRow: React.FC<{ job: QueueJob; client: QueueClient; busy: boolean }> = 
               <MdDownload size={20} />
             </IconButton>
           )}
-          {job.state === 'completed' && (
+          {job.state === 'completed' && job.kind !== 'sync' && (
             <IconButton
               label={_('Voice Again in Another Voice')}
               disabled={busy}
@@ -520,6 +522,28 @@ const AudiobookQueueDialog: React.FC<Props> = ({ isOpen, onClose }) => {
                     >
                       <span className='min-w-0 flex-1'>
                         <span className='block truncate text-sm'>{u.title}</span>
+                        {u.state === 'uploading' && u.note && (
+                          <span className='text-base-content/70 block text-xs'>
+                            {u.progress != null
+                              ? `${u.note} · ${Math.floor(u.progress * 100)}%`
+                              : u.note}
+                          </span>
+                        )}
+                        {u.state === 'uploading' && u.progress != null && (
+                          <span
+                            className='bg-base-content/10 mt-1.5 block h-1.5 overflow-hidden rounded-full'
+                            role='progressbar'
+                            aria-valuenow={Math.floor(u.progress * 100)}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={_('Upload progress')}
+                          >
+                            <span
+                              className='bg-primary block h-full'
+                              style={{ width: `${u.progress * 100}%` }}
+                            />
+                          </span>
+                        )}
                         {u.state === 'failed' && u.error && (
                           <span className='text-error block text-xs'>{u.error}</span>
                         )}
@@ -539,9 +563,13 @@ const AudiobookQueueDialog: React.FC<Props> = ({ isOpen, onClose }) => {
                       )}
                     </li>
                   ))}
-                  {jobs.map((job) => (
-                    <JobRow key={job.id} job={job} client={client} busy={busy} />
-                  ))}
+                  {jobs
+                    .filter(
+                      (job) => !uploads.some((u) => u.state === 'uploading' && u.jobId === job.id),
+                    )
+                    .map((job) => (
+                      <JobRow key={job.id} job={job} client={client} busy={busy} />
+                    ))}
                 </ul>
               )}
               {status && jobs.length === 0 && uploads.length === 0 && (

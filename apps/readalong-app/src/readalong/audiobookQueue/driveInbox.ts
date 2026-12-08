@@ -82,5 +82,5 @@ export const inboxBooksToImport = (
 export const inboxBookTitle = (name: string): string =>
   name
     .replace(/\.epub$/i, '')
-    .replace(/\s*\(narrated\)$/i, '')
+    .replace(/\s*\((narrated|synced)\)$/i, '')
     .trim() || name;

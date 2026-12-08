@@ -9,6 +9,10 @@ import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { isTauriAppPlatform } from '@/services/environment';
 import type { QueueJob, QueueSettings, QueueStatus, VoiceProfile } from './types';
 
+/** Sends one file as a request body to `url` with `headers`; resolves with
+ *  the response text, rejects (QueueError) on failure. */
+export type SendFile = (url: string, headers: Record<string, string>) => Promise<string>;
+
 export class QueueError extends Error {
   constructor(
     message: string,
@@ -103,7 +107,11 @@ export class QueueClient {
   }
 
   /** No pairing code needed: is anything there, and is VoiceStudio up? */
-  async health(): Promise<{ ok: boolean; voicestudio: boolean; version: string }> {
+  async health(): Promise<{
+    ok: boolean;
+    voicestudio: boolean;
+    version: string;
+  }> {
     return this.request('/api/health');
   }
 
@@ -156,6 +164,57 @@ export class QueueClient {
       10 * 60 * 1000,
     );
   }
+
+  // --- sync a book to its audiobook ---------------------------------------
+  // The EPUB starts a job, each audio file follows (X-Part keeps their
+  // order), and start hands it to the PC. Files go as plain streamed bodies:
+  // an audiobook is too big to hold in memory.
+
+  /** POST a file's bytes: `send` does the transfer (see sendFile). */
+  private async sendTo<T>(
+    path: string,
+    headers: Record<string, string>,
+    send: SendFile,
+  ): Promise<T> {
+    const text = await send(`${this.baseUrl}${path}`, {
+      Authorization: `Bearer ${this.token}`,
+      ...headers,
+    });
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new QueueError('The PC sent an answer the app could not read');
+    }
+  }
+
+  async createSync(filename: string, send: SendFile): Promise<QueueJob> {
+    return (
+      await this.sendTo<{ job: QueueJob }>(
+        '/api/sync',
+        {
+          'Content-Type': 'application/epub+zip',
+          'X-Filename': encodeURIComponent(filename),
+        },
+        send,
+      )
+    ).job;
+  }
+
+  async sendSyncAudio(id: string, part: number, filename: string, send: SendFile) {
+    return (
+      await this.sendTo<{ job: QueueJob }>(
+        `/api/jobs/${id}/audio`,
+        {
+          'Content-Type': 'application/octet-stream',
+          'X-Filename': encodeURIComponent(filename),
+          'X-Part': String(part),
+        },
+        send,
+      )
+    ).job;
+  }
+
+  startSync = (id: string) => this.post<QueueStatus & { job: QueueJob }>(`/api/jobs/${id}/start`);
 
   cancel = (id: string) => this.post<QueueStatus>(`/api/jobs/${id}/cancel`);
   retry = (id: string, force = false) => this.post<QueueStatus>(`/api/jobs/${id}/retry`, { force });

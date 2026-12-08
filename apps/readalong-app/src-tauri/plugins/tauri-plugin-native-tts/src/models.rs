@@ -91,6 +91,15 @@ pub struct SetMediaSessionActiveRequest {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct UploadNotificationRequest {
+    pub active: bool,
+    pub title: Option<String>,
+    pub text: Option<String>,
+    pub percent: Option<i32>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateMediaSessionStateRequest {
     pub playing: bool,
     pub session_id: Option<String>,

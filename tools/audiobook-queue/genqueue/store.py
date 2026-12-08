@@ -1,7 +1,7 @@
 """The queue's memory: one SQLite file that survives VoiceStudio closing, the
 service restarting and the PC rebooting.
 
-A job is one book to voice. Its state moves only along the transitions in
+A job is one book to voice, or one book to sync to its audiobook. Its state moves only along the transitions in
 ``TRANSITIONS``; anything else raises, so a bug can't put a job somewhere it
 can't come back from.
 """
@@ -55,6 +55,10 @@ class Job:
     id: str
     checksum: str
     title: str
+    # "voice": VoiceStudio reads the book. "sync": the book is matched to a
+    # bought audiobook (audio_path, a folder of its parts) - poc/audiosync.
+    kind: str = "voice"
+    audio_path: str = ""
     author: str = ""
     filename: str = ""
     epub_path: str = ""

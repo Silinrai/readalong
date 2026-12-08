@@ -31,6 +31,36 @@ export const stateLabel = (_: T, state: QueueJobState): string =>
     cancelled: _('Cancelled'),
   })[state] ?? state;
 
+/** The badge, in words for what a Combine Audiobook job is doing. */
+export const jobStateLabel = (_: T, job: Pick<QueueJob, 'kind' | 'state'>): string => {
+  if (job.kind === 'sync') {
+    if (job.state === 'uploading') return _('Sending to PC');
+    if (job.state === 'importing' || job.state === 'processing') return _('Syncing on PC');
+  }
+  return stateLabel(_, job.state);
+};
+
+/** What a Combine Audiobook job's stage means, so "the phone is sending"
+ *  and "the PC has it and is working" can't be mixed up. */
+export const syncStageLine = (_: T, job: Pick<QueueJob, 'kind' | 'state'>): string => {
+  if (job.kind !== 'sync') return '';
+  switch (job.state) {
+    case 'uploading':
+      return _('Your phone is sending the files');
+    case 'uploaded':
+    case 'waiting':
+    case 'paused':
+      return _('The PC has the files');
+    case 'importing':
+    case 'processing':
+      return _('The PC has the files and is matching the audio to the text');
+    case 'completed':
+      return _('Synced to your audiobook');
+    default:
+      return '';
+  }
+};
+
 export type Tone = 'neutral' | 'active' | 'done' | 'warn' | 'error';
 
 export const stateTone = (state: QueueJobState): Tone =>

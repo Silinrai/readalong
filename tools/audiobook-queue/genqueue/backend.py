@@ -3,6 +3,7 @@ media_overlay.py, the same code that voiced book 5."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -237,6 +238,23 @@ class RenderBackend(Backend):
 
     def write_epub(self, book, narrations, path: Path) -> None:
         write_narrated_epub(book, narrations, str(path))
+
+    # VoiceStudio's own background mode: no window, and it quits by itself after
+    # this long without work. An open window, a request or a running job in it
+    # keeps it alive, so it never closes on someone using it.
+    IDLE_CLOSE_S = 600
+
+    def open_voicestudio(self) -> bool:
+        exe = self.cfg.get("voicestudio", {}).get("exe", "")
+        if not exe or not Path(exe).exists():
+            return False
+        env = {**os.environ, "VOICESTUDIO_IDLE_SHUTDOWN_S": str(self.IDLE_CLOSE_S)}
+        # 0x208: detached, own process group, so it outlives a service restart.
+        subprocess.Popen([exe, "--voicestudio-background"], env=env, cwd=str(Path(exe).parent),
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=0x208 if sys.platform == "win32" else 0)
+        print("opened VoiceStudio for a waiting book", flush=True)
+        return True
 
     def voicestudio_pids(self) -> list[int]:
         """The process serving VoiceStudio's port (the one doing the work)."""

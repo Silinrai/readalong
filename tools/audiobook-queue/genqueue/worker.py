@@ -45,6 +45,8 @@ def publish(tmp: Path, dest: Path, wait_s: float = PUBLISH_WAIT_S) -> None:
                 raise
             time.sleep(delay)
             delay = min(delay * 2, 5.0)
+VOICES_KEY = "voices"   # VoiceStudio's voice list, as last seen
+
 
 class JobCancelled(Exception):
     pass
@@ -86,9 +88,14 @@ class Backend:
     def render(self, book, chapter, tts, out_dir: Path, log: Callable[[str], None]): ...
     def write_epub(self, book, narrations: list, path: Path) -> None: ...
     def voicestudio_pids(self) -> list[int]: return []
+    def open_voicestudio(self) -> bool: return False   # True if it was launched
+    def profiles(self) -> list[dict]: return []
 
 
 class Worker:
+    # How long an opened VoiceStudio gets to load before it's opened again.
+    OPEN_WAIT_S = 300
+
     def __init__(self, store: JobStore, backend: Backend, data_dir: Path, poll: float = 2.0):
         self.store = store
         self.backend = backend
@@ -104,6 +111,7 @@ class Worker:
         # When VoiceStudio last proved it's up (a ping or a voiced sentence).
         # A ping costs it ~2 s, so while sentences keep coming we don't ask.
         self.alive_at = 0.0
+        self.opened_at = 0.0    # when we last opened VoiceStudio
         self.chapter_note = ""  # the running chapter's title, shown again after a pause
 
     # --- control (called from the HTTP side) ---------------------------------
@@ -158,8 +166,8 @@ class Worker:
         return notes
 
     # --- gate ----------------------------------------------------------------
-    def gate(self) -> str:
-        """Why the worker must wait right now ('' = go)."""
+    def hold(self) -> str:
+        """Why no book may be voiced right now, VoiceStudio aside ('' = may)."""
         if self.paused:
             return "Queue paused"
         s = Settings.load(self.store)
@@ -169,11 +177,27 @@ class Worker:
             idle = system.idle_seconds()
             if idle is not None and idle < s.idle_minutes * 60:
                 return "Paused while the PC is in use"
+        return ""
+
+    def gate(self) -> str:
+        """Why the worker must wait right now ('' = go). Asked only when there
+        is a book to voice: it opens VoiceStudio if that's all that's missing."""
+        reason = self.hold()
+        if reason:
+            return reason
         if time.time() - self.alive_at > 60:
             if not self.backend.ping():
-                return "Waiting for VoiceStudio (not answering)"
+                return self._open_voicestudio()
             self.alive_at = time.time()
+            self.opened_at = 0.0
         return ""
+
+    def _open_voicestudio(self) -> str:
+        if time.time() - self.opened_at > self.OPEN_WAIT_S:
+            if not self.backend.open_voicestudio():
+                return "Waiting for VoiceStudio (not answering)"
+            self.opened_at = time.time()
+        return "Opening VoiceStudio"
 
     def _wait_gate(self, job: Job | None) -> None:
         """Block until the gate opens; the job shows as paused meanwhile."""
@@ -214,17 +238,88 @@ class Worker:
 
     def step(self) -> bool:
         """Voice the next waiting book, if the gate allows. True if one ran."""
-        reason = self.gate()
-        self.gate_reason = reason
-        if reason:
-            return False
         job = self.store.next_waiting()
-        if job is None:
+        # Syncing a bought audiobook doesn't use VoiceStudio: only the
+        # queue's own pause and hours apply.
+        reason = (self.hold() if job.kind == "sync" else self.gate()) if job else self.hold()
+        self.gate_reason = reason
+        if reason or job is None:
             return False
         self.run_job(job)
         return True
 
+    # A sync job's progress, in thousandths (chars_done / chars_total), so the
+    # phone's bar and time-left work as they do for voicing.
+    SYNC_UNITS = 1000
+
+    def run_sync(self, job: Job) -> None:
+        """Match a book to the audiobook sent with it (poc/audiosync). The
+        transcript is kept, so a paused, interrupted or retried job resumes."""
+        from audiosync import sync as audiosync  # noqa: PLC0415 (poc package on sys.path)
+
+        self.current = job.id
+        started = time.time()
+        base_elapsed = job.elapsed_seconds
+        first = [None]   # progress already done when this run began (resumed work)
+        last_write = [0.0]
+
+        def progress(fraction: float, note: str) -> None:
+            units = int(self.SYNC_UNITS * min(max(fraction, 0.0), 1.0))
+            if first[0] is None:
+                first[0] = units
+            now = time.time()
+            if now - last_write[0] < 2 and fraction < 1:
+                return
+            last_write[0] = now
+            el = now - started
+            self.store.update(job.id, chars_done=units, stage_note=note,
+                              fresh_chars=max(0, units - first[0]), fresh_seconds=el,
+                              elapsed_seconds=base_elapsed + el)
+
+        def should_stop() -> bool:
+            with self._lock:
+                if job.id in self._cancel:
+                    return True
+            return self._stop.is_set() or bool(self.hold())
+
+        try:
+            job = self.store.update(job.id, state="importing", stage_note="Reading the audiobook",
+                                    attempts=job.attempts + 1, started_at=job.started_at or started)
+            st = audiosync.settings()
+            home = self.data_dir / "sync" / job.id
+            job = self.store.update(job.id, state="processing", stage_note="", chars_total=self.SYNC_UNITS,
+                                    chars_done=0, chapters_total=0, chapters_done=0,
+                                    fresh_chars=0, fresh_seconds=0.0)
+            final, _report = audiosync.sync_files(st, Path(job.epub_path), Path(job.audio_path), home / "work",
+                                                  home, log=lambda _m: None, progress=progress,
+                                                  should_stop=should_stop)
+            self.store.update(job.id, stage_note="Copying to Google Drive")
+            audiosync.deliver(st, final, log=lambda _m: None)
+            self.store.update(job.id, state="completed", stage_note="", error="", output_epub=str(final),
+                              chars_done=self.SYNC_UNITS, finished_at=time.time(),
+                              elapsed_seconds=base_elapsed + time.time() - started)
+        except audiosync.SyncStopped:
+            el = base_elapsed + time.time() - started
+            with self._lock:
+                cancelled = job.id in self._cancel
+            if cancelled:
+                self.store.update(job.id, state="cancelled", stage_note="", elapsed_seconds=el)
+            else:  # the queue was paused or the service is stopping
+                self.store.update(job.id, state="waiting", elapsed_seconds=el,
+                                  stage_note=f"Will resume: {self.hold() or 'service restarted'}")
+        except Exception as e:
+            traceback.print_exc()
+            cur = self.store.get(job.id)
+            if cur and cur.state not in {"failed", "completed", "cancelled"}:
+                self.store.update(job.id, state="failed", stage_note="", error=str(e)[:500],
+                                  elapsed_seconds=base_elapsed + time.time() - started)
+        finally:
+            self.current = None
+            self._cancel.discard(job.id)
+
     def run_job(self, job: Job) -> None:
+        if job.kind == "sync":
+            return self.run_sync(job)
         self.current = job.id
         started = time.time()
         base_elapsed = job.elapsed_seconds
@@ -232,6 +327,7 @@ class Worker:
             self._set_priority()
             job = self.store.update(job.id, state="importing", stage_note="Reading the book",
                                     attempts=job.attempts + 1, started_at=job.started_at or started)
+            self._remember_voices()
             book, chapters, tts = self.backend.open(job)
             chapters = [c for c in chapters if c.key >= job.first_chapter]
             sizes = {c.key: self.backend.plan(book, c) for c in chapters}
@@ -295,6 +391,13 @@ class Worker:
             # A cancel that arrived before the job's first check would
             # otherwise cancel a later retry of it.
             self._cancel.discard(job.id)
+
+    def _remember_voices(self) -> None:
+        """Keep the voice list for the phone, for when VoiceStudio is closed."""
+        try:
+            self.store.set_value(VOICES_KEY, self.backend.profiles())
+        except OSError:
+            pass
 
     def _default_out(self, job: Job) -> Path:
         from epub_extract import safe_name  # noqa: PLC0415 (poc module on sys.path)

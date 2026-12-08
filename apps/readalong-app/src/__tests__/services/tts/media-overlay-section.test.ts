@@ -327,4 +327,31 @@ describe('loadMediaOverlaySection', () => {
       null,
     );
   });
+
+  // Readalong: audiobook narration that isn't in the book (credits, an
+  // author's note) points at an empty marker. It must still play, and
+  // highlight nothing.
+  test('plays an extra-narration marker with an empty, unpainted range', async () => {
+    const html =
+      '<span id="x1" data-readalong-extra="1"></span><p id="s1">First sentence here.</p>' +
+      '<span id="x2" data-readalong-extra="1"></span>';
+    const section = (await loadMediaOverlaySection(
+      makeBook(smil(par('x1', 0, 19) + par('s1', 19, 23) + par('x2', 23, 110))),
+      0,
+      makeDoc(html),
+      'en',
+    ))!;
+
+    expect(section.pars.map((p) => [p.clipBegin, p.clipEnd])).toEqual([
+      [0, 19],
+      [19, 23],
+      [23, 110],
+    ]);
+    const [lead, , tail] = section.pars;
+    expect(lead!.range.collapsed).toBe(true);
+    expect(tail!.range.collapsed).toBe(true);
+    // The marks survive SSML bookkeeping, so the clips aren't skipped.
+    const ssml = section.ssmlForBlock(lead!.blockIndex)!;
+    expect(parseSSMLMarks(ssml, 'en').marks.map((m) => m.name)).toContain(lead!.markName);
+  });
 });

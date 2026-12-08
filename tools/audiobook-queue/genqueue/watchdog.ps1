@@ -1,11 +1,11 @@
 # Keeps audiobook voicing running without Claude: run by the Windows task
 # "Readalong voicing watchdog" at logon and every 10 minutes.
-# Starts VoiceStudio if it isn't running, and the queue service if it doesn't
-# answer. It never stops anything, so it can't interrupt work in progress.
+# Starts the queue service if it doesn't answer. It never stops anything, so it
+# can't interrupt work in progress. VoiceStudio is the service's business: it
+# opens it when a book is waiting ([voicestudio] exe in config.toml).
 #
 # Register it (once) with, from the tool folder:
-#   powershell -ExecutionPolicy Bypass -File genqueue\install-watchdog.ps1 -VoiceStudio "<path to VoiceStudio.exe>"
-param([string]$VoiceStudio = '')
+#   powershell -ExecutionPolicy Bypass -File genqueue\install-watchdog.ps1
 $ErrorActionPreference = 'Continue'
 $poc = Split-Path $PSScriptRoot          # the tool folder (holds genqueue\)
 $data = Join-Path $poc 'queue_data'
@@ -23,17 +23,6 @@ function Test-Url([string]$url) {
         $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 20
         return $r.StatusCode -eq 200
     } catch { return $false }
-}
-
-# VoiceStudio: start the app if no copy is running. Loading takes a minute or
-# two; the queue waits for it by itself ("Waiting for VoiceStudio").
-if (-not (Get-Process -Name 'VoiceStudio' -ErrorAction SilentlyContinue)) {
-    if ($VoiceStudio -and (Test-Path $VoiceStudio)) {
-        Write-Log 'VoiceStudio not running: starting it'
-        Start-Process -FilePath $VoiceStudio -WindowStyle Minimized
-    } else {
-        Write-Log 'VoiceStudio not running and no -VoiceStudio path given: start it yourself'
-    }
 }
 
 # Queue service: /api/health answers without the pairing code.
@@ -57,9 +46,22 @@ if (-not (Test-Url 'http://127.0.0.1:3910/api/health')) {
 # cheap to check).
 $ts = 'C:\Program Files\Tailscale\tailscale.exe'
 if (Test-Path $ts) {
-    $status = & $ts serve status 2>&1 | Out-String
-    if ($status -notmatch '3910') {
+    # The plain `serve status` fails with "Tailscale is stopped" whenever
+    # Tailscale is switched off, even though the forwarding is still saved;
+    # the --json form reads the saved setting either way.
+    $serve = (& $ts serve status --json 2>$null) -join "`n"
+    if ($serve -notmatch '"3910"') {
         Write-Log 'tailscale serve for 3910 missing: adding it'
-        & $ts serve --bg --http 3910 http://127.0.0.1:3910 | Out-Null
+        & $ts serve --bg --http 3910 http://127.0.0.1:3910 2>&1 | Out-Null
+    }
+    # Note (once per change, not every run) when Tailscale is switched off:
+    # the phone can't reach the queue then. Turning it on is the user's call.
+    $state = try { ((& $ts status --json 2>$null) -join "`n" | ConvertFrom-Json).BackendState } catch { 'unknown' }
+    $stateFile = Join-Path $data 'tailscale-state.txt'
+    $last = if (Test-Path $stateFile) { (Get-Content $stateFile -Raw).Trim() } else { '' }
+    if ($state -ne $last) {
+        if ($state -ne 'Running') { Write-Log "tailscale is $state`: the phone can't reach the queue until it's switched on" }
+        elseif ($last) { Write-Log 'tailscale is running again' }
+        Set-Content -Path $stateFile -Value $state -Encoding ascii
     }
 }

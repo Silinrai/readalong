@@ -50,6 +50,9 @@ export interface QueueJob {
   title: string;
   author: string;
   filename: string;
+  /** 'voice': the PC voices the book. 'sync': the book is matched to an
+   *  audiobook sent with it. Missing from PCs older than the sync feature. */
+  kind?: 'voice' | 'sync';
   profile: string;
   priority: number;
   position: number;

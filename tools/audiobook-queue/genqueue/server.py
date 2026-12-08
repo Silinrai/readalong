@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from . import intake
 from .progress import RATE_KEY, job_progress, queue_summary
 from .store import FINISHED, PENDING_LIKE, Job, JobStore, StateError
-from .worker import Settings, Worker
+from .worker import VOICES_KEY, Settings, Worker
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +39,44 @@ def content_disposition(name: str) -> str:
 
 VERSION = "1"
 MAX_UPLOAD = 300 * 1024 * 1024
-PRIVATE = {"epub_path", "cover_path", "out_dir", "output_epub", "fresh_chars", "fresh_seconds"}
+# One audio file of a bought audiobook (a whole-book .m4b runs to ~1-2 GB).
+MAX_AUDIO_UPLOAD = 8 * 1024 * 1024 * 1024
+AUDIO_EXTS = {".m4b", ".m4a", ".mp3", ".aac", ".ogg", ".opus", ".flac", ".wav"}
+PRIVATE = {"epub_path", "cover_path", "out_dir", "output_epub", "fresh_chars", "fresh_seconds", "audio_path"}
+
+
+STALL_SECONDS = 120
+STALLED = "The upload stopped: the phone sent nothing for 2 minutes. Keep Readalong open, or try again."
+
+
+def _read(read_body, n: int) -> bytes:
+    try:
+        chunk = read_body(n)
+    except (TimeoutError, OSError) as e:
+        raise ValueError(STALLED) from e
+    if not chunk:
+        raise ValueError("Upload cut off")
+    return chunk
+
+
+def _receive(path: Path, read_body, length: int, on_progress=None, every: float = 2.0) -> None:
+    """Stream a request body to disk in 1 MB pieces (never all in memory).
+    on_progress(received, length) is called every few seconds and at the end."""
+    tmp = path.with_name(path.name + ".part")
+    remaining = length
+    last = time.monotonic()
+    try:
+        with open(tmp, "wb") as f:
+            while remaining:
+                chunk = _read(read_body, min(remaining, 1 << 20))
+                f.write(chunk)
+                remaining -= len(chunk)
+                if on_progress and (not remaining or time.monotonic() - last >= every):
+                    last = time.monotonic()
+                    on_progress(length - remaining, length)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def get_token(store: JobStore) -> str:
@@ -81,6 +118,21 @@ class Api:
             "jobs": [job_view(j, rate, pos.get(j.id)) for j in jobs],
             "settings": Settings.load(self.store).__dict__,
         }
+
+    def profiles(self) -> list[dict]:
+        """VoiceStudio's voices, or the last list seen while it's closed (it
+        only runs while a book is being voiced)."""
+        if not self.backend:
+            return []
+        try:
+            voices = self.backend.profiles()
+        except OSError:  # requests' ConnectionError/Timeout are OSErrors
+            voices = self.store.get_value(VOICES_KEY)
+            if voices is None:
+                raise
+            return voices
+        self.store.set_value(VOICES_KEY, voices)
+        return voices
 
     def job(self, job_id: str) -> Job:
         job = self.store.get(job_id)
@@ -149,9 +201,7 @@ class Api:
             remaining = length
             with open(tmp, "wb") as f:
                 while remaining:
-                    chunk = read_body(min(remaining, 1 << 20))
-                    if not chunk:
-                        raise ValueError("Upload cut off")
+                    chunk = _read(read_body, min(remaining, 1 << 20))
                     f.write(chunk)
                     remaining -= len(chunk)
             self.store.update(job.id, state="uploaded")
@@ -167,6 +217,80 @@ class Api:
                 tmp.unlink()
         self.worker.nudge()
         return result
+
+    # --- sync a bought audiobook to its book --------------------------------
+    # Three calls, so a big audiobook travels as a plain streamed body and
+    # one in several parts (mp3 per chapter) needs no multipart encoding:
+    #   POST /api/sync                 the EPUB    -> job (uploading)
+    #   POST /api/jobs/<id>/audio      each audio file, X-Part = 0, 1, ...
+    #   POST /api/jobs/<id>/start      -> waiting; the worker syncs it
+    def sync_create(self, filename: str, read_body, length: int) -> Job:
+        if length <= 0 or length > MAX_UPLOAD:
+            raise ValueError("Book missing or larger than 300 MB")
+        job = self.store.create(checksum=f"upload:{secrets.token_hex(6)}", title=Path(filename).stem,
+                                filename=filename, kind="sync", state="uploading",
+                                stage_note="Receiving the book")
+        home = self.data_dir / "sync" / job.id
+        try:
+            home.mkdir(parents=True, exist_ok=True)
+            epub = home / "book.epub"
+            _receive(epub, read_body, length)
+            meta = intake.read_metadata(epub)
+            cover_path = ""
+            if meta["cover"]:
+                data, media = meta["cover"]
+                ext = {"image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}.get(media, ".jpg")
+                cover = home / f"cover{ext}"
+                cover.write_bytes(data)
+                cover_path = str(cover)
+            return self.store.update(
+                job.id, checksum=f"sync:{intake.sha256_file(epub)}", epub_path=str(epub),
+                audio_path=str(home / "audio"), cover_path=cover_path, author=meta["author"],
+                title=meta["title"] or Path(filename).stem, stage_note="Receiving the audiobook")
+        except Exception as e:
+            self.store.update(job.id, state="failed", stage_note="", error=str(e)[:300])
+            raise
+
+    def sync_audio(self, job_id: str, filename: str, part: int, read_body, length: int) -> Job:
+        job = self.job(job_id)
+        if job.kind != "sync" or job.state != "uploading":
+            raise StateError("This job isn't waiting for its audiobook")
+        ext = Path(filename).suffix.lower()
+        if ext not in AUDIO_EXTS:
+            raise ValueError(f"Not an audiobook file: {filename} (m4b, m4a, mp3, ...)")
+        if length <= 0 or length > MAX_AUDIO_UPLOAD:
+            raise ValueError("Audio file missing or larger than 8 GB")
+        folder = Path(job.audio_path)
+        folder.mkdir(parents=True, exist_ok=True)
+        safe = "".join(c if c.isalnum() or c in " ._-()" else "_" for c in Path(filename).stem)[:80]
+        try:
+            # The part number leads, so the parts sort in the order sent.
+            # The note shows on the phone even if the app was closed meanwhile.
+            which = f"part {part + 1}" if part else "the audiobook"
+
+            def note(got: int, total: int) -> None:
+                self.store.update(job.id, stage_note=(
+                    f"PC is receiving {which}: {got / 1e6:,.0f} of {total / 1e6:,.0f} MB" if got < total
+                    else f"PC received {which} ({total / 1e6:,.0f} MB)"))
+
+            note(0, length)
+            _receive(folder / f"{part:04d} {safe}{ext}", read_body, length, note)
+        except Exception as e:
+            self.store.update(job.id, state="failed", stage_note="", error=str(e)[:300])
+            raise
+        return self.job(job.id)
+
+    def sync_start(self, job_id: str) -> Job:
+        job = self.job(job_id)
+        if job.kind != "sync":
+            raise StateError("Not a sync job")
+        folder = Path(job.audio_path)
+        if not folder.is_dir() or not any(f.suffix.lower() in AUDIO_EXTS for f in folder.iterdir()):
+            raise StateError("The audiobook hasn't arrived yet")
+        self.store.update(job.id, state="uploaded", stage_note="")
+        job = self.store.update(job.id, state="waiting")
+        self.worker.nudge()
+        return job
 
     def update_settings(self, changes: dict) -> dict:
         s = Settings.load(self.store)
@@ -190,6 +314,10 @@ class Api:
 def make_handler(api: Api, token: str):
     class Handler(BaseHTTPRequestHandler):
         server_version = "ReadalongQueue/" + VERSION
+        # A phone that stops sending mid-upload (the app put away, the
+        # network gone) fails the upload after this long instead of holding
+        # the job and the connection forever.
+        timeout = STALL_SECONDS
 
         def log_message(self, fmt, *args):  # quiet; errors still go to stderr
             pass
@@ -198,7 +326,7 @@ def make_handler(api: Api, token: str):
         def _cors(self):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Headers",
-                             "Authorization, Content-Type, X-Filename, X-Profile, X-Priority, X-First-Chapter")
+                             "Authorization, Content-Type, X-Filename, X-Profile, X-Priority, X-First-Chapter, X-Part")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
 
         def _send(self, status: int, body: dict | list | None = None):
@@ -293,7 +421,7 @@ def make_handler(api: Api, token: str):
                 return self._send(200, api.status())
             if method == "GET" and parts == ["api", "profiles"]:
                 try:
-                    return self._send(200, {"profiles": api.backend.profiles() if api.backend else []})
+                    return self._send(200, {"profiles": api.profiles()})
                 except OSError as e:  # requests' ConnectionError/Timeout are OSErrors
                     return self._send(503, {"error": "VoiceStudio isn't running on the PC. Books can "
                                                      "still be queued with the default voice.",
@@ -323,6 +451,19 @@ def make_handler(api: Api, token: str):
                     priority=int(h.get("X-Priority") or 0), first_chapter=int(h.get("X-First-Chapter") or 1),
                     read_body=self.rfile.read, length=int(h.get("Content-Length") or 0))
                 return self._send(201 if created else 200, {"job": job_view(job, None, None), "created": created})
+            if method == "POST" and parts == ["api", "sync"]:
+                job = api.sync_create(unquote(self.headers.get("X-Filename") or "book.epub"),
+                                      read_body=self.rfile.read,
+                                      length=int(self.headers.get("Content-Length") or 0))
+                return self._send(201, {"job": job_view(job, None, None)})
+            if method == "POST" and parts[:2] == ["api", "jobs"] and len(parts) == 4 and parts[3] == "audio":
+                job = api.sync_audio(parts[2], unquote(self.headers.get("X-Filename") or "audio.m4b"),
+                                     int(self.headers.get("X-Part") or 0), read_body=self.rfile.read,
+                                     length=int(self.headers.get("Content-Length") or 0))
+                return self._send(200, {"job": job_view(job, None, None)})
+            if method == "POST" and parts[:2] == ["api", "jobs"] and len(parts) == 4 and parts[3] == "start":
+                job = api.sync_start(parts[2])
+                return self._send(200, {**api.status(), "job": job_view(job, None, None)})
             if method == "POST" and parts == ["api", "jobs", "reorder"]:
                 api.reorder(list(self._json().get("ids", [])))
                 return self._send(200, api.status())

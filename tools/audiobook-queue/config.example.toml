@@ -61,3 +61,16 @@ keep_wav = false
 # Drop EPUBs in this folder to have them voiced; Added/, Problems/ and
 # Finished/ are made inside it. Empty = "Audiobook Inbox" next to this file.
 inbox = ''
+
+# Syncing a bought audiobook (m4b/mp3) to its EPUB: the "Sync audiobooks"
+# button (audiosync) and the app's Combine Audiobook. Whisper large-v3 hears
+# the narration on the graphics card; every key is optional.
+[sync]
+# folder = 'C:\path\to\Audiobook Sync'      # EPUBs\ and Audiobooks\ go in here
+# ffmpeg = 'C:\path\to\ffmpeg.exe'          # default: ffmpeg on PATH
+# whisper_python = 'C:\path\to\python.exe'  # a Python with faster-whisper
+# model = 'C:\path\to\faster-whisper-large-v3'
+# Finished books are copied to each of these (e.g. "Audiobook Inbox\Finished",
+# which the app imports from Google Drive).
+# deliver = ['C:\path\to\Audiobook Inbox\Finished']
+mp3_kbps = 64

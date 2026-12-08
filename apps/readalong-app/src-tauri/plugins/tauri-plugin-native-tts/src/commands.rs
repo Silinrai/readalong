@@ -104,6 +104,14 @@ pub(crate) async fn set_media_session_active<R: Runtime>(
 }
 
 #[command]
+pub(crate) async fn set_upload_notification<R: Runtime>(
+    app: AppHandle<R>,
+    payload: UploadNotificationRequest,
+) -> Result<()> {
+    app.native_tts().set_upload_notification(payload)
+}
+
+#[command]
 pub(crate) async fn update_media_session_state<R: Runtime>(
     app: AppHandle<R>,
     payload: UpdateMediaSessionStateRequest,

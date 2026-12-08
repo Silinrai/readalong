@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "get_all_voices",
     "set_media_session_active",
     "update_media_session_state",
+    "set_upload_notification",
     "update_media_session_metadata",
     "update_media_library",
     "update_carplay_state",

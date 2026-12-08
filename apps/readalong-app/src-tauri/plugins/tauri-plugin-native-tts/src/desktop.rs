@@ -156,6 +156,10 @@ impl<R: Runtime> NativeTts<R> {
         now_playing::set_active(&self.0, &self.1, payload);
         Ok(())
     }
+    /// Android only: desktop apps aren't frozen in the background.
+    pub fn set_upload_notification(&self, _payload: UploadNotificationRequest) -> crate::Result<()> {
+        Ok(())
+    }
     pub fn update_media_session_state(
         &self,
         payload: UpdateMediaSessionStateRequest,

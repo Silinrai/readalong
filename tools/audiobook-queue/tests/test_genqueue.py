@@ -113,6 +113,12 @@ class FakeBackend:
     def voicestudio_pids(self):
         return []
 
+    def open_voicestudio(self):
+        return False
+
+    def profiles(self):
+        return []
+
 
 # The Meter asks the real client whether a sentence is cached by file; the
 # fake keeps a set, so teach the Meter about it.
@@ -597,7 +603,285 @@ def test_two_finished_books_with_one_title_deliver_only_the_newest(env):
     assert dest.read_bytes() == b"second"
 
 
-# --- found by the phone-side bug hunt ------------------------------------------
+# --- VoiceStudio opens only for a book ------------------------------------------
+
+def opens(backend):
+    """Count attempts to open VoiceStudio."""
+    calls = []
+    backend.open_voicestudio = lambda: calls.append(1) or True
+    return calls
+
+
+def test_voicestudio_stays_closed_with_no_book_waiting(env):
+    store, tmp = env
+    backend = FakeBackend(book())
+    backend.up = False
+    calls = opens(backend)
+    w = Worker(store, backend, tmp)
+    assert not w.step()
+    assert calls == [] and w.gate_reason == ""
+
+
+def test_a_waiting_book_opens_voicestudio_once_and_then_voices(env):
+    store, tmp = env
+    backend = FakeBackend(book(1, 2))
+    backend.up = False
+    calls = opens(backend)
+    job, _ = queued(store, tmp, "A")
+    w = Worker(store, backend, tmp, poll=0.01)
+    assert not w.step() and not w.step()   # still loading: not opened twice
+    assert calls == [1] and w.gate_reason == "Opening VoiceStudio"
+    backend.up = True
+    assert w.step() and store.get(job.id).state == "completed"
+
+
+def test_voicestudio_is_tried_again_when_it_never_came_up(env):
+    store, tmp = env
+    backend = FakeBackend(book())
+    backend.up = False
+    calls = opens(backend)
+    queued(store, tmp, "A")
+    w = Worker(store, backend, tmp)
+    w.step()
+    w.opened_at -= w.OPEN_WAIT_S + 1
+    w.step()
+    assert calls == [1, 1]
+
+
+def test_a_paused_queue_does_not_open_voicestudio(env):
+    store, tmp = env
+    backend = FakeBackend(book())
+    backend.up = False
+    calls = opens(backend)
+    queued(store, tmp, "A")
+    w = Worker(store, backend, tmp)
+    w.pause()
+    w.step()
+    assert calls == [] and w.gate_reason == "Queue paused"
+
+
+def test_outside_hours_does_not_open_voicestudio(env, monkeypatch):
+    store, tmp = env
+    backend = FakeBackend(book())
+    backend.up = False
+    calls = opens(backend)
+    queued(store, tmp, "A")
+    from genqueue import system
+    monkeypatch.setattr(system, "in_windows", lambda windows, now=None: False)
+    Worker(store, backend, tmp).step()
+    assert calls == []
+
+
+def test_voicestudio_is_opened_in_the_background_and_closes_itself_when_idle(tmp_path, monkeypatch):
+    from genqueue import backend as b
+    exe = tmp_path / "VoiceStudio.exe"
+    exe.write_bytes(b"")
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f"[voicestudio]\nexe = '{exe}'\n", encoding="utf-8")
+    seen = {}
+    monkeypatch.setattr(b.subprocess, "Popen", lambda args, **kw: seen.update(args=args, **kw))
+    assert b.RenderBackend(cfg, tmp_path).open_voicestudio()
+    assert seen["args"] == [str(exe), "--voicestudio-background"]
+    assert seen["env"]["VOICESTUDIO_IDLE_SHUTDOWN_S"] == "600"
+    exe.unlink()
+    assert not b.RenderBackend(cfg, tmp_path).open_voicestudio()
+
+
+def test_phone_gets_the_last_voice_list_while_voicestudio_is_closed(env):
+    store, tmp = env
+    backend = FakeBackend(book(1, 1))
+    backend.profiles = lambda: [{"id": "1", "name": "Sunless"}]
+    queued(store, tmp, "A")
+    w = Worker(store, backend, tmp, poll=0.01)
+    api = Api(store, w, tmp, backend)
+
+    def closed():
+        raise ConnectionError("VoiceStudio closed")
+    live, backend.profiles = backend.profiles, closed
+    with pytest.raises(ConnectionError):   # never seen a list: say so, as before
+        api.profiles()
+    backend.profiles = live
+    assert w.step()                        # voicing a book remembers the voices
+    backend.profiles = closed
+    assert api.profiles() == [{"id": "1", "name": "Sunless"}]
+    backend.profiles = lambda: [{"id": "2", "name": "New"}]
+    assert api.profiles()[0]["name"] == "New"
+    backend.profiles = closed
+    assert api.profiles()[0]["name"] == "New"
+
+
+# --- syncing a bought audiobook (kind "sync") -----------------------------------
+
+class FakeSync:
+    """Stands in for audiosync.sync: no Whisper, no ffmpeg."""
+
+    class SyncStopped(Exception):
+        pass
+
+    def __init__(self, stop_after=None):
+        self.calls, self.delivered, self.stop_after = [], [], stop_after
+
+    def settings(self):
+        return {"deliver": []}
+
+    def sync_files(self, st, epub, audio, work, dest, log, progress=None, should_stop=None):
+        self.calls.append((epub, audio, sorted(p.name for p in audio.iterdir())))
+        progress(0.0, "Listening to the narration")
+        progress(0.5, "Listening to the narration")
+        if self.stop_after is not None:
+            self.stop_after()
+            if should_stop():
+                raise self.SyncStopped()
+        dest.mkdir(parents=True, exist_ok=True)
+        out = dest / "Book (synced).epub"
+        out.write_bytes(b"synced")
+        progress(1.0, "Done")
+        return out, []
+
+    def deliver(self, st, final, log):
+        self.delivered.append(final)
+
+
+@pytest.fixture
+def fake_sync(monkeypatch):
+    import audiosync
+    fake = FakeSync()
+    monkeypatch.setattr(audiosync, "sync", fake, raising=False)
+    monkeypatch.setitem(sys.modules, "audiosync.sync", fake)
+    return fake
+
+
+def test_sync_job_receives_book_and_audio_parts_then_syncs_without_voicestudio(env, fake_sync):
+    store, tmp = env
+    backend = FakeBackend(book(1, 1))
+    backend.up = False                       # VoiceStudio closed: a sync doesn't need it
+    w = Worker(store, backend, tmp, poll=0.01)
+    api = Api(store, w, tmp)
+    httpd = serve(api, "127.0.0.1", 0)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    token = get_token(store)
+
+    def call(path, method="GET", body=None, headers=None):
+        req = urllib.request.Request(base + path, data=body, method=method,
+                                     headers={"Authorization": f"Bearer {token}", **(headers or {})})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    try:
+        data = make_epub(tmp / "s.epub", "Synced Book", extra="s").read_bytes()
+        status, body = call("/api/sync", "POST", data, {"X-Filename": "s.epub"})
+        assert status == 201
+        job = json.loads(body)["job"]
+        assert job["kind"] == "sync" and job["state"] == "uploading" and job["title"] == "Synced Book"
+        assert "audio_path" not in job
+        jid = job["id"]
+        # Not startable before any audio arrives; no other file types.
+        assert call(f"/api/jobs/{jid}/start", "POST")[0] == 409
+        assert call(f"/api/jobs/{jid}/audio", "POST", b"x", {"X-Filename": "notes.txt"})[0] == 400
+        for part, name in [(1, "Part 2.mp3"), (0, "Part 1.mp3")]:
+            status, _ = call(f"/api/jobs/{jid}/audio", "POST", b"audio" + bytes([part]),
+                             {"X-Filename": name, "X-Part": str(part)})
+            assert status == 200
+        status, body = call(f"/api/jobs/{jid}/start", "POST")
+        assert status == 200 and json.loads(body)["job"]["state"] == "waiting"
+
+        assert w.step()                      # runs although VoiceStudio is down
+        epub, audio, names = fake_sync.calls[0]
+        assert epub.read_bytes() == data
+        assert names == ["0000 Part 1.mp3", "0001 Part 2.mp3"]   # in the order sent
+        st = json.loads(call("/api/status")[1])
+        j = st["jobs"][0]
+        assert j["state"] == "completed" and j["has_output"]
+        assert j["progress"]["actual"]["percent"] == 100.0
+        assert fake_sync.delivered
+        assert call(f"/api/jobs/{jid}/download") == (200, b"synced")
+    finally:
+        httpd.shutdown()
+
+
+def test_pausing_the_queue_mid_sync_requeues_it_and_cancel_ends_it(env, fake_sync):
+    store, tmp = env
+    w = Worker(store, FakeBackend(book(1, 1)), tmp, poll=0.01)
+    api = Api(store, w, tmp)
+    data = make_epub(tmp / "p.epub", "Paused Book", extra="p").read_bytes()
+    stream = iter([data])
+    job = api.sync_create("p.epub", lambda n: next(stream, b""), len(data))
+    audio = iter([b"aaaa"])
+    api.sync_audio(job.id, "book.m4b", 0, lambda n: next(audio, b""), 4)
+    api.sync_start(job.id)
+
+    fake_sync.stop_after = w.pause
+    w.resume()
+    w.step()
+    j = store.get(job.id)
+    assert j.state == "waiting" and j.stage_note.startswith("Will resume")
+
+    w.resume()
+    fake_sync.stop_after = lambda: w.cancel(job.id)
+    w.step()
+    assert store.get(job.id).state == "cancelled"
+
+
+def test_recovery_fails_a_sync_whose_upload_was_cut_off(env):
+    store, tmp = env
+    w = Worker(store, FakeBackend(book(1, 1)), tmp, poll=0.01)
+    api = Api(store, w, tmp)
+    data = make_epub(tmp / "c.epub", "Cut Book", extra="c").read_bytes()
+    stream = iter([data])
+    job = api.sync_create("c.epub", lambda n: next(stream, b""), len(data))
+    w.recover()
+    assert store.get(job.id).state == "failed"
+
+
+def test_a_stalled_audio_upload_fails_with_a_clear_reason_and_reports_what_arrived(env):
+    store, tmp = env
+    w = Worker(store, FakeBackend(book(1, 1)), tmp, poll=0.01)
+    api = Api(store, w, tmp)
+    data = make_epub(tmp / "s.epub", "Stalled Book", extra="s").read_bytes()
+    stream = iter([data])
+    job = api.sync_create("s.epub", lambda n: next(stream, b""), len(data))
+
+    notes = []
+    real_update = store.update
+
+    def spy(job_id, **changes):
+        if "stage_note" in changes:
+            notes.append(changes["stage_note"])
+        return real_update(job_id, **changes)
+
+    store.update = spy
+    sent = [False]
+
+    def phone_goes_quiet(n):
+        if sent[0]:
+            raise TimeoutError("timed out")   # the socket timeout firing
+        sent[0] = True
+        return b"x" * 2_000_000
+
+    with pytest.raises(ValueError, match="phone sent nothing"):
+        api.sync_audio(job.id, "book.m4b", 0, phone_goes_quiet, 5_000_000)
+    store.update = real_update
+    assert notes[0] == "PC is receiving the audiobook: 0 of 5 MB"
+    j = store.get(job.id)
+    assert j.state == "failed" and "phone sent nothing" in j.error
+    assert not list((tmp / "sync" / job.id / "audio").glob("*.part"))
+
+
+def test_a_finished_audio_part_says_it_arrived(env):
+    store, tmp = env
+    w = Worker(store, FakeBackend(book(1, 1)), tmp, poll=0.01)
+    api = Api(store, w, tmp)
+    data = make_epub(tmp / "r.epub", "Received Book", extra="r").read_bytes()
+    stream = iter([data])
+    job = api.sync_create("r.epub", lambda n: next(stream, b""), len(data))
+    audio = iter([b"a" * 3_000_000])
+    api.sync_audio(job.id, "Part 2.mp3", 1, lambda n: next(audio, b""), 3_000_000)
+    assert store.get(job.id).stage_note == "PC received part 2 (3 MB)"
+
 
 def test_an_upload_that_never_finished_cant_be_retried(env):
     store, tmp = env

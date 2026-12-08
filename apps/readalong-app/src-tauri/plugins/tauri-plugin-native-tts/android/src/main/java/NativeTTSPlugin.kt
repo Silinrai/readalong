@@ -110,6 +110,14 @@ class UpdateMediaLibraryArgs {
 }
 
 @InvokeArg
+class UploadNotificationArgs {
+  var active: Boolean? = null
+  var title: String? = null
+  var text: String? = null
+  var percent: Int? = null // 0..100, or -1 while the size isn't known
+}
+
+@InvokeArg
 class SetMediaSessionActiveArgs {
   var active: Boolean? = null
   var sessionId: String? = null
@@ -673,6 +681,23 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve()
         } catch (e: Exception) {
             invoke.reject("Failed to update playback state: ${e.message}")
+        }
+    }
+
+    // Readalong: the "Sending to your PC" notification that keeps a Combine
+    // Audiobook upload running in the background.
+    @Command
+    fun set_upload_notification(invoke: Invoke) {
+        val args = invoke.parseArgs(UploadNotificationArgs::class.java)
+        try {
+            if (args.active == true) {
+                UploadService.show(activity, args.title ?: "Sending to your PC", args.text ?: "", args.percent ?: -1)
+            } else {
+                UploadService.hide(activity)
+            }
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject("Failed to update the upload notification: ${e.message}")
         }
     }
 

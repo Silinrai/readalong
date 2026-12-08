@@ -12,6 +12,7 @@ permissions = [
   "allow-get-all-voices",
   "allow-set-media-session-active",
   "allow-update-media-session-state",
+  "allow-set-upload-notification",
   "allow-update-media-session-metadata",
   "allow-update-media-library",
   "allow-update-carplay-state",

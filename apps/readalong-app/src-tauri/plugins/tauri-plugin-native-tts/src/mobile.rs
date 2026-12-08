@@ -100,6 +100,14 @@ impl<R: Runtime> NativeTts<R> {
 }
 
 impl<R: Runtime> NativeTts<R> {
+    pub fn set_upload_notification(&self, payload: UploadNotificationRequest) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("set_upload_notification", payload)
+            .map_err(Into::into)
+    }
+}
+
+impl<R: Runtime> NativeTts<R> {
     pub fn update_media_session_state(
         &self,
         payload: UpdateMediaSessionStateRequest,

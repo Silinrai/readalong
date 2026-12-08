@@ -112,6 +112,9 @@ const textRangeOf = (doc: Document, el: Element): Range | null => {
 
 const MEDIA_SELECTOR = 'img, svg, image, video';
 
+// Marks an empty element that stands in for audio with no text (poc/audiosync).
+const EXTRA_ATTR = 'data-readalong-extra';
+
 // A target with no text but an image in it (a title page drawn as a picture, a
 // map whose alt text the narrator reads) still plays its clip, over a range from
 // the target's start to inside its last image. The highlighter round-trips the
@@ -235,10 +238,22 @@ export const loadMediaOverlaySection = async (
   for (const smilPar of parseSmil(xml, overlay.href)) {
     const el = doc.getElementById(smilPar.textId);
     if (!el) continue;
-    const textRange = textRangeOf(doc, el);
-    const range = textRange ?? mediaRangeOf(doc, el);
-    if (!range) continue;
-    const text = textRange ? range.toString().trim() : describeMedia(el);
+    let range: Range | null;
+    let text: string;
+    if (el.hasAttribute(EXTRA_ATTR)) {
+      // Readalong: audiobook narration with no text in the book (credits, an
+      // author's note). It plays like any clip, but its range is empty, so
+      // there is nothing to paint.
+      range = doc.createRange();
+      range.setStartBefore(el);
+      range.collapse(true);
+      text = 'extra narration';
+    } else {
+      const textRange = textRangeOf(doc, el);
+      range = textRange ?? mediaRangeOf(doc, el);
+      if (!range) continue;
+      text = textRange ? range.toString().trim() : describeMedia(el);
+    }
 
     const blockEl = blockAncestor(el);
     if (blockEl !== lastBlockEl) {

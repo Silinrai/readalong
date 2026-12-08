@@ -110,6 +110,17 @@ name). Then enter the pairing code. Turn it off with
   use, and lower priority for VoiceStudio.
 - Finished audiobooks are imported into the library automatically while the
   app is open.
+- **Combine Audiobook** (library menu): pick an EPUB and the audiobook you
+  bought (one m4b/mp3 or all its parts). The phone sends them, the PC syncs
+  them with Whisper (`audiosync/`) and the synced book comes back on its
+  own. On Android the upload shows a progress notification and keeps going
+  with the app put away. An upload that goes quiet for 2 minutes is marked
+  failed with the reason. Copy-protected Audible or Google Play files can't
+  be used.
+- **Sync audiobooks** on the PC: put EPUBs in `Audiobook Sync\EPUBs` and
+  audiobooks in `Audiobook Sync\Audiobooks`, then run
+  `audiosync\Sync audiobooks.cmd`. It runs once per click and never watches
+  the folder. Set the paths in `[sync]` (see `config.example.toml`).
 
 ## Notes
 

@@ -110,6 +110,10 @@ class Inbox:
         for job in self.store.all():
             if job.state != "completed" or not job.output_epub:
                 continue
+            if job.kind == "sync":
+                # Delivered by the worker as "<title> (synced).epub"; as
+                # "(narrated)" it would replace the voiced copy of the book.
+                continue
             src = Path(job.output_epub)
             if not src.is_absolute():
                 src = self.data_dir.parent / src

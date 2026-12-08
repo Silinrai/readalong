@@ -1,8 +1,8 @@
 """Write an EPUB 3 Media Overlay: SMIL sync file + narration audio inside the EPUB.
 
-Readalong (and other EPUB 3 readers: Thorium, Apple Books) read this natively and
+Readest (and other EPUB 3 readers: Thorium, Apple Books) read this natively and
 highlight each <par>'s text fragment while its audio clip plays. See
-apps/readalong-app/src/services/tts/mediaOverlay/parseSmil.ts.
+readest/apps/readest-app/src/services/tts/mediaOverlay/parseSmil.ts.
 """
 from __future__ import annotations
 

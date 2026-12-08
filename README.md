@@ -38,6 +38,13 @@ same way; your library and settings stay.
   and send them to your PC. The PC voices them one after another, the phone
   shows the progress (chapter, % voiced, time left), and finished audiobooks
   land in the library by themselves, even books of several hundred MB.
+- **Combine Audiobook:** already own the audiobook? Pick the EPUB and its
+  m4b or mp3 files (one file or all the parts) from the library menu, and
+  the PC listens to the narration and matches it to the text. The synced
+  book plays the real recording with the sentence being read highlighted.
+  Narration that isn't in the text (credits, an author's note) still plays,
+  with nothing highlighted. The upload keeps going with the app put away,
+  with its progress in a notification.
 - **Reading comfort:** Visual Options (font, size, boldness, shadow,
   alignment, hyphenation, spacing, margins per side), page animations (curl,
   flip, slide, push), paper textures and saved looks, a bottom bar with
@@ -60,6 +67,10 @@ app highlight along. A small service on the PC keeps the queue:
   and voiced by itself. Finished audiobooks are copied to `Finished`.
 - **Runs on its own:** a Windows task keeps VoiceStudio and the queue running
   and restarts them if they stop, so nothing needs to be left open.
+- **Syncs bought audiobooks:** put EPUBs and their audiobooks in
+  `Audiobook Sync` and press *Sync audiobooks* (it never runs by itself), or
+  send them from the phone with Combine Audiobook. Whisper on the graphics
+  card hears the narration and lines it up with the text.
 - **Picks up where it stopped:** voiced sentences are cached, so a restart,
   a reboot or a retry never voices the same sentence twice.
 

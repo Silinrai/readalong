@@ -5,12 +5,25 @@ import { create } from 'zustand';
 import { QueueClient, QueueError } from './client';
 import type { QueueJob, QueueStatus, VoiceProfile } from './types';
 import { COMPLETE, importedStep } from './importMilestones';
+import { asSendFile, type PickedFile } from './sendFile';
+import { createUploadNotifier } from './uploadNotification';
 
 export interface LocalUpload {
   key: string;
   title: string;
   state: 'uploading' | 'failed';
   error?: string;
+  /** Combine: what's being sent now, and how far (0-1) all its files are. */
+  note?: string;
+  progress?: number;
+  /** The PC's job, once it exists (its row is hidden while this one shows). */
+  jobId?: string;
+}
+
+export interface CombineFiles {
+  epub: PickedFile;
+  /** One file, or the parts in listening order. */
+  audio: PickedFile[];
 }
 
 export interface BookToSend {
@@ -44,6 +57,8 @@ interface QueueState {
     profile: string,
     priority: number,
   ) => Promise<{ created: number; existing: number; failed: number }>;
+  /** Send a book and its audiobook to the PC to be synced together. */
+  combine: (client: QueueClient, files: CombineFiles) => Promise<boolean>;
   reset: () => void;
 }
 
@@ -139,6 +154,80 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
       await get().refresh(client);
     }
     return result;
+  },
+
+  combine: async (client, { epub, audio }) => {
+    const key = `${Date.now()}-combine-${epub.name}`;
+    const title = epub.name.replace(/\.epub$/i, '');
+    // Android: a notification with the same progress, which also keeps the
+    // upload running when the app is put away.
+    const notifier = createUploadNotifier();
+    const patch = (changes: Partial<LocalUpload>) => {
+      set((s) => ({
+        uploads: s.uploads.map((u) => (u.key === key ? { ...u, ...changes } : u)),
+      }));
+      const u = get().uploads.find((x) => x.key === key);
+      if (u?.state === 'uploading') {
+        const percent = u.progress != null ? Math.floor(u.progress * 100) : -1;
+        notifier.update({
+          title: `Sending "${u.title}" to your PC`,
+          text: percent >= 0 ? `${u.note || 'Sending'} · ${percent}%` : u.note || 'Sending',
+          percent,
+        });
+      }
+    };
+    set((s) => ({
+      uploads: [...s.uploads, { key, title, state: 'uploading', note: '', progress: 0 }],
+    }));
+    // Progress over all the files. Sizes are known up front in the web
+    // build; in the app each file reports its own total as it goes, so each
+    // counts as an equal share there.
+    const files = [epub, ...audio];
+    const sized = files.every((f) => f.size);
+    const total = sized ? files.reduce((n, f) => n + f.size!, 0) : files.length;
+    let before = 0;
+    const tracker = (file: PickedFile, label: string) =>
+      asSendFile(
+        file,
+        (sent, size) => {
+          const share = sized ? sent : size ? sent / size : 0;
+          patch({ progress: Math.min(1, (before + share) / total) });
+        },
+        (stage) => patch({ note: stage === 'copying' ? `${label} (preparing)` : label }),
+      );
+    let jobId: string | undefined;
+    try {
+      patch({ note: 'Sending the book' });
+      const job = await client.createSync(epub.name, tracker(epub, 'Sending the book'));
+      jobId = job.id;
+      patch({ jobId, title: job.title || title });
+      before += sized ? epub.size! : 1;
+      for (const [i, file] of audio.entries()) {
+        const label =
+          audio.length > 1
+            ? `Sending the audiobook (${i + 1} of ${audio.length})`
+            : 'Sending the audiobook';
+        patch({ note: label });
+        await client.sendSyncAudio(job.id, i, file.name, tracker(file, label));
+        before += sized ? file.size! : 1;
+      }
+      const status = await client.startSync(job.id);
+      set((s) => ({
+        uploads: s.uploads.filter((u) => u.key !== key),
+        status,
+        error: '',
+        updatedAt: Date.now(),
+      }));
+      return true;
+    } catch (e) {
+      patch({ state: 'failed', error: (e as Error).message || String(e) });
+      // Don't leave a half-sent job waiting on the PC.
+      if (jobId) await client.cancel(jobId).catch(() => {});
+      await get().refresh(client);
+      return false;
+    } finally {
+      await notifier.hide();
+    }
   },
 
   reset: () =>

@@ -56,6 +56,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::get_all_voices,
             commands::set_media_session_active,
             commands::update_media_session_state,
+            commands::set_upload_notification,
             commands::update_media_session_metadata,
             commands::update_media_library,
             commands::update_carplay_state,
