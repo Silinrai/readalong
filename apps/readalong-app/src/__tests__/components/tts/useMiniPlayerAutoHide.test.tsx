@@ -238,4 +238,23 @@ describe('useMiniPlayerAutoHide', () => {
     rerender();
     expect(result.current).toBe(true);
   });
+
+  it('stays up while it is being used: a press restarts the 2s, an open menu stops it', () => {
+    const { result, rerender } = renderHook(
+      ({ held, presses }) => useMiniPlayerAutoHide(BOOK, 'full', true, false, held, presses),
+      { initialProps: { held: false, presses: 0 } },
+    );
+    act(() => vi.advanceTimersByTime(1500));
+    rerender({ held: false, presses: 1 });
+    act(() => vi.advanceTimersByTime(1500));
+    expect(result.current).toBe(true);
+
+    rerender({ held: true, presses: 2 });
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(result.current).toBe(true);
+
+    rerender({ held: false, presses: 2 });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(result.current).toBe(false);
+  });
 });

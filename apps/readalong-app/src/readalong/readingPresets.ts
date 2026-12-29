@@ -30,6 +30,7 @@ export const PRESET_KEYS = [
   'compactMarginLeftPx',
   'compactMarginRightPx',
   'gapPercent',
+  'columnGapPx',
   'backgroundTextureId',
   'backgroundTextureIdDark',
   'backgroundOpacity',
@@ -113,9 +114,11 @@ export const presetChanges = (
   preset: ReadingPreset,
   viewSettings: ViewSettings,
 ): [PresetKey, PresetValues[PresetKey]][] =>
-  PRESET_KEYS.filter(
-    (key) => preset.values[key] !== undefined && preset.values[key] !== viewSettings[key],
-  ).map((key) => [key, preset.values[key]]);
+  PRESET_KEYS.filter((key) => {
+    // An unset night texture is what a look saves as 'same'.
+    const current = viewSettings[key] ?? (key === 'backgroundTextureIdDark' ? 'same' : undefined);
+    return preset.values[key] !== undefined && preset.values[key] !== current;
+  }).map((key) => [key, preset.values[key]]);
 
 /** Is this preset what the page looks like now? */
 export const presetMatches = (preset: ReadingPreset, viewSettings: ViewSettings): boolean =>

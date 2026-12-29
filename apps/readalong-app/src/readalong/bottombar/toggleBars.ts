@@ -47,7 +47,12 @@ export const takeTapHidBarsDuringTurn = (bookKey: string): boolean => {
 /** The turn finished (or was torn down): its temporary hide is over. */
 export const endBarsHiddenForTurn = (bookKey: string) => {
   diag('turn: finished');
-  hiddenForTurn.delete(bookKey);
+  // Still marked, so the turn was not cancelled and the bars stay hidden:
+  // close the open panel as any other hide does.
+  if (hiddenForTurn.delete(bookKey)) {
+    const { hoveredBookKey, bottomBarTab, setBottomBarTab } = useReaderStore.getState();
+    if (!hoveredBookKey && bottomBarTab) setBottomBarTab('');
+  }
   tapHidDuringTurn.delete(bookKey);
 };
 

@@ -52,7 +52,6 @@ const QuoteCardDialog: React.FC<QuoteCardDialogProps> = ({
   const [font, setFont] = useState<QuoteCardFont>(defaultFont);
   const [shape, setShape] = useState<QuoteCardShape>('fit');
   const [showBookInfo, setShowBookInfo] = useState(true);
-  const [showQr, setShowQr] = useState(true);
   const [truncated, setTruncated] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -72,20 +71,15 @@ const QuoteCardDialog: React.FC<QuoteCardDialogProps> = ({
       fontFamily: fontFamilies[font],
       shape,
       showBookInfo,
-      showQr,
     }),
-    [layout, colorsId, readerColors, fontFamilies, font, shape, showBookInfo, showQr],
+    [layout, colorsId, readerColors, fontFamilies, font, shape, showBookInfo],
   );
-
-  // The brand stays untranslated inside the localized signature.
-  const signature = _('via {{app}}', { app: 'Readalong' });
-  const card = useMemo(() => ({ ...content, brand: signature }), [content, signature]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!isOpen || !canvas) return;
     let stale = false;
-    renderQuoteCard(canvas, card, style)
+    renderQuoteCard(canvas, content, style)
       .then(({ truncated }) => {
         if (!stale) setTruncated(truncated);
       })
@@ -93,7 +87,7 @@ const QuoteCardDialog: React.FC<QuoteCardDialogProps> = ({
     return () => {
       stale = true;
     };
-  }, [isOpen, card, style]);
+  }, [isOpen, content, style]);
 
   const filename = `${makeSafeFilename(content.title || 'Readalong')}-quote.png`;
   const mimeType = 'image/png';
@@ -268,14 +262,6 @@ const QuoteCardDialog: React.FC<QuoteCardDialogProps> = ({
               checked={showBookInfo}
               onChange={() => setShowBookInfo((value) => !value)}
             />
-            {content.qrUrl && (
-              <SettingsSwitchRow
-                label={_('QR Code')}
-                description={_('Links to this passage in Readalong')}
-                checked={showQr}
-                onChange={() => setShowQr((value) => !value)}
-              />
-            )}
           </BoxedList>
 
           <div className='flex flex-wrap justify-end gap-2'>

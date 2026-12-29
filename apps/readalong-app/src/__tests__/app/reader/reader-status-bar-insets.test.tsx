@@ -14,13 +14,16 @@ const h = vi.hoisted(() => ({
   setSystemUIVisibility: vi.fn(() => Promise.resolve({ success: true })),
   onUpdateInsets: vi.fn(),
   hoveredBookKey: '',
+  appService: { isMobileApp: true, isIOSApp: true, isAndroidApp: false },
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn() }) }));
 vi.mock('@/context/EnvContext', () => ({
-  useEnv: () => ({ appService: { isMobileApp: true, isIOSApp: true, isAndroidApp: false } }),
+  useEnv: () => ({ appService: h.appService }),
 }));
-vi.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ onUpdateInsets: h.onUpdateInsets }) }));
+vi.mock('@/hooks/useSafeAreaInsets', () => ({
+  useSafeAreaInsets: () => ({ onUpdateInsets: h.onUpdateInsets }),
+}));
 vi.mock('@/hooks/useLibrary', () => ({ useLibrary: () => ({ libraryLoaded: false }) }));
 vi.mock('@/hooks/useScreenWakeLock', () => ({ useScreenWakeLock: vi.fn() }));
 vi.mock('@/app/reader/hooks/useScreenBrightness', () => ({ useScreenBrightness: vi.fn() }));
@@ -42,7 +45,10 @@ vi.mock('@/store/deviceStore', () => ({ useDeviceControlStore: () => ({}) }));
 vi.mock('@/styles/fonts', () => ({ mountAdditionalFonts: vi.fn() }));
 vi.mock('@/utils/open', () => ({ interceptWindowOpen: vi.fn() }));
 vi.mock('@/utils/time', () => ({ initDayjs: vi.fn() }));
-vi.mock('@/services/environment', () => ({ isTauriAppPlatform: () => false }));
+vi.mock('@/services/environment', () => ({
+  isTauriAppPlatform: () => false,
+  isWebAppPlatform: () => false,
+}));
 vi.mock('@/utils/bridge', () => ({
   getSysFontsList: vi.fn(),
   setSystemUIVisibility: h.setSystemUIVisibility,

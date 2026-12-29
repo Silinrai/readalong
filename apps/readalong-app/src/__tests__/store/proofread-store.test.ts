@@ -271,6 +271,37 @@ describe('proofreadStore', () => {
     });
   });
 
+  test.each([
+    'book',
+    'library',
+  ] as const)('adding a %s rule again for the same pattern takes its new options', async (scope) => {
+    const old = makeRule({ id: 'r1', scope, pattern: 'teh', onlyForTTS: false, wholeWord: true });
+    mockViewSettingsMap['book1'] = emptyViewSettings({
+      proofreadRules: scope === 'book' ? [old] : [],
+    });
+    mockGlobalViewSettingsHolder.current = emptyViewSettings({
+      proofreadRules: scope === 'library' ? [old] : [],
+    });
+    await useProofreadStore.getState().addRule(envConfig, 'book1', {
+      scope,
+      pattern: 'teh',
+      replacement: 'the',
+      isRegex: old.isRegex,
+      caseSensitive: false,
+      wholeWord: false,
+      onlyForTTS: true,
+    });
+    expect(useProofreadStore.getState().getMergedRules('book1')).toEqual([
+      expect.objectContaining({
+        id: 'r1',
+        replacement: 'the',
+        caseSensitive: false,
+        wholeWord: false,
+        onlyForTTS: true,
+      }),
+    ]);
+  });
+
   // -----------------------------------------------------------------------
   // addRule – library (global) scope
   // -----------------------------------------------------------------------
@@ -380,7 +411,7 @@ describe('proofreadStore', () => {
       expect(rules.length).toBe(1);
       expect(typeof rules[0]!.deletedAt).toBe('number');
       // Hidden from consumers.
-      expect(useProofreadStore.getState().getBookRules('book1')).toEqual([]);
+      expect(useProofreadStore.getState().getMergedRules('book1')).toEqual([]);
     });
 
     test('does not tombstone an unmatched rule', async () => {
@@ -420,18 +451,6 @@ describe('proofreadStore', () => {
 
       const updated = mockViewSettingsMap['book1']!.proofreadRules!.find((r) => r.id === 'r1');
       expect(updated!.updatedAt!).toBeGreaterThan(1);
-    });
-
-    test('getBookRules hides tombstoned rules', () => {
-      mockViewSettingsMap['book1'] = emptyViewSettings({
-        proofreadRules: [makeRule({ id: 'a' }), makeRule({ id: 'b', deletedAt: 123 })],
-      });
-      expect(
-        useProofreadStore
-          .getState()
-          .getBookRules('book1')
-          .map((r) => r.id),
-      ).toEqual(['a']);
     });
 
     test('getMergedRules hides tombstoned rules from both stores', () => {
@@ -479,49 +498,6 @@ describe('proofreadStore', () => {
       await useProofreadStore.getState().removeRule(envConfig, 'book1', 'g1', 'library');
 
       expect(mockSaveSettings).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  // -----------------------------------------------------------------------
-  // getGlobalRules / getBookRules
-  // -----------------------------------------------------------------------
-  describe('getGlobalRules', () => {
-    test('returns correct rules from settings store', () => {
-      const rules = [makeRule({ id: 'g1', scope: 'library' })];
-      mockGlobalViewSettingsHolder.current = emptyViewSettings({ proofreadRules: rules });
-
-      const result = useProofreadStore.getState().getGlobalRules();
-      expect(result).toEqual(rules);
-    });
-
-    test('returns empty array when no rules', () => {
-      mockGlobalViewSettingsHolder.current = emptyViewSettings({
-        proofreadRules: undefined,
-      });
-
-      const result = useProofreadStore.getState().getGlobalRules();
-      expect(result).toEqual([]);
-    });
-  });
-
-  describe('getBookRules', () => {
-    test('returns correct rules from reader store', () => {
-      const rules = [makeRule({ id: 'b1' })];
-      mockViewSettingsMap['book1'] = emptyViewSettings({ proofreadRules: rules });
-
-      const result = useProofreadStore.getState().getBookRules('book1');
-      expect(result).toEqual(rules);
-    });
-
-    test('returns empty array when no view settings', () => {
-      const result = useProofreadStore.getState().getBookRules('nonexistent');
-      expect(result).toEqual([]);
-    });
-
-    test('returns empty array when proofreadRules is undefined', () => {
-      mockViewSettingsMap['book1'] = emptyViewSettings({ proofreadRules: undefined });
-      const result = useProofreadStore.getState().getBookRules('book1');
-      expect(result).toEqual([]);
     });
   });
 

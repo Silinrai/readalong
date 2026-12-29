@@ -87,32 +87,23 @@ class NarrationService : Service() {
     private var sessionActive = false
     private var playing = false
 
-    // Resume after a TRANSIENT focus loss only if the loss is what paused us
-    // (navigation prompt, call); a user pause before the loss stays a pause.
-    private var resumeOnFocusGain = false
-
+    private val focus = NarrationFocus()
     private var focusRequest: AudioFocusRequest? = null
     private var noisyReceiverRegistered = false
 
     private val afChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         Log.i(TAG, "Audio focus changed: $focusChange, playing=$playing")
         when (focusChange) {
-            AudioManager.AUDIOFOCUS_GAIN -> {
-                if (resumeOnFocusGain) {
-                    resumeOnFocusGain = false
-                    play()
-                }
-            }
+            AudioManager.AUDIOFOCUS_GAIN -> if (focus.gained()) play()
             // Spoken audio pauses instead of ducking: speech ducked under
             // speech is unintelligible.
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                val wasPlaying = playing
-                if (wasPlaying) pause()
-                resumeOnFocusGain = wasPlaying
+                focus.lostForNow(playing)
+                if (playing) pause()
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
-                resumeOnFocusGain = false
+                focus.lost()
                 if (playing) pause()
             }
         }
@@ -123,7 +114,7 @@ class NarrationService : Service() {
     private val becomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
-            resumeOnFocusGain = false
+            focus.forgetResume()
             if (playing) pause()
         }
     }
@@ -194,7 +185,7 @@ class NarrationService : Service() {
         fun pushPlaybackState(sessionId: String?, playing: Boolean) {
             if (!MediaSessionActivationState.acceptsUpdate(sessionId)) return
             val service = instance ?: return
-            Handler(Looper.getMainLooper()).post { service.applyPlaybackState(playing) }
+            Handler(Looper.getMainLooper()).post { service.onReportedState(playing) }
         }
     }
 
@@ -223,12 +214,12 @@ class NarrationService : Service() {
             // A button on a notification that outlived its session.
             else -> if (!sessionActive) stopSelf(startId) else when (intent?.action) {
                 ACTION_PLAY -> {
-                    resumeOnFocusGain = false
-                    if (ownsAudioFocus) requestFocus()
+                    focus.forgetResume()
+                    if (ownsAudioFocus && !focus.held) requestFocus()
                     play()
                 }
                 ACTION_PAUSE -> {
-                    resumeOnFocusGain = false
+                    focus.forgetResume()
                     pause()
                 }
                 ACTION_PREVIOUS -> pluginEventTrigger?.invoke("media-session-previous", JSObject())
@@ -266,9 +257,10 @@ class NarrationService : Service() {
     }
 
     private fun activateSession() {
+        focus.started()
+        if (ownsAudioFocus && !focus.held) requestFocus()
         if (!sessionActive) {
             sessionActive = true
-            if (ownsAudioFocus) requestFocus()
             if (!noisyReceiverRegistered) {
                 noisyReceiverRegistered = true
                 ContextCompat.registerReceiver(
@@ -297,7 +289,7 @@ class NarrationService : Service() {
         playing = false
         player.playWhenReady = false
         player.stop()
-        resumeOnFocusGain = false
+        focus.forgetResume()
         abandonFocus()
         if (noisyReceiverRegistered) {
             noisyReceiverRegistered = false
@@ -305,6 +297,15 @@ class NarrationService : Service() {
         }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    // What the app says it is doing. Play pressed in the app after another app
+    // took the audio has to take it back, or both play at once and later calls
+    // no longer pause the book.
+    private fun onReportedState(isPlaying: Boolean) {
+        if (!sessionActive) return
+        if (focus.reported(isPlaying) && ownsAudioFocus) requestFocus()
+        applyPlaybackState(isPlaying)
     }
 
     private fun applyPlaybackState(isPlaying: Boolean) {
@@ -315,16 +316,14 @@ class NarrationService : Service() {
     }
 
     private fun requestFocus() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val request = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(SPOKEN_AUDIO_ATTRIBUTES)
                 .setWillPauseWhenDucked(true)
                 .setOnAudioFocusChangeListener(afChangeListener)
                 .build()
                 .also { focusRequest = it }
-            if (audioManager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                Log.w(TAG, "Failed to gain audio focus")
-            }
+            audioManager.requestAudioFocus(request)
         } else {
             @Suppress("DEPRECATION")
             audioManager.requestAudioFocus(
@@ -333,9 +332,12 @@ class NarrationService : Service() {
                 AudioManager.AUDIOFOCUS_GAIN
             )
         }
+        focus.held = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (!focus.held) Log.w(TAG, "Failed to gain audio focus")
     }
 
     private fun abandonFocus() {
+        focus.held = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
             focusRequest = null

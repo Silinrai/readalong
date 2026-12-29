@@ -105,17 +105,6 @@ export class SectionTimeline {
     return end / this.#total;
   }
 
-  // Duration-weighted fraction of the timeline backed by measured (exact)
-  // values — the scrubber shows "~" while this is low.
-  getMeasuredFraction(): number {
-    if (this.#total <= 0) return 0;
-    let measuredSum = 0;
-    for (let i = 0; i < this.#durations.length; i++) {
-      if (this.#measured[i]) measuredSum += this.#durations[i]!;
-    }
-    return measuredSum / this.#total;
-  }
-
   // Position (seconds at the current rate) of a sentence start plus an offset
   // within it, given in rate-1.0 media seconds.
   positionAt(index: number, withinMediaSec = 0): number {

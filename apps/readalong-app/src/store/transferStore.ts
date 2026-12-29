@@ -1,11 +1,10 @@
 import { create } from 'zustand';
-import type { BaseDir } from '@/types/system';
 import type { CloudSyncProviderKind } from '@/services/sync/cloudSyncProvider';
 import { INDETERMINATE_PROGRESS } from '@/utils/transfer';
 
 export type TransferType = 'upload' | 'download' | 'delete';
 export type TransferStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
-export type TransferKind = 'book' | 'replica' | 'file';
+export type TransferKind = 'book' | 'file';
 /**
  * Why a transfer was cancelled. 'user' = an explicit cancel action;
  * 'policy' = the app cancelled it because Readalong Cloud is not the
@@ -16,12 +15,6 @@ export type TransferKind = 'book' | 'replica' | 'file';
  */
 export type TransferCancelReason = 'user' | 'policy';
 
-export interface ReplicaTransferFile {
-  logical: string;
-  lfp: string;
-  byteSize: number;
-}
-
 export interface TransferItem {
   id: string;
   kind: TransferKind;
@@ -29,11 +22,6 @@ export interface TransferItem {
   bookTitle: string;
   provider?: CloudSyncProviderKind;
   filePath?: string;
-  replicaKind?: string;
-  replicaId?: string;
-  replicaReincarnation?: string;
-  replicaFiles?: ReplicaTransferFile[];
-  replicaBase?: BaseDir;
   type: TransferType;
   status: TransferStatus;
   progress: number; // 0-100 percentage
@@ -69,19 +57,6 @@ interface TransferState {
     priority?: number,
     isBackground?: boolean,
   ) => string;
-  addReplicaTransfer: (
-    replicaKind: string,
-    replicaId: string,
-    displayTitle: string,
-    type: TransferType,
-    opts?: {
-      priority?: number;
-      isBackground?: boolean;
-      files?: ReplicaTransferFile[];
-      base?: BaseDir;
-      reincarnation?: string;
-    },
-  ) => string;
   addFileTransfer: (provider: CloudSyncProviderKind, path: string, type: TransferType) => string;
   setTransferProvider: (transferId: string, provider: CloudSyncProviderKind) => void;
   removeTransfer: (transferId: string) => void;
@@ -113,20 +88,7 @@ interface TransferState {
   getPendingTransfers: () => TransferItem[];
   getActiveTransfers: () => TransferItem[];
   getFailedTransfers: () => TransferItem[];
-  getCompletedTransfers: () => TransferItem[];
   getTransferByBookHash: (bookHash: string, type: TransferType) => TransferItem | undefined;
-  getReplicaTransfer: (
-    replicaKind: string,
-    replicaId: string,
-    type: TransferType,
-  ) => TransferItem | undefined;
-  getQueueStats: () => {
-    pending: number;
-    active: number;
-    completed: number;
-    failed: number;
-    total: number;
-  };
 
   // Internal
   setActiveCount: (count: number) => void;
@@ -206,38 +168,6 @@ export const useTransferStore = create<TransferState>((set, get) => ({
       createdAt: Date.now(),
       priority,
       isBackground,
-    };
-
-    set((state) => ({
-      transfers: { ...state.transfers, [id]: transfer },
-    }));
-
-    return id;
-  },
-
-  addReplicaTransfer: (replicaKind, replicaId, displayTitle, type, opts = {}) => {
-    const id = generateTransferId();
-    const transfer: TransferItem = {
-      id,
-      kind: 'replica',
-      bookHash: '',
-      bookTitle: displayTitle,
-      replicaKind,
-      replicaId,
-      replicaReincarnation: opts.reincarnation,
-      replicaFiles: opts.files,
-      replicaBase: opts.base,
-      type,
-      status: 'pending',
-      progress: 0,
-      totalBytes: opts.files?.reduce((sum, f) => sum + f.byteSize, 0) ?? 0,
-      transferredBytes: 0,
-      transferSpeed: 0,
-      retryCount: 0,
-      maxRetries: 3,
-      createdAt: Date.now(),
-      priority: opts.priority ?? 10,
-      isBackground: opts.isBackground ?? false,
     };
 
     set((state) => ({
@@ -466,10 +396,6 @@ export const useTransferStore = create<TransferState>((set, get) => ({
     return Object.values(get().transfers).filter(isFailedLikeTransfer);
   },
 
-  getCompletedTransfers: () => {
-    return Object.values(get().transfers).filter((t) => t.status === 'completed');
-  },
-
   getTransferByBookHash: (bookHash, type) => {
     return Object.values(get().transfers).find(
       (t) =>
@@ -478,28 +404,6 @@ export const useTransferStore = create<TransferState>((set, get) => ({
         t.type === type &&
         ['pending', 'in_progress'].includes(t.status),
     );
-  },
-
-  getReplicaTransfer: (replicaKind, replicaId, type) => {
-    return Object.values(get().transfers).find(
-      (t) =>
-        t.kind === 'replica' &&
-        t.replicaKind === replicaKind &&
-        t.replicaId === replicaId &&
-        t.type === type &&
-        ['pending', 'in_progress'].includes(t.status),
-    );
-  },
-
-  getQueueStats: () => {
-    const transfers = Object.values(get().transfers);
-    return {
-      pending: transfers.filter((t) => t.status === 'pending').length,
-      active: transfers.filter((t) => t.status === 'in_progress').length,
-      completed: transfers.filter((t) => t.status === 'completed').length,
-      failed: transfers.filter(isFailedLikeTransfer).length,
-      total: transfers.length,
-    };
   },
 
   setActiveCount: (count) => set({ activeCount: count }),
@@ -513,6 +417,8 @@ export const useTransferStore = create<TransferState>((set, get) => ({
       // "Cancelled" rows in the panel and localStorage. Prune on
       // restore.
       if (transfer.status === 'cancelled' && transfer.cancelReason === 'policy') return;
+      // Rows an older version saved for a cloud service that is gone.
+      if ((transfer.kind as string) === 'replica') return;
       const withKind: TransferItem = { ...transfer, kind: transfer.kind ?? 'book' };
       if (withKind.kind === 'file' && ['pending', 'in_progress'].includes(withKind.status)) {
         restoredTransfers[id] = {

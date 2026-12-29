@@ -48,11 +48,15 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
   const audioTransport = tts.ttsClientsInited && tts.audioTransport;
   const miniPlayerMounted = tts.showIndicator && !showPlayerSheet;
   const buffering = !tts.ttsClientsInited || tts.buffering;
+  const [miniPlayerHeld, setMiniPlayerHeld] = useState(false);
+  const [miniPlayerActivity, setMiniPlayerActivity] = useState(0);
   const miniPlayerVisible = useMiniPlayerAutoHide(
     bookKey,
     playerStyle,
     miniPlayerMounted,
     buffering,
+    miniPlayerHeld,
+    miniPlayerActivity,
   );
 
   useEffect(() => {
@@ -129,6 +133,8 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
           narrating={tts.voiceId === MEDIA_OVERLAY_VOICE_ID}
           buffering={buffering}
           visible={miniPlayerVisible}
+          onActivity={() => setMiniPlayerActivity((count) => count + 1)}
+          onHold={setMiniPlayerHeld}
           hasTimeline={hasTimeline}
           audioTransport={audioTransport}
           timeoutTimestamp={tts.timeoutTimestamp}

@@ -969,7 +969,10 @@ const FoliateViewer: React.FC<{
 
     const openBook = async () => {
       console.log('Opening book', bookKey);
+      // Back can close the book during any wait below: stop there.
+      const closed = () => unmountedRef.current || !getViewSettings(bookKey);
       await import('foliate-js/view.js');
+      if (closed()) return;
       const view = wrappedFoliateView(document.createElement('foliate-view') as FoliateView);
       view.id = `foliate-view-${bookKey}`;
       containerRef.current?.appendChild(view);
@@ -993,6 +996,10 @@ const FoliateViewer: React.FC<{
       }
 
       await view.open(bookDoc);
+      if (closed()) {
+        view.close();
+        return;
+      }
       // make sure we can listen renderer events after opening book
       viewRef.current = view;
       setFoliateView(bookKey, view);
@@ -1037,8 +1044,6 @@ const FoliateViewer: React.FC<{
         book.transformTarget?.removeEventListener('load', handleTransformLoad);
         book.transformTarget?.removeEventListener('data', handleTransformData);
       };
-      // The reader can close while view.open() is pending; its cleanup has run.
-      if (unmountedRef.current) removeTransformListenersRef.current();
       view.renderer.setStyles?.(getStyles(viewSettings, undefined, getLoadedFonts()));
 
       doubleClickDisabled.current = viewSettings.disableDoubleClick!;
@@ -1090,20 +1095,19 @@ const FoliateViewer: React.FC<{
       const thisId = bookKey.split('-')[0];
       const overrideLocation = cfiParam && primaryId === thisId ? cfiParam : null;
 
+      // The reader is showing a deep-link target, not the user's actual reading
+      // position. Mark the view as a preview so progress writers (setProgress,
+      // auto-save, cloud sync, kosync) skip until the user takes a reading
+      // action. The flag clears on the first user-initiated relocate (page /
+      // scroll) in docRelocateHandler. Set before the landing is reported.
+      if (overrideLocation) {
+        setPreviewMode(bookKey, true);
+      }
       const lastLocation = overrideLocation ?? config.location;
       if (lastLocation) {
         await view.init({ lastLocation });
       } else {
         await view.goToFraction(0);
-      }
-      // The reader is showing a deep-link target, not the user's actual reading
-      // position. Mark the view as a preview so progress writers (auto-save,
-      // cloud sync, kosync) skip until the user takes a reading action. The
-      // flag clears on the first user-initiated relocate (page / scroll) in
-      // docRelocateHandler below. Set before `inited` so everything that starts
-      // reading on init (e.g. Auto Scroll resume) already sees the preview.
-      if (overrideLocation) {
-        setPreviewMode(bookKey, true);
       }
       setViewInited(bookKey, true);
       if (overrideLocation && searchParams?.get('highlight') === 'search') {
@@ -1571,7 +1575,6 @@ const FoliateViewer: React.FC<{
               'absolute left-0 top-0 h-2',
               'bg-linear-to-b theme-dark:from-black/55 from-black/30 to-transparent',
               'theme-dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]',
-              '',
             )}
           />
         </div>

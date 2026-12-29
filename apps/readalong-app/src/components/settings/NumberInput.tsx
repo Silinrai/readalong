@@ -41,19 +41,23 @@ const NumberInput: React.FC<NumberInputProps> = ({
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
-    // Allow empty string or valid number fragments while typing
-    if (raw === '' || /^[0-9]*\.?[0-9]*$/.test(raw)) {
+    // Allow an empty string or a part of a number while typing
+    if ((min < 0 ? /^-?[0-9]*\.?[0-9]*$/ : /^[0-9]*\.?[0-9]*$/).test(raw)) {
       setDisplayValue(raw);
     }
   };
 
   const commitValue = (v: number) => {
-    const clamped = Math.round(Math.max(min, Math.min(max, v)) * 10) / 10;
+    // At least one decimal, more when the step has more (line height, 0.05).
+    const decimals = Math.max(1, String(numberStep).split('.')[1]?.length ?? 0);
+    const clamped = Number(Math.max(min, Math.min(max, v)).toFixed(decimals));
     setDisplayValue(String(clamped));
     onChange(clamped);
   };
 
-  const currentNumericValue = parseFloat(displayValue) || 0;
+  // Left empty (or just "-" or "."), the field goes back to the saved value.
+  const typed = parseFloat(displayValue);
+  const currentNumericValue = Number.isNaN(typed) ? value : typed;
 
   const increment = () => commitValue(currentNumericValue + numberStep);
   const decrement = () => commitValue(currentNumericValue - numberStep);

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Book } from '@/types/book';
 import { getMetadataHash } from '@/utils/book';
-import { transformBookFromDB, transformBookToDB } from '@/utils/transform';
 
 const mockOpen = vi.hoisted(() => vi.fn());
 const mockPartialMD5 = vi.hoisted(() => vi.fn());
@@ -1393,8 +1392,8 @@ describe('importBook PDF filename-aware dedup', () => {
     mockPartialMD5.mockResolvedValue('pdf-hash-1');
     setupMockPdfDoc();
     const imported = await service.importBook(new File(['pdf'], 'Device_Manual_V2.1.PDF'), []);
-    const dbBook = transformBookToDB(imported!, 'test-user');
-    const synced = transformBookFromDB({ ...dbBook, original_filename: undefined });
+    // A record from another device: no local path, and no original filename.
+    const synced: Book = { ...imported!, filePath: undefined, originalFilename: undefined };
     expect(synced.originalFilename).toBeUndefined();
     service.getFs().getPrefix.mockResolvedValue('/library/Books');
     service.getFs().openFile.mockResolvedValue(new File(['pdf'], 'PowerPoint Presentation.pdf'));

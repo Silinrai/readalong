@@ -8,7 +8,6 @@ import {
   type QuoteCardLayoutId,
   type QuoteCardShape,
 } from './quoteCard';
-import { encode } from 'uqr';
 import { QUOTE_CARD_LAYOUTS } from './quoteCardLayouts';
 
 export interface QuoteCardContent {
@@ -19,12 +18,8 @@ export interface QuoteCardContent {
   date?: string;
   // Must be same-origin (e.g. a blob URL) or the canvas can't be exported.
   coverUrl?: string;
-  // Link to the passage, drawn as a QR code when the style asks for one.
-  qrUrl?: string;
   // The quote as styled runs (bold / italic); `text` is used when absent.
   runs?: QuoteCardRun[];
-  // The signature beside the QR code, e.g. a translated "via Readalong".
-  brand?: string;
 }
 
 export interface QuoteCardStyle {
@@ -34,7 +29,6 @@ export interface QuoteCardStyle {
   fontFamily: string;
   shape: QuoteCardShape;
   showBookInfo: boolean;
-  showQr: boolean;
 }
 
 const loadImage = (src: string): Promise<HTMLImageElement | null> =>
@@ -82,37 +76,6 @@ const roundedPath = (
   else ctx.rect(x, y, w, h);
 };
 
-// Modules in the card's text color on a faint tile of the same color, with the
-// standard four-module quiet zone, so the code belongs to the card. Module
-// edges snap to whole pixels: anti-aliased seams between neighbouring modules
-// make the code harder to read.
-const drawQr = (
-  ctx: CanvasRenderingContext2D,
-  value: string,
-  x: number,
-  y: number,
-  size: number,
-  color: string,
-) => {
-  const { data, size: count } = encode(value, { ecc: 'L', border: 4 });
-  const m = size / count;
-  const px = (i: number, origin: number) => Math.round(origin + i * m);
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.06;
-  roundedPath(ctx, x, y, size, size, size * 0.06);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  data.forEach((row, r) => {
-    for (let c = 0; c < count; c++) {
-      if (!row[c]) continue;
-      let end = c;
-      while (end + 1 < count && row[end + 1]) end++;
-      ctx.fillRect(px(c, x), px(r, y), px(end + 1, x) - px(c, x), px(r + 1, y) - px(r, y));
-      c = end;
-    }
-  });
-};
-
 // Fill the box like CSS object-fit: cover, cropping the image's overflow.
 const drawCover = (
   ctx: CanvasRenderingContext2D,
@@ -153,7 +116,6 @@ export const renderQuoteCard = async (
       coverAspect: cover ? cover.naturalWidth / cover.naturalHeight : undefined,
       shape: style.shape,
       fontFamily: style.fontFamily,
-      qrUrl: style.showQr ? content.qrUrl : undefined,
     },
     measure,
   );
@@ -177,8 +139,6 @@ export const renderQuoteCard = async (
       ctx.fillStyle = style.colors[el.color];
       roundedPath(ctx, el.x, el.y, el.w, el.h, el.radius ?? 0);
       ctx.fill();
-    } else if (el.type === 'qr') {
-      drawQr(ctx, el.value, el.x, el.y, el.w, style.colors.fg);
     } else {
       if (!cover) continue;
       ctx.save();

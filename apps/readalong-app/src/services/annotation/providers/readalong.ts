@@ -7,6 +7,8 @@ import {
   BooknoteGroup,
   HighlightColor,
   HighlightStyle,
+  ListeningMark,
+  TextQuote,
 } from '@/types/book';
 
 /** Magic marker so an import can tell our own file from any other JSON. */
@@ -31,6 +33,12 @@ export interface ReadalongAnnotationEntry {
   global?: boolean;
   xpointer0?: string;
   xpointer1?: string;
+  bookmarkKind?: BookNote['bookmarkKind'];
+  quote?: TextQuote;
+  chapterLabel?: string;
+  listening?: ListeningMark;
+  printedPage?: number;
+  printedPageEstimated?: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -88,6 +96,14 @@ export const buildAnnotationExport = ({
       if (note.global) entry.global = true;
       if (note.xpointer0) entry.xpointer0 = note.xpointer0;
       if (note.xpointer1) entry.xpointer1 = note.xpointer1;
+      if (note.bookmarkKind) entry.bookmarkKind = note.bookmarkKind;
+      if (note.quote) entry.quote = note.quote;
+      if (note.chapterLabel) entry.chapterLabel = note.chapterLabel;
+      if (note.listening) entry.listening = note.listening;
+      if (note.printedPage != null) {
+        entry.printedPage = note.printedPage;
+        entry.printedPageEstimated = !!note.printedPageEstimated;
+      }
       annotations.push(entry);
     }
   }
@@ -109,6 +125,30 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' && value ? value : undefined;
+
+const parseQuote = (value: unknown): TextQuote | undefined => {
+  if (!isRecord(value) || !asString(value['exact'])) return undefined;
+  return {
+    exact: value['exact'] as string,
+    prefix: asString(value['prefix']) ?? '',
+    suffix: asString(value['suffix']) ?? '',
+  };
+};
+
+const parseListening = (value: unknown): ListeningMark | undefined => {
+  if (!isRecord(value) || typeof value['sectionIndex'] !== 'number') return undefined;
+  const mark: ListeningMark = {
+    sectionIndex: value['sectionIndex'],
+    voice: asString(value['voice']) ?? '',
+    narrated: value['narrated'] === true,
+  };
+  const audioHref = asString(value['audioHref']);
+  if (audioHref) mark.audioHref = audioHref;
+  if (typeof value['seconds'] === 'number') mark.seconds = value['seconds'];
+  return mark;
+};
+
+const BOOKMARK_KINDS: unknown[] = ['page', 'chapter', 'sentence'];
 
 const parseEntry = (value: unknown): ReadalongAnnotationEntry | null => {
   if (!isRecord(value)) return null;
@@ -136,6 +176,19 @@ const parseEntry = (value: unknown): ReadalongAnnotationEntry | null => {
   if (value['global'] === true) entry.global = true;
   if (xpointer0) entry.xpointer0 = xpointer0;
   if (xpointer1) entry.xpointer1 = xpointer1;
+  const quote = parseQuote(value['quote']);
+  const chapterLabel = asString(value['chapterLabel']);
+  const listening = parseListening(value['listening']);
+  if (BOOKMARK_KINDS.includes(value['bookmarkKind'])) {
+    entry.bookmarkKind = value['bookmarkKind'] as BookNote['bookmarkKind'];
+  }
+  if (quote) entry.quote = quote;
+  if (chapterLabel) entry.chapterLabel = chapterLabel;
+  if (listening) entry.listening = listening;
+  if (typeof value['printedPage'] === 'number') {
+    entry.printedPage = value['printedPage'];
+    entry.printedPageEstimated = value['printedPageEstimated'] === true;
+  }
   return entry;
 };
 
@@ -379,6 +432,14 @@ export const convertAnnotationExportToBookNotes = async (
     if (entry.style) note.style = entry.style;
     if (entry.color) note.color = entry.color;
     if (entry.global) note.global = true;
+    if (entry.bookmarkKind) note.bookmarkKind = entry.bookmarkKind;
+    if (entry.quote) note.quote = entry.quote;
+    if (entry.chapterLabel) note.chapterLabel = entry.chapterLabel;
+    if (entry.listening) note.listening = entry.listening;
+    if (entry.printedPage != null) {
+      note.printedPage = entry.printedPage;
+      note.printedPageEstimated = entry.printedPageEstimated;
+    }
     // XPointers describe the *old* book's DOM; they're only still true when we
     // kept the original CFI.
     if (!moved) {

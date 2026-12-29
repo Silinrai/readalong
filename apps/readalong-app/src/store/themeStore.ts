@@ -79,7 +79,6 @@ interface ThemeState {
   setStatusBarHeight: (height: number) => void;
   showSystemUI: () => void;
   dismissSystemUI: () => void;
-  getIsDarkMode: () => boolean;
   setThemeMode: (mode: ThemeMode) => void;
   setThemeColor: (color: string) => void;
   setThemeScope: (scope: ThemeScope) => void;
@@ -339,7 +338,6 @@ export const useThemeStore = create<ThemeState>((set, get) => {
     dismissSystemUI: () => set({ systemUIVisible: false }),
     setStatusBarHeight: (height: number) => set({ statusBarHeight: height }),
     setSystemUIAlwaysHidden: (hidden: boolean) => set({ systemUIAlwaysHidden: hidden }),
-    getIsDarkMode: () => get().isDarkMode,
     getScopedTheme: (scope) => resolveScopedTheme(scope, get()),
     setThemeScope: (scope) => {
       if (get().themeScope === scope) return;

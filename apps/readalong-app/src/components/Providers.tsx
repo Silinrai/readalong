@@ -2,7 +2,6 @@
 
 import { installUpstreamBlock } from '@/readalong/upstream';
 import '@/utils/polyfill';
-import { migrateReadalongSettings } from '@/readalong/migrations';
 import i18n from '@/i18n/i18n';
 import { useEffect } from 'react';
 import { IconContext } from 'react-icons';
@@ -22,7 +21,6 @@ import { applyReduceMotion } from '@/utils/motion';
 import { getLibraryViewSettings } from '@/helpers/settings';
 import { DropdownProvider } from '@/context/DropdownContext';
 import { CommandPaletteProvider, CommandPalette } from '@/components/command-palette';
-import AtmosphereOverlay from '@/components/AtmosphereOverlay';
 import AppLockScreen from '@/components/AppLockScreen';
 import CarMediaLibraryBridge from '@/components/CarMediaLibraryBridge';
 import AppLockDialog from '@/components/settings/AppLockDialog';
@@ -87,11 +85,7 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
           );
         })
         .catch(() => {});
-      appService.loadSettings().then((loadedSettings) => {
-        // Readalong: one-time settings migrations.
-        const migrated = migrateReadalongSettings(loadedSettings);
-        const settings = migrated ?? loadedSettings;
-        if (migrated) void appService.saveSettings(migrated);
+      appService.loadSettings().then((settings) => {
         const globalViewSettings = settings.globalViewSettings;
         applyUILanguage(globalViewSettings.uiLanguage);
         applyReduceMotion(!!settings.reduceMotion);
@@ -150,7 +144,6 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
             >
               {children}
               <CommandPalette />
-              <AtmosphereOverlay />
               <WindowResizeHandles />
             </div>
             <AppLockDialog />

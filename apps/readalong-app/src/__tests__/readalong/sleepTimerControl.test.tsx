@@ -74,4 +74,20 @@ describe('SleepTimerControl visibility', () => {
     );
     expect(screen.queryByRole('menu')).toBeNull();
   });
+
+  test('reports the menu opening, and closing with the control', () => {
+    const onOpenChange = vi.fn();
+    const { unmount } = render(
+      <SleepTimerControl
+        timeoutOption={0}
+        timerLabel=''
+        onSelect={() => {}}
+        onOpenChange={onOpenChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sleep Timer: Off' }));
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    unmount();
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
 });

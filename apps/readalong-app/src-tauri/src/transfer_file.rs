@@ -6,21 +6,30 @@
 //!
 //! Download files from a remote HTTP server to disk.
 
-use futures_util::TryStreamExt;
+use futures_util::{
+    future::{select, Either},
+    TryStreamExt,
+};
 use serde::{ser::Serializer, Serialize};
 use tauri::{command, ipc::Channel, AppHandle, Manager};
 use tauri_plugin_fs::FsExt;
 use tokio::{
     fs::File,
     io::{AsyncWriteExt, BufWriter},
+    sync::Notify,
 };
 use tokio_util::codec::{BytesCodec, FramedRead};
 
+use crate::progress_throttle::Throttle;
 use read_progress_stream::ReadProgressStream;
 
 use std::path::{Path, PathBuf};
+use std::pin::pin;
 use std::time::{Duration, Instant};
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock, Mutex},
+};
 
 type Result<T> = std::result::Result<T, Error>;
 
@@ -458,14 +467,17 @@ async fn download_into_file(
         let mut stream = response.bytes_stream();
 
         let mut stats = TransferStats::default();
+        let mut throttle = Throttle::default();
         while let Some(chunk) = stream.try_next().await? {
             file.write_all(&chunk).await?;
             stats.record_chunk_transfer(chunk.len());
-            let _ = on_progress.send(ProgressPayload {
-                progress: stats.total_transferred,
-                total,
-                transfer_speed: stats.transfer_speed,
-            });
+            if throttle.ready(Instant::now(), stats.total_transferred, total) {
+                let _ = on_progress.send(ProgressPayload {
+                    progress: stats.total_transferred,
+                    total,
+                    transfer_speed: stats.transfer_speed,
+                });
+            }
         }
         file.flush().await?;
 
@@ -531,7 +543,10 @@ async fn download_into_file(
     file.set_len(total).await?;
 
     let file = Arc::new(tokio::sync::Mutex::new(file));
-    let progress = Arc::new(tokio::sync::Mutex::new(TransferStats::default()));
+    let progress = Arc::new(tokio::sync::Mutex::new((
+        TransferStats::default(),
+        Throttle::default(),
+    )));
 
     stream::iter((0..part_count).map(Ok::<_, Error>))
         .try_for_each_concurrent(8, |i| {
@@ -583,13 +598,16 @@ async fn download_into_file(
                 }
 
                 {
-                    let mut stat = progress.lock().await;
+                    let mut guard = progress.lock().await;
+                    let (stat, throttle) = &mut *guard;
                     stat.record_chunk_transfer(bytes.len());
-                    let _ = on_progress.send(ProgressPayload {
-                        progress: stat.total_transferred,
-                        total,
-                        transfer_speed: stat.transfer_speed,
-                    });
+                    if throttle.ready(Instant::now(), stat.total_transferred, total) {
+                        let _ = on_progress.send(ProgressPayload {
+                            progress: stat.total_transferred,
+                            total,
+                            transfer_speed: stat.transfer_speed,
+                        });
+                    }
                 }
                 Ok(())
             }
@@ -600,22 +618,87 @@ async fn download_into_file(
     Ok(resp_headers)
 }
 
+// An upload fails instead of hanging when no more of the file goes out for
+// SEND_TIMEOUT, or no answer comes for ANSWER_TIMEOUT after all of it went.
+#[cfg(not(test))]
+const SEND_TIMEOUT: Duration = Duration::from_secs(60);
+#[cfg(test)]
+const SEND_TIMEOUT: Duration = Duration::from_secs(1);
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+
+/// When an upload last moved, and whether all of the file has gone out.
+type LastSent = Arc<Mutex<(Instant, bool)>>;
+
+async fn stalled(last_sent: LastSent) {
+    loop {
+        let (at, all_sent) = *last_sent.lock().unwrap();
+        let limit = if all_sent {
+            ANSWER_TIMEOUT
+        } else {
+            SEND_TIMEOUT
+        };
+        let left = limit.saturating_sub(at.elapsed());
+        if left.is_zero() {
+            return;
+        }
+        tokio::time::sleep(left).await;
+    }
+}
+
+/// The uploads under way, by the id the page gave them.
+static UPLOADS: LazyLock<Mutex<HashMap<u32, Arc<Notify>>>> = LazyLock::new(Default::default);
+
+struct RunningUpload(u32);
+
+impl Drop for RunningUpload {
+    fn drop(&mut self) {
+        UPLOADS.lock().unwrap().remove(&self.0);
+    }
+}
+
+#[command]
+pub fn cancel_upload(id: u32) {
+    if let Some(cancel) = UPLOADS.lock().unwrap().get(&id) {
+        cancel.notify_one();
+    }
+}
+
 #[command]
 pub async fn upload_file<R: tauri::Runtime>(
     app: AppHandle<R>,
+    id: u32,
     url: &str,
     file_path: &str,
     method: &str,
     headers: HashMap<String, String>,
     on_progress: Channel<ProgressPayload>,
 ) -> Result<String> {
+    let cancel = Arc::new(Notify::new());
+    UPLOADS.lock().unwrap().insert(id, cancel.clone());
+    let _running = RunningUpload(id);
     let allowed_path = ensure_path_allowed(&app, file_path)?;
-    let file_path = allowed_path.as_path();
+    let upload = upload_from_path(url, &allowed_path, method, headers, on_progress);
+    let result = match select(pin!(upload), pin!(cancel.notified())).await {
+        Either::Left((result, _)) => result,
+        Either::Right(_) => Err(Error::ContentLength("upload cancelled".into())),
+    };
+    result
+}
 
+async fn upload_from_path(
+    url: &str,
+    file_path: &Path,
+    method: &str,
+    headers: HashMap<String, String>,
+    on_progress: Channel<ProgressPayload>,
+) -> Result<String> {
     let file = File::open(file_path).await?;
-    let file_len = file.metadata().await.unwrap().len();
+    let file_len = file.metadata().await?.len();
 
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .build()?;
+    let last_sent: LastSent = Arc::new(Mutex::new((Instant::now(), file_len == 0)));
     let mut request = match method.to_uppercase().as_str() {
         "POST" => client.post(url),
         "PUT" => client.put(url),
@@ -624,36 +707,53 @@ pub async fn upload_file<R: tauri::Runtime>(
 
     request = request
         .header(reqwest::header::CONTENT_LENGTH, file_len)
-        .body(file_to_body(on_progress.clone(), file, file_len));
+        .body(file_to_body(on_progress, file, file_len, last_sent.clone()));
 
     for (key, value) in headers {
         request = request.header(&key, value);
     }
 
-    let response = request.send().await?;
-    if response.status().is_success() {
-        response.text().await.map_err(Into::into)
-    } else {
-        Err(Error::HttpErrorCode(
-            response.status().as_u16(),
-            response.text().await.unwrap_or_default(),
-        ))
+    let answer = async {
+        let response = request.send().await?;
+        if response.status().is_success() {
+            response.text().await.map_err(Into::into)
+        } else {
+            Err(Error::HttpErrorCode(
+                response.status().as_u16(),
+                response.text().await.unwrap_or_default(),
+            ))
+        }
+    };
+    match select(pin!(answer), pin!(stalled(last_sent))).await {
+        Either::Left((result, _)) => result,
+        Either::Right(_) => Err(Error::ContentLength(
+            "The connection stopped responding during the upload".into(),
+        )),
     }
 }
 
-fn file_to_body(channel: Channel<ProgressPayload>, file: File, file_len: u64) -> reqwest::Body {
+fn file_to_body(
+    channel: Channel<ProgressPayload>,
+    file: File,
+    file_len: u64,
+    last_sent: LastSent,
+) -> reqwest::Body {
     let stream = FramedRead::new(file, BytesCodec::new()).map_ok(|r| r.freeze());
 
     let mut stats = TransferStats::default();
+    let mut throttle = Throttle::default();
     reqwest::Body::wrap_stream(ReadProgressStream::new(
         stream,
         Box::new(move |progress_chunk, _progress_total| {
             stats.record_chunk_transfer(progress_chunk as usize);
-            let _ = channel.send(ProgressPayload {
-                progress: stats.total_transferred,
-                total: file_len,
-                transfer_speed: stats.transfer_speed,
-            });
+            *last_sent.lock().unwrap() = (Instant::now(), stats.total_transferred >= file_len);
+            if throttle.ready(Instant::now(), stats.total_transferred, file_len) {
+                let _ = channel.send(ProgressPayload {
+                    progress: stats.total_transferred,
+                    total: file_len,
+                    transfer_speed: stats.transfer_speed,
+                });
+            }
         }),
     ))
 }
@@ -662,7 +762,7 @@ fn file_to_body(channel: Channel<ProgressPayload>, file: File, file_len: u64) ->
 mod tests {
     use super::{
         download_to_path, has_disallowed_components, is_within_app_storage, is_within_data_dir,
-        resolve_path, resolve_request, send,
+        resolve_path, resolve_request, send, upload_from_path,
     };
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
@@ -1145,6 +1245,40 @@ mod tests {
             "failed stream must preserve the old book"
         );
         assert_eq!(entries, 1, "failed stream must remove its temporary file");
+    }
+
+    #[tokio::test]
+    async fn an_upload_to_a_server_that_stops_reading_fails() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = tokio::spawn(async move {
+            let (_stream, _) = listener.accept().await.unwrap();
+            std::future::pending::<()>().await;
+        });
+        let dir = TestDir::new();
+        let path = dir.join("book.m4b");
+        // More than the sockets can buffer.
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_len(256 * 1024 * 1024)
+            .unwrap();
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            upload_from_path(
+                &format!("http://127.0.0.1:{port}/audio"),
+                &path,
+                "POST",
+                HashMap::new(),
+                tauri::ipc::Channel::new(|_| Ok(())),
+            ),
+        )
+        .await
+        .expect("a stalled upload must not hang");
+        server.abort();
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("stopped responding"));
     }
 
     /// Downloads from a server that sends `response` and then goes silent

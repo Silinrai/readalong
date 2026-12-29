@@ -26,6 +26,7 @@ import MenuItem from '@/components/MenuItem';
 import { getLibraryLook } from '@/readalong/library/libraryLook';
 import Menu from '@/components/Menu';
 import SortPriorityList from './SortPriorityList';
+import { currentAutoColumns } from './BookshelfStream';
 import { ensureLibraryGroupByType } from '../utils/libraryUtils';
 
 interface ViewMenuProps {
@@ -41,7 +42,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
 
   const viewMode = searchParams?.get('view') || settings.libraryViewMode;
   const autoColumns = settings.libraryAutoColumns;
-  const columns = settings.libraryColumns;
+  // In auto mode, the count on screen: what the reader sees, and steps from.
+  const columns = autoColumns ? currentAutoColumns() : settings.libraryColumns;
   const groupBy = ensureLibraryGroupByType(searchParams?.get('groupBy'), settings.libraryGroupBy);
   const globalSort = getGlobalBookshelfSort(settings, searchParams);
   const customShelf = readBookshelves(settings).find(
@@ -113,6 +115,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
   };
 
   const handleSetColumns = async (value: number) => {
+    // The field also commits on blur; leaving it untouched must not end auto mode.
+    if (value === columns) return;
     await saveSysSettings(envConfig, 'libraryColumns', value);
     await saveSysSettings(envConfig, 'libraryAutoColumns', false);
   };

@@ -80,7 +80,7 @@ describe('paired audiobook narration sections', () => {
         range: 'Chapter 2Second text.',
       },
     ]);
-    expect(section?.blockCount).toBe(2);
+    expect(section?.blocks.length).toBe(2);
     expect(section?.textTiming).toBe('approximate');
   });
 

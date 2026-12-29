@@ -16,8 +16,8 @@ multiple targets:
 
 - a **desktop app** (Windows / macOS / Linux) via Tauri v2
 - a **mobile app** (Android / iOS) via Tauri v2 mobile
-- a **web app** running on Next.js / Cloudflare Workers (OpenNext) at
-  [web.readalong.invalid](https://web.readalong.invalid)
+- a **web app** running on Next.js, for local use or self-hosting with Docker
+  (there is no hosted deployment)
 - two **side surfaces**: a "Send to Readalong" browser extension
   (`apps/readalong-app/extension/send-to-readalong`) and a Windows thumbnail
   shell extension (`apps/readalong-app/extensions/windows-thumbnail`)
@@ -36,11 +36,10 @@ flowchart LR
         WinExt["Windows shell ext<br/>(thumbnail provider)"]
     end
 
-    subgraph Backend["Readalong backend (Next.js routes + Cloudflare Worker)"]
+    subgraph Backend["Readalong backend (Next.js routes)"]
         AppApi["src/app/api/*<br/>(App Router)"]
         PagesApi["src/pages/api/*<br/>(Pages Router)"]
         RuntimeCfg["/runtime-config.js<br/>(server-injected config)"]
-        Worker["workers/send-email<br/>(Cloudflare Worker)"]
     end
 
     subgraph Cloud["External services"]
@@ -83,10 +82,8 @@ flowchart LR
     Desktop -.direct.-> Readwise
 ```
 
-The `Backend` box is **the same code on all clients**. In the web target it is
-deployed as a Cloudflare Worker (via `@opennextjs/cloudflare` and
-`wrangler.toml`). In the Tauri targets the same routes are served by a Next.js
-runtime, but most clients hit the production deployment over HTTPS.
+The `Backend` box is part of the web target only, where a Next.js server runs
+it. The Tauri targets are a static export and have no server of their own.
 
 ## 2. Process boundaries
 
@@ -107,7 +104,7 @@ flowchart TB
         Plugins["Tauri plugins<br/>(fs, dialog, http, oauth, deep-link, opener, updater,<br/>native-bridge, native-tts, turso, webview-upgrade)"]
     end
 
-    subgraph Server["Next.js server (Worker / Node)"]
+    subgraph Server["Next.js server (Node)"]
         Routes["App Router + Pages Router routes"]
         Mw["middleware.ts<br/>(CORS + COOP/COEP)"]
         RuntimeRoute["app/runtime-config.js<br/>(server-rendered config script)"]
@@ -217,7 +214,7 @@ readerStore         -> active views, layout, ribbon state
 parallelViewStore   -> two-pane reading
 notebookStore       -> notebook side panel
 settingsStore       -> user/app settings
-themeStore          -> light/dark/atmosphere
+themeStore          -> light/dark
 sidebarStore        -> sidebar visibility/width
 trafficLightStore   -> macOS traffic-light positioning
 appLockStore        -> app PIN lock
@@ -225,7 +222,6 @@ deviceStore         -> device profile
 transferStore       -> in-flight uploads/downloads
 aiChatStore         -> AI chat sessions
 proofreadStore      -> proofread side flow
-atmosphereStore     -> ambient overlay
 customDictionaryStore / customFontStore /
   customTextureStore / customOPDSStore       -> user-imported assets
 ```
@@ -352,15 +348,7 @@ apple/iap-verify         -> App Store IAP verification
 share/*                  -> share-link landing + read-only render
 ```
 
-### 5.3 Workers
-
-`apps/readalong-app/workers/send-email` is a separate Cloudflare Worker
-(deployed independently from the main app) responsible for the "Send to Readalong
-by email" path. It receives mail, normalizes attachments, and drops items into
-the user's inbox so that the in-app `Send` page can pick them up via the
-`/api/send/inbox` endpoints.
-
-### 5.4 Runtime config
+### 5.3 Runtime config
 
 `src/app/runtime-config.js/route.ts` is a server route that builds a small JSON
 object — `supabaseUrl`, `supabaseAnonKey`, `apiBaseUrl`, `objectStorageType`,
@@ -579,13 +567,12 @@ flowchart LR
     Source["apps/readalong-app (single source)"]
 
     subgraph BuildTargets
-        BWeb["next build<br/>+ @opennextjs/cloudflare<br/>(.env.web)"]
+        BWeb["next build<br/>(.env.web)"]
         BTauriDesk["next build → tauri build<br/>(.env.tauri)"]
         BTauriMob["next build → tauri android/ios build"]
     end
 
     subgraph DeployTargets
-        DCloudflare["Cloudflare Workers<br/>(web.readalong.invalid)"]
         DDocker["Docker image<br/>(ghcr.io/readalong/readalong)"]
         DDesktop["dmg / nsis / appimage"]
         DMobile["aab / ipa"]
@@ -596,19 +583,16 @@ flowchart LR
     Source --> BTauriDesk
     Source --> BTauriMob
 
-    BWeb --> DCloudflare
     BWeb --> DDocker
     BTauriDesk --> DDesktop
     BTauriMob --> DMobile
     Source --> DExt
 ```
 
-The web target has two delivery modes: a Cloudflare Worker via OpenNext
-(`pnpm deploy`) and a self-hostable Docker image built and published from
-`.github/workflows/docker-image.yml` to GHCR and Docker Hub. The Docker image
-uses `docker/compose.yaml` (pull) plus `docker/compose.build.yaml` (build) and
-relies on the runtime-config mechanism described in section 5.4 so a single
-prebuilt image can be parameterized with `.env`.
+The web target can be self-hosted with Docker: `docker/compose.yaml` (pull) or
+`docker/compose.build.yaml` (build). It relies on the runtime-config mechanism
+described in section 5.3 so a single prebuilt image can be parameterized with
+`.env`.
 
 Tauri builds use `dotenv` to switch env files (`.env.tauri`,
 `.env.tauri.local`, `.env.apple-*.local`, `.env.ios-*.local`,

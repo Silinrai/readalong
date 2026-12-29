@@ -93,8 +93,8 @@ export class NativeNarrationPlayer {
   #nativeIndex = -1;
   // The item index the last position read reported.
   #seenIndex = -1;
-  // Counts loads, so a position read that overlapped one is dropped: it may
-  // describe the playlist the load replaced.
+  // Counts loads and seeks, so a position read that overlapped one is dropped:
+  // it may describe the playlist the load replaced, or the place left behind.
   #loads = 0;
   // Staged copies of book audio this player wrote, by href.
   #staged = new Map<string, string>();
@@ -139,6 +139,11 @@ export class NativeNarrationPlayer {
   playedPast(href: string): boolean {
     const index = this.#playlist.indexOf(href);
     return index >= 0 && index < this.#nativeIndex;
+  }
+
+  // Whether `href` comes after `other` in what is loaded and queued.
+  isAfter(href: string, other: string): boolean {
+    return this.#playlist.indexOf(href) > this.#playlist.indexOf(other);
   }
 
   get paused(): boolean {
@@ -477,14 +482,15 @@ export class NativeNarrationPlayer {
     if (!this.#nativeSession) return;
     await this.#nativeSession;
     this.#ended = false;
-    this.#cache = {
-      mediaSec: Math.max(0, seconds),
-      playing: this.#cache.playing,
-      at: performance.now(),
-    };
+    const mediaSec = Math.max(0, seconds);
+    this.#cache = { mediaSec, playing: this.#cache.playing, at: performance.now() };
+    const seek = ++this.#loads;
     await invoke('plugin:native-tts|playout_control', {
-      payload: { action: 'seek', positionMs: Math.max(0, seconds) * 1000 },
+      payload: { action: 'seek', positionMs: mediaSec * 1000 },
     });
+    if (seek !== this.#loads) return;
+    this.#loads++;
+    this.#cache = { mediaSec, playing: this.#cache.playing, at: performance.now() };
   }
 
   async play(): Promise<void> {

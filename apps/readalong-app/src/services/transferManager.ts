@@ -102,16 +102,6 @@ class TransferManager {
     return this.isInitialized && this.appService !== null;
   }
 
-  /**
-   * Resolves once `initialize()` has completed. Lets callers that need
-   * to enqueue transfers (e.g., the boot-time replica pull) defer until
-   * the manager is wired up — the manager only inits after the library
-   * is loaded, which can lag well behind app boot.
-   */
-  waitUntilReady(): Promise<void> {
-    return this.readyPromise;
-  }
-
   queueDownload(book: Book, priority: number = 10, isBackground: boolean = false): string | null {
     if (!this.isReady()) {
       console.warn('TransferManager not initialized');

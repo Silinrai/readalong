@@ -1,13 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest';
-import {
-  formatKeyForDisplay,
-  filterPlatformKeys,
-  getShortcutFromKeyboardEvent,
-  getShortcutFromMouseEvent,
-  matchesShortcut,
-  normalizeShortcut,
-} from '../../utils/shortcutKeys';
+import { filterPlatformKeys, matchesShortcut, normalizeShortcut } from '../../utils/shortcutKeys';
 
 const evt = (
   key: string,
@@ -24,92 +17,6 @@ const evt = (
   metaKey: false,
   shiftKey: false,
   ...modifiers,
-});
-
-describe('formatKeyForDisplay', () => {
-  describe('Mac platform', () => {
-    it('maps ctrl to ⌃', () => {
-      expect(formatKeyForDisplay('ctrl+f', true)).toBe('⌃F');
-    });
-
-    it('maps cmd to ⌘', () => {
-      expect(formatKeyForDisplay('cmd+f', true)).toBe('⌘F');
-    });
-
-    it('maps alt/opt to ⌥', () => {
-      expect(formatKeyForDisplay('alt+ArrowLeft', true)).toBe('⌥←');
-      expect(formatKeyForDisplay('opt+ArrowLeft', true)).toBe('⌥←');
-    });
-
-    it('maps shift to ⇧', () => {
-      expect(formatKeyForDisplay('shift+j', true)).toBe('⇧J');
-    });
-
-    it('concatenates without separator on Mac', () => {
-      expect(formatKeyForDisplay('cmd+shift+p', true)).toBe('⌘⇧P');
-    });
-  });
-
-  describe('non-Mac platform', () => {
-    it('maps ctrl to Ctrl', () => {
-      expect(formatKeyForDisplay('ctrl+f', false)).toBe('Ctrl+F');
-    });
-
-    it('maps alt to Alt', () => {
-      expect(formatKeyForDisplay('alt+ArrowLeft', false)).toBe('Alt+←');
-    });
-
-    it('maps shift to Shift', () => {
-      expect(formatKeyForDisplay('shift+j', false)).toBe('Shift+J');
-    });
-
-    it('joins with + on non-Mac', () => {
-      expect(formatKeyForDisplay('ctrl+shift+p', false)).toBe('Ctrl+Shift+P');
-    });
-  });
-
-  describe('special keys', () => {
-    it('maps arrow keys to symbols', () => {
-      expect(formatKeyForDisplay('ArrowLeft', false)).toBe('←');
-      expect(formatKeyForDisplay('ArrowRight', false)).toBe('→');
-      expect(formatKeyForDisplay('ArrowUp', false)).toBe('↑');
-      expect(formatKeyForDisplay('ArrowDown', false)).toBe('↓');
-    });
-
-    it('maps space to Space', () => {
-      expect(formatKeyForDisplay(' ', false)).toBe('Space');
-    });
-
-    it('maps Escape to Esc', () => {
-      expect(formatKeyForDisplay('Escape', false)).toBe('Esc');
-    });
-
-    it('maps PageDown and PageUp', () => {
-      expect(formatKeyForDisplay('PageDown', false)).toBe('PgDn');
-      expect(formatKeyForDisplay('PageUp', false)).toBe('PgUp');
-    });
-
-    it('preserves F-keys', () => {
-      expect(formatKeyForDisplay('F11', false)).toBe('F11');
-    });
-
-    it('preserves Tab and Enter', () => {
-      expect(formatKeyForDisplay('Tab', false)).toBe('Tab');
-      expect(formatKeyForDisplay('Enter', false)).toBe('Enter');
-    });
-  });
-
-  describe('single character keys', () => {
-    it('capitalizes single letter keys', () => {
-      expect(formatKeyForDisplay('s', false)).toBe('S');
-      expect(formatKeyForDisplay('s', true)).toBe('S');
-    });
-
-    it('preserves special characters', () => {
-      expect(formatKeyForDisplay(']', false)).toBe(']');
-      expect(formatKeyForDisplay('[', false)).toBe('[');
-    });
-  });
 });
 
 describe('filterPlatformKeys', () => {
@@ -202,27 +109,7 @@ describe('matchesShortcut', () => {
 });
 
 describe('shortcut recording', () => {
-  it('records layout-aware keyboard keys and auxiliary mouse buttons', () => {
-    expect(getShortcutFromKeyboardEvent(evt('ö', { ctrlKey: true }))).toBe('ctrl+ö');
-    expect(getShortcutFromKeyboardEvent(evt('+', { shiftKey: true }))).toBe('shift+plus');
-    expect(
-      getShortcutFromKeyboardEvent(
-        new KeyboardEvent('keydown', { key: 'P', ctrlKey: true, shiftKey: true }),
-      ),
-    ).toBe('ctrl+shift+P');
-    expect(
-      getShortcutFromKeyboardEvent({
-        ...evt('@', { ctrlKey: true, altKey: true }),
-        altGraphKey: true,
-      }),
-    ).toBe('altgr+@');
-
-    expect(getShortcutFromMouseEvent({ button: 3 })).toBe('MouseX1');
-    expect(getShortcutFromMouseEvent({ button: 4, ctrlKey: true })).toBe('ctrl+MouseX2');
-    expect(getShortcutFromMouseEvent({ button: 1 })).toBeNull();
-
-    expect(formatKeyForDisplay('shift+plus', false)).toBe('Shift++');
-    expect(formatKeyForDisplay('MouseX1', false)).toBe('Mouse X1');
+  it('matches layout-aware keyboard keys', () => {
     expect(matchesShortcut(evt('+', { shiftKey: true }), ['shift+plus'])).toBe(true);
     expect(matchesShortcut(evt('+', { shiftKey: true }), ['shift+='])).toBe(true);
     expect(normalizeShortcut('shift+=')).toBe(normalizeShortcut('shift+plus'));

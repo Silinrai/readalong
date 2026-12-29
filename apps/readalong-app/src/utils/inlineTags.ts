@@ -30,12 +30,5 @@ export const INLINE_FORMATTING_TAGS = [
   'mark',
 ] as const;
 
-export type InlineFormattingTag = (typeof INLINE_FORMATTING_TAGS)[number];
-
 /** Comma-separated form for use inside a CSS selector list. */
 export const INLINE_FORMATTING_SELECTOR = INLINE_FORMATTING_TAGS.join(', ');
-
-const tagSet: ReadonlySet<string> = new Set<string>(INLINE_FORMATTING_TAGS);
-
-export const isInlineFormattingTag = (tagName: string): boolean =>
-  tagSet.has(tagName.toLowerCase());

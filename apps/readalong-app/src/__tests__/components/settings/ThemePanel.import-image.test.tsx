@@ -39,7 +39,6 @@ vi.mock('@/store/readerStore', () => {
   return { useReaderStore: Object.assign(() => state, { getState: () => state }) };
 });
 vi.mock('@/store/sidebarStore', () => ({ useSidebarStore: () => ({}) }));
-vi.mock('@/store/atmosphereStore', () => ({ useAtmosphereStore: () => ({}) }));
 vi.mock('@/hooks/useResetSettings', () => ({ useResetViewSettings: () => vi.fn() }));
 vi.mock('@/hooks/useBackgroundTexture', () => ({
   useBackgroundTexture: () => ({ applyBackgroundTexture: vi.fn() }),

@@ -74,11 +74,6 @@ export const ensureCustomTTSServicesLoaded = (envConfig: EnvConfigType): void =>
   }
 };
 
-/** Pull-side lookup that also checks persisted settings before the store hydrates. */
-export const findCustomTTSService = (id: string): CustomTTSService | undefined =>
-  useCustomTTSStore.getState().services.find((s) => s.id === id) ??
-  useSettingsStore.getState().settings?.customTTSServices?.find((s) => s.id === id);
-
 /** Services whose voices Read Aloud offers. */
 export const getEnabledCustomTTSServices = (): CustomTTSService[] => {
   const { loaded, services } = useCustomTTSStore.getState();

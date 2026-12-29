@@ -137,21 +137,6 @@ export const buildAbsBookMetadata = (
   absDuration: book.duration,
 });
 
-/**
- * Rebuild the device-side fields of a pulled ABS row from its metadata mirror
- * (see {@link buildAbsBookMetadata}). A legacy row pushed before the mirror
- * existed carries nothing to rebuild from and is left untouched — it stays
- * filePath-less, and useBooksSync drops it on the way into the library.
- */
-export const restoreAbsBookFields = (book: Book): void => {
-  const source = book.metadata?.absSource;
-  if (!source || !parseAbsFilePath(source)) return;
-  book.filePath = source;
-  book.absMediaType = book.metadata?.absMediaType;
-  book.episodeCount = book.metadata?.absEpisodeCount;
-  book.duration = book.metadata?.absDuration;
-};
-
 export interface LibraryOpenSplit {
   /** Set when the whole selection was a single audiobook: open it in the player instead. */
   audiobookHash: string | null;

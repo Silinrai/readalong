@@ -204,15 +204,6 @@ export const mergeBookMetadata = (local: Book, remote: Book): Book => {
 };
 
 /**
- * LWW predicate for the library-index metadata reconciliation: true when the
- * remote indexed copy is strictly newer than the local one and neither side
- * is tombstoned. A strict `>` keeps the pass a no-op when timestamps match so
- * we never re-apply identical metadata or bounce updates between devices.
- */
-export const isRemoteBookMetadataNewer = (local: Book, remote: Book): boolean =>
-  !remote.deletedAt && !local.deletedAt && (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
-
-/**
  * True when the remote copy is newer on ANY clock — book row (`updatedAt`),
  * reading status (`readingStatusUpdatedAt`), or the metadata group
  * (`metadataUpdatedAt`, #5438). Checking only `updatedAt` would skip the

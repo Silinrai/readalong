@@ -34,20 +34,13 @@ vi.mock('@tauri-apps/plugin-os', () => ({
   version: vi.fn(),
 }));
 
-import { redirect } from 'next/navigation';
 import { version as osVersion } from '@tauri-apps/plugin-os';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { isPWA, isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import {
   navigateToReader,
-  navigateToLogin,
-  navigateToProfile,
-  navigateBackFromProfile,
   navigateToLibrary,
-  navigateToResetPassword,
-  navigateToUpdatePassword,
-  redirectToLibrary,
   showReaderWindow,
   showLibraryWindow,
   ensureMainLibraryWindow,
@@ -171,110 +164,6 @@ describe('navigateToReader', () => {
   });
 });
 
-describe('navigateToLogin', () => {
-  test('navigates to /auth with redirect from current path', () => {
-    Object.defineProperty(window, 'location', {
-      value: { pathname: '/library', search: '?q=test' },
-      writable: true,
-    });
-
-    const router = mockRouter();
-    navigateToLogin(router);
-
-    const url = router.push.mock.calls[0]![0] as string;
-    expect(url).toContain('/auth?redirect=');
-    expect(url).toContain(encodeURIComponent('/library?q=test'));
-  });
-
-  test('uses / as redirect when already on /auth', () => {
-    Object.defineProperty(window, 'location', {
-      value: { pathname: '/auth', search: '' },
-      writable: true,
-    });
-
-    const router = mockRouter();
-    navigateToLogin(router);
-
-    const url = router.push.mock.calls[0]![0] as string;
-    expect(url).toBe('/auth?redirect=%2F');
-  });
-});
-
-describe('navigateToProfile', () => {
-  test('navigates to /user with redirect from current path', () => {
-    Object.defineProperty(window, 'location', {
-      value: { pathname: '/reader', search: '?ids=book1' },
-      writable: true,
-    });
-
-    const router = mockRouter();
-    navigateToProfile(router);
-
-    expect(router.push).toHaveBeenCalledWith(
-      `/user?redirect=${encodeURIComponent('/reader?ids=book1')}`,
-    );
-    expect(document.documentElement.getAttribute('data-nav-direction')).toBe('forward');
-  });
-});
-
-describe('navigateBackFromProfile', () => {
-  test('returns to the page that opened the profile', () => {
-    const router = mockRouter();
-    navigateBackFromProfile(router, '/reader?ids=book1');
-
-    expect(router.replace).toHaveBeenCalledWith('/reader?ids=book1');
-    expect(document.documentElement.getAttribute('data-nav-direction')).toBe('back');
-  });
-
-  test('goes back to a book still open beneath instead of stacking a second reader', () => {
-    const router = mockRouter();
-    navigateBackFromProfile(router, '/reader?ids=book1', true);
-
-    expect(router.back).toHaveBeenCalledTimes(1);
-    expect(router.replace).not.toHaveBeenCalled();
-    expect(document.documentElement.getAttribute('data-nav-direction')).toBe('back');
-  });
-
-  test('slides back to the book where view transitions are supported', async () => {
-    const router = mockRouter();
-    document.body.appendChild(document.createElement('foliate-view'));
-    const startViewTransition = vi.fn((update: () => Promise<void>) => {
-      const updateCallbackDone = update();
-      return { ready: updateCallbackDone, finished: updateCallbackDone, updateCallbackDone };
-    });
-    Object.assign(document, { startViewTransition });
-    try {
-      navigateBackFromProfile(router, '/reader?ids=book1', true);
-      await vi.waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
-      expect(startViewTransition).toHaveBeenCalledTimes(1);
-    } finally {
-      delete (document as { startViewTransition?: unknown }).startViewTransition;
-      document.body.replaceChildren();
-    }
-  });
-
-  test('falls back to /library without a redirect', () => {
-    const router = mockRouter();
-    navigateBackFromProfile(router, null);
-
-    expect(router.replace).toHaveBeenCalledWith('/library', undefined);
-  });
-
-  test('ignores a redirect that leaves the app', () => {
-    const router = mockRouter();
-    navigateBackFromProfile(router, '//evil.example.com');
-
-    expect(router.replace).toHaveBeenCalledWith('/library', undefined);
-  });
-
-  test('ignores a backslash redirect that browsers resolve off-site', () => {
-    const router = mockRouter();
-    navigateBackFromProfile(router, '/\\evil.example.com');
-
-    expect(router.replace).toHaveBeenCalledWith('/library', undefined);
-  });
-});
-
 describe('navigateToLibrary', () => {
   test('replaces to /library without params by default', () => {
     const router = mockRouter();
@@ -346,71 +235,6 @@ describe('navigateToLibrary', () => {
     const router = mockRouter();
     navigateToLibrary(router, 'sort=title');
     expect(router.replace).toHaveBeenCalledWith('/library?sort=title', undefined);
-  });
-});
-
-describe('redirectToLibrary', () => {
-  test('calls redirect to /library', () => {
-    redirectToLibrary();
-    expect(redirect).toHaveBeenCalledWith('/library');
-  });
-});
-
-describe('navigateToResetPassword', () => {
-  test('navigates to /auth/recovery with redirect', () => {
-    Object.defineProperty(window, 'location', {
-      value: { pathname: '/settings', search: '' },
-      writable: true,
-    });
-
-    const router = mockRouter();
-    navigateToResetPassword(router);
-
-    const url = router.push.mock.calls[0]![0] as string;
-    expect(url).toContain('/auth/recovery?redirect=');
-    expect(url).toContain(encodeURIComponent('/settings'));
-  });
-
-  test('uses / as redirect when on /auth', () => {
-    Object.defineProperty(window, 'location', {
-      value: { pathname: '/auth', search: '' },
-      writable: true,
-    });
-
-    const router = mockRouter();
-    navigateToResetPassword(router);
-
-    const url = router.push.mock.calls[0]![0] as string;
-    expect(url).toBe('/auth/recovery?redirect=%2F');
-  });
-});
-
-describe('navigateToUpdatePassword', () => {
-  test('navigates to /auth/update with redirect', () => {
-    Object.defineProperty(window, 'location', {
-      value: { pathname: '/user', search: '?tab=security' },
-      writable: true,
-    });
-
-    const router = mockRouter();
-    navigateToUpdatePassword(router);
-
-    const url = router.push.mock.calls[0]![0] as string;
-    expect(url).toContain('/auth/update?redirect=');
-    expect(url).toContain(encodeURIComponent('/user?tab=security'));
-  });
-
-  test('uses / as redirect when on /auth', () => {
-    Object.defineProperty(window, 'location', {
-      value: { pathname: '/auth', search: '' },
-      writable: true,
-    });
-
-    const router = mockRouter();
-    navigateToUpdatePassword(router);
-
-    const url = router.push.mock.calls[0]![0] as string;
-    expect(url).toBe('/auth/update?redirect=%2F');
   });
 });
 

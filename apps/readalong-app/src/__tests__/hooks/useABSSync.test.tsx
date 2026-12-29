@@ -27,8 +27,7 @@ vi.mock('@/services/audiobookshelf/librarySync', () => ({
 import { backfillAbsCovers, syncAllAbsServers } from '@/services/audiobookshelf/librarySync';
 import { useABSServerStore } from '@/store/absServerStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { eventDispatcher } from '@/utils/event';
-import { useABSSync } from '@/hooks/useABSSync';
+import { runABSSync, useABSSync } from '@/hooks/useABSSync';
 
 const mockedSync = vi.mocked(syncAllAbsServers);
 const mockedBackfill = vi.mocked(backfillAbsCovers);
@@ -75,7 +74,7 @@ describe('useABSSync', () => {
   test('syncs once on mount when the store is already hydrated with servers', async () => {
     useABSServerStore.setState({ servers: [server] });
     useSettingsStore.setState({ settings: makeSettings({ absServers: [server] }) });
-    mockedSync.mockResolvedValue();
+    mockedSync.mockResolvedValue([]);
 
     renderHook(() => useABSSync());
     await settle();
@@ -92,6 +91,7 @@ describe('useABSSync', () => {
     });
     mockedSync.mockImplementation(async () => {
       order.push('sync');
+      return [];
     });
 
     renderHook(() => useABSSync());
@@ -102,7 +102,7 @@ describe('useABSSync', () => {
   });
 
   test('does not sync when neither the store nor settings have servers', async () => {
-    mockedSync.mockResolvedValue();
+    mockedSync.mockResolvedValue([]);
 
     renderHook(() => useABSSync());
     await settle();
@@ -116,7 +116,7 @@ describe('useABSSync', () => {
     // already has the persisted server. The hook must hydrate before its
     // empty-store no-op check runs.
     useSettingsStore.setState({ settings: makeSettings({ absServers: [server] }) });
-    mockedSync.mockResolvedValue();
+    mockedSync.mockResolvedValue([]);
 
     renderHook(() => useABSSync());
     await settle();
@@ -132,7 +132,7 @@ describe('useABSSync', () => {
   // session — and left every `saveABSServers` publishing an empty list.
   test('re-hydrates when the first attempt ran before settings loaded', async () => {
     useSettingsStore.setState({ settings: {} as SystemSettings });
-    mockedSync.mockResolvedValue();
+    mockedSync.mockResolvedValue([]);
 
     renderHook(() => useABSSync());
     await settle();
@@ -141,25 +141,21 @@ describe('useABSSync', () => {
     // Settings land after that first attempt.
     useSettingsStore.setState({ settings: makeSettings({ absServers: [server] }) });
     await act(async () => {
-      await eventDispatcher.dispatch('sync-abs-servers');
+      await runABSSync(appService, envConfig);
     });
 
     expect(useABSServerStore.getState().getAvailableServers()).toEqual([server]);
     expect(mockedSync).toHaveBeenCalledTimes(1);
   });
 
-  test('the sync-abs-servers event triggers a run', async () => {
-    mockedSync.mockResolvedValue();
-
-    renderHook(() => useABSSync());
-    await settle();
-    expect(mockedSync).not.toHaveBeenCalled();
+  test('runABSSync works without the hook mounted, and reports the servers that failed', async () => {
+    mockedSync.mockResolvedValue(['Home']);
 
     useABSServerStore.setState({ servers: [server] });
-    await act(async () => {
-      await eventDispatcher.dispatch('sync-abs-servers');
-    });
+    // Two callers at once share the one run.
+    const runs = [runABSSync(appService, envConfig), runABSSync(appService, envConfig)];
 
+    expect(await Promise.all(runs)).toEqual([['Home'], ['Home']]);
     expect(mockedSync).toHaveBeenCalledTimes(1);
   });
 
@@ -168,7 +164,7 @@ describe('useABSSync', () => {
     try {
       useABSServerStore.setState({ servers: [server] });
       useSettingsStore.setState({ settings: makeSettings({ absServers: [server] }) });
-      mockedSync.mockResolvedValue();
+      mockedSync.mockResolvedValue([]);
 
       const { unmount } = renderHook(() => useABSSync());
       await act(async () => {

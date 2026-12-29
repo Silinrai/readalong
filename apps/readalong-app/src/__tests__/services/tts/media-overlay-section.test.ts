@@ -89,7 +89,7 @@ describe('loadMediaOverlaySection', () => {
       'en',
     ))!;
 
-    expect(section.blockCount).toBe(2);
+    expect(section.blocks.length).toBe(2);
     expect(section.blocks.map((block) => block.map((p) => p.markName))).toEqual([['0'], ['1']]);
   });
 
@@ -101,7 +101,7 @@ describe('loadMediaOverlaySection', () => {
       'en',
     ))!;
 
-    expect(section.blockCount).toBe(1);
+    expect(section.blocks.length).toBe(1);
     expect(section.blocks[0]!.map((p) => p.markName)).toEqual(['0', '1', '2']);
     expect(section.pars.every((p) => p.blockIndex === 0)).toBe(true);
   });
@@ -205,7 +205,7 @@ describe('loadMediaOverlaySection', () => {
     // Each mark keeps its own text run, so the controller steps onto the next par.
     const { marks } = parseSSMLMarks(section.ssmlForBlock(0)!);
     expect(marks.map((m) => m.name)).toEqual(['0']);
-    expect(section.blockCount).toBe(2);
+    expect(section.blocks.length).toBe(2);
   });
 
   test("carries an image's description as the par's text", async () => {
@@ -302,7 +302,7 @@ describe('loadMediaOverlaySection', () => {
     expect(section.timelineSentences().map((s) => s.markName)).toEqual(['0', '1']);
   });
 
-  test('returns the pars from a mark to the end of its block', async () => {
+  test('finds a par by its mark', async () => {
     const section = (await loadMediaOverlaySection(
       makeBook(WORD_LEVEL.smil),
       0,
@@ -310,7 +310,6 @@ describe('loadMediaOverlaySection', () => {
       'en',
     ))!;
 
-    expect(section.parsFrom('1').map((p) => p.markName)).toEqual(['1', '2']);
     expect(section.parByMark('2')?.clipBegin).toBe(1.25);
     expect(section.parByMark('9')).toBeUndefined();
   });

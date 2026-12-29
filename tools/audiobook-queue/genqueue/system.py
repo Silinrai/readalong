@@ -54,19 +54,6 @@ def in_windows(windows: list[str], now: datetime | None = None) -> bool:
     return False
 
 
-def find_pids(image_name: str) -> list[int]:
-    if sys.platform != "win32":
-        return []
-    out = subprocess.run(["tasklist", "/fo", "csv", "/nh", "/fi", f"imagename eq {image_name}"],
-                         capture_output=True, text=True, creationflags=0x08000000).stdout
-    pids = []
-    for line in out.splitlines():
-        parts = [p.strip('"') for p in line.split('","')]
-        if len(parts) > 1 and parts[1].isdigit():
-            pids.append(int(parts[1]))
-    return pids
-
-
 def set_priority(pids: list[int], name: str) -> int:
     """Set the priority class of these processes; returns how many changed."""
     if sys.platform != "win32" or name not in PRIORITIES:

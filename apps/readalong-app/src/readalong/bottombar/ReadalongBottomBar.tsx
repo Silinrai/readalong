@@ -97,6 +97,18 @@ export const ReadalongBottomBar: React.FC<Props> = ({
   const setThemeMode = useThemeStore((s) => s.setThemeMode);
   const pose = useDuoPose();
   const [dragValue, setDragValue] = React.useState<number | null>(null);
+  // The jump is debounced and its page still has to load, so a released slider
+  // waits for the new position (or gives up) rather than snap back first.
+  const [released, setReleased] = React.useState(false);
+  React.useEffect(() => {
+    if (!released) return;
+    const timer = setTimeout(() => setDragValue(null), 1500);
+    return () => clearTimeout(timer);
+  }, [released]);
+  React.useEffect(() => {
+    if (released) setDragValue(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressFraction]);
   const barRef = React.useRef<HTMLDivElement>(null);
 
   React.useLayoutEffect(() => {
@@ -114,6 +126,10 @@ export const ReadalongBottomBar: React.FC<Props> = ({
     return () => observer.disconnect();
   }, []);
 
+  // The footer mirrors the row for a right-to-left book; only the arrows turn.
+  const [PrevIcon, NextIcon] = rtl
+    ? [MdChevronRight, MdChevronLeft]
+    : [MdChevronLeft, MdChevronRight];
   const percent = dragValue ?? (progressValid ? progressFraction * 100 : 0);
 
   const openSettings = () => {
@@ -139,9 +155,9 @@ export const ReadalongBottomBar: React.FC<Props> = ({
           type='button'
           className='text-base-content/70 ra-press hover:bg-base-content/5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
           aria-label={_('Previous Section')}
-          onClick={rtl ? navigationHandlers.onNextSection : navigationHandlers.onPrevSection}
+          onClick={navigationHandlers.onPrevSection}
         >
-          <MdChevronLeft size={24} aria-hidden='true' />
+          <PrevIcon size={24} aria-hidden='true' />
         </button>
         <input
           type='range'
@@ -156,10 +172,12 @@ export const ReadalongBottomBar: React.FC<Props> = ({
           onChange={(e) => {
             const value = Number(e.target.value);
             setDragValue(value);
+            setReleased(false);
             navigationHandlers.onProgressChange(value);
           }}
-          onPointerUp={() => setDragValue(null)}
-          onBlur={() => setDragValue(null)}
+          onPointerUp={() => setReleased(true)}
+          onPointerCancel={() => setReleased(true)}
+          onBlur={() => setReleased(true)}
         />
         <button
           type='button'
@@ -177,9 +195,9 @@ export const ReadalongBottomBar: React.FC<Props> = ({
           type='button'
           className='text-base-content/70 ra-press hover:bg-base-content/5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
           aria-label={_('Next Section')}
-          onClick={rtl ? navigationHandlers.onPrevSection : navigationHandlers.onNextSection}
+          onClick={navigationHandlers.onNextSection}
         >
-          <MdChevronRight size={24} aria-hidden='true' />
+          <NextIcon size={24} aria-hidden='true' />
         </button>
       </div>
 

@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
-import { useReaderStore } from '@/store/readerStore';
+import { useSaveOnChange } from '@/hooks/useSaveOnChange';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { saveViewSettings } from '@/helpers/settings';
@@ -18,10 +18,8 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
   const { envConfig } = useEnv();
   const { settings, applyUILanguage, activeSettingsItemId, setActiveSettingsItemId } =
     useSettingsStore();
-  const { getViewSettings } = useReaderStore();
-  const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
 
-  const [uiLanguage, setUILanguage] = useState(viewSettings.uiLanguage);
+  const [uiLanguage, setUILanguage] = useState(settings.globalViewSettings.uiLanguage);
   const [showCustomDictionaries, setShowCustomDictionaries] = useState(false);
 
   // Deep-link: the dictionary popup's manage icon sets this id to open
@@ -52,15 +50,20 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     return options;
   };
 
-  useEffect(() => {
-    if (uiLanguage === viewSettings.uiLanguage) return;
-    const sameDir = getDirFromLanguage(uiLanguage) === getDirFromLanguage(viewSettings.uiLanguage);
+  useSaveOnChange(uiLanguage, () => {
+    const { settings, patchSettings } = useSettingsStore.getState();
+    const { globalViewSettings } = settings;
+    const sameDir =
+      getDirFromLanguage(uiLanguage) === getDirFromLanguage(globalViewSettings.uiLanguage);
     applyUILanguage(uiLanguage);
-    saveViewSettings(envConfig, bookKey, 'uiLanguage', uiLanguage, false, false).then(() => {
-      if (!sameDir) window.location.reload();
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uiLanguage]);
+    // The app has one language, whatever the open book's scope is; the book's
+    // copy follows, so it isn't kept as a setting of its own.
+    void patchSettings(envConfig, { globalViewSettings: { ...globalViewSettings, uiLanguage } })
+      .then(() => saveViewSettings(envConfig, bookKey, 'uiLanguage', uiLanguage, false, false))
+      .then(() => {
+        if (!sameDir) window.location.reload();
+      });
+  });
 
   if (showCustomDictionaries) {
     return (
@@ -75,7 +78,7 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
       <BoxedList title={_('Language')} data-setting-id='settings.language.interfaceLanguage'>
         <SettingsRow label={_('Language')}>
           <SettingsSelect
-            value={viewSettings.uiLanguage}
+            value={uiLanguage}
             onChange={(event) => setUILanguage(event.target.value)}
             ariaLabel={_('Language')}
             options={getLangOptions(TRANSLATED_LANGS)}

@@ -14,7 +14,7 @@ import type { SelectedFile } from '@/hooks/useFileSelector';
 import { uniqueId } from '@/utils/misc';
 import { getFilename } from '@/utils/path';
 import type { ImportedDictionary } from './types';
-import { scanEntryOffsets, serializeOffsetsSidecar } from './stardictReader';
+import { parseIfo, scanEntryOffsets, serializeOffsetsSidecar } from './stardictReader';
 import { computeDictionaryContentId } from './contentId';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -229,18 +229,6 @@ export function groupBundlesByStem(files: SelectedFile[]): GroupResult {
   }
 
   return { bundles, orphans };
-}
-
-/** Parse a StarDict `.ifo` (key=value, one per line) into a record. */
-function parseIfo(text: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || !line.includes('=')) continue;
-    const eq = line.indexOf('=');
-    out[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
-  }
-  return out;
 }
 
 async function writeBundleFile(

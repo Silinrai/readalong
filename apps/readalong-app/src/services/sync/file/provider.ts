@@ -16,7 +16,13 @@
 
 import type { ProgressHandler } from '@/utils/transfer';
 
-export type FileSyncErrorCode = 'AUTH_FAILED' | 'NOT_FOUND' | 'NETWORK' | 'CONFLICT' | 'UNKNOWN';
+export type FileSyncErrorCode =
+  | 'AUTH_FAILED'
+  | 'NOT_FOUND'
+  | 'NETWORK'
+  | 'CONFLICT'
+  | 'QUOTA_EXCEEDED'
+  | 'UNKNOWN';
 export class FileSyncError extends Error {
   code: FileSyncErrorCode;
   /** HTTP status when the request reached the server, if applicable. */

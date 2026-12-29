@@ -761,29 +761,6 @@ export const getPageProgressionRTL = (
         ? false
         : documentRtl;
 
-export const getFileExtFromMimeType = (mimeType?: string): string => {
-  if (!mimeType) return '';
-
-  for (const format in MIMETYPES) {
-    const list = MIMETYPES[format as BookFormat];
-    if (list.includes(mimeType)) {
-      return EXTS[format as BookFormat];
-    }
-  }
-  return '';
-};
-
-export const getMimeTypeFromFileExt = (ext: string): string => {
-  ext = ext.toLowerCase();
-  for (const format in EXTS) {
-    if (EXTS[format as BookFormat] === ext) {
-      const mimeTypes = MIMETYPES[format as BookFormat];
-      return mimeTypes[0] || 'application/octet-stream';
-    }
-  }
-  return 'application/octet-stream';
-};
-
 export const convertBlobUrlToDataUrl = async (blobUrl: string): Promise<string> => {
   try {
     const response = await fetch(blobUrl);

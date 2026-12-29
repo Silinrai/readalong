@@ -25,6 +25,7 @@ import {
 import { isCJKEnv } from '@/utils/misc';
 import { safeLoadJSON, safeSaveJSON } from './persistence';
 import { ensureDeviceIdentity } from './deviceIdentity';
+import { migrateReadalongSettings } from '@/readalong/migrations';
 
 export interface Context {
   fs: FileSystem;
@@ -187,7 +188,12 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
     await saveSettings(ctx.fs, settings);
   }
 
-  if (migrateBookshelfSettings(settings)) {
+  const shelvesMigrated = migrateBookshelfSettings(settings);
+  // Readalong: here rather than in one caller, or another caller's unmigrated
+  // copy is saved over the result.
+  const migrated = migrateReadalongSettings(settings);
+  settings = migrated ?? settings;
+  if (shelvesMigrated || migrated) {
     await saveSettings(ctx.fs, settings);
   }
 

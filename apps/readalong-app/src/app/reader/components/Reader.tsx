@@ -21,7 +21,7 @@ import { eventDispatcher } from '@/utils/event';
 import { interceptWindowOpen } from '@/utils/open';
 import { mountAdditionalFonts } from '@/styles/fonts';
 import { isTauriAppPlatform } from '@/services/environment';
-import { getSysFontsList, setSystemUIVisibility } from '@/utils/bridge';
+import { getSysFontsList } from '@/utils/bridge';
 import { AboutWindow } from '@/components/AboutWindow';
 import ReadingStatsDialog from '@/components/stats/ReadingStatsDialog';
 import { VocabularyDialog } from '@/components/vocabulary/VocabularyDialog';
@@ -61,16 +61,20 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
   const { libraryLoaded } = useLibrary();
   const { sideBarBookKey } = useSidebarStore();
   const { hoveredBookKey } = useReaderStore();
-  const { showSystemUI, dismissSystemUI } = useThemeStore();
   const { acquireBackKeyInterception, releaseBackKeyInterception } = useDeviceControlStore();
   const { isSideBarVisible, isSideBarPinned } = useSidebarStore();
   const { getIsSideBarVisible, setSideBarVisible } = useSidebarStore();
   const { isNotebookVisible, isNotebookPinned } = useNotebookStore();
   const { getIsNotebookVisible, setNotebookVisible } = useNotebookStore();
-  const { isDarkMode, systemUIAlwaysHidden, isRoundedWindow } = useThemeStore();
+  const { isRoundedWindow } = useThemeStore();
 
-  const { onUpdateInsets } = useTheme({
-    systemUIVisible: settings.alwaysShowStatusBar,
+  useTheme({
+    // Readalong: the status bar can stay hidden while the bars show.
+    systemUIVisible: showSystemStatusBar({
+      barsVisible: !!hoveredBookKey,
+      alwaysShow: settings.alwaysShowStatusBar,
+      hideWithBars: !!settings.hideStatusBarWhileReading,
+    }),
     appThemeColor: 'base-100',
     themeScope: 'reader',
   });
@@ -92,6 +96,11 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
     initDayjs(getLocale());
   }, []);
 
+  const isParagraphModeOn = () => {
+    const { bookKeys, getViewSettings } = useReaderStore.getState();
+    return bookKeys.some((key) => getViewSettings(key)?.paragraphMode?.enabled);
+  };
+
   const handleKeyDown = (event: CustomEvent) => {
     if (event.detail.keyName === 'Back') {
       const { hoveredBookKey, setHoveredBookKey } = useReaderStore.getState();
@@ -102,6 +111,10 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
         setSideBarVisible(false);
       } else if (getIsNotebookVisible() && !isNotebookPinned) {
         setNotebookVisible(false);
+      } else if (isParagraphModeOn()) {
+        // Opening a panel over paragraph mode put this handler ahead of the
+        // mode's own, which closes the mode.
+        return false;
       } else {
         void eventDispatcher.dispatch('close-reader', {
           onClose: () => {
@@ -143,29 +156,6 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
     isNotebookVisible,
   ]);
 
-  useEffect(() => {
-    if (!appService?.isMobileApp) return;
-    // Readalong: the status bar can stay hidden while the bars show.
-    const systemUIVisible = showSystemStatusBar({
-      barsVisible: !!hoveredBookKey,
-      alwaysShow: settings.alwaysShowStatusBar,
-      hideWithBars: !!settings.hideStatusBarWhileReading,
-    });
-    const visible = !!(systemUIVisible && !systemUIAlwaysHidden);
-    setSystemUIVisibility({ visible, darkMode: isDarkMode }).then(() => {
-      // iPhone Duo's status bar carries a side inset of its own (its strip):
-      // re-read it so the toolbar chrome clears the strip. Other devices never
-      // re-read here.
-      if (useThemeStore.getState().isIPhoneDuo) onUpdateInsets();
-    });
-    if (visible) {
-      showSystemUI();
-    } else {
-      dismissSystemUI();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hoveredBookKey]);
-
   return libraryLoaded && settings.globalReadSettings ? (
     <div
       className={clsx(
@@ -174,7 +164,7 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
       )}
     >
       <Suspense fallback={<div className='full-height'></div>}>
-        <ReaderContent ids={ids} settings={settings} />
+        <ReaderContent ids={ids} />
         <AboutWindow />
         <ReadingStatsDialog />
         <VocabularyDialog />

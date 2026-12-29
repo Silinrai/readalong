@@ -236,10 +236,11 @@ const ImportFromFolderDialog: React.FC<ImportFromFolderDialogProps> = ({
   const effectiveAutoImport = readInPlace && autoImport;
 
   /** Same normalization the caller matches watched roots with. */
-  const isCurrentDirectory = (path: string) => {
+  const isSameDirectory = (a: string, b: string) => {
     const normalize = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '');
-    return !!directory && normalize(path) === normalize(directory);
+    return normalize(a) === normalize(b);
   };
+  const isCurrentDirectory = (path: string) => !!directory && isSameDirectory(path, directory);
 
   // Enter to confirm, Escape / Android Back to cancel. We must wire
   // `onCancel` even though <Dialog> also listens for Back, because
@@ -295,6 +296,13 @@ const ImportFromFolderDialog: React.FC<ImportFromFolderDialogProps> = ({
         // choice rather than the one from when the pick started.
         if (!isCurrentDirectory(picked) && isRegisteredExternalRoot?.(picked)) {
           setReadInPlaceChoice((choice) => (choice === false ? null : choice));
+        }
+        // OK writes the auto-import box and the structure back as the folder's
+        // own settings, so show the ones a watched folder already has.
+        const watched = watchedFolders.find(({ path }) => isSameDirectory(path, picked));
+        if (watched && !isCurrentDirectory(picked)) {
+          setAutoImport(true);
+          setFolderMode(watched.flatten ? 'flatten' : 'keep');
         }
       }
     } finally {

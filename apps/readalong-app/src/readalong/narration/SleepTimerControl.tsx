@@ -21,6 +21,8 @@ type Props = {
   onSelect: (value: number) => void;
   /** False while the mini-player is faded out: the menu closes with it. */
   visible?: boolean;
+  /** The menu opened or closed (or went away with the mini-player). */
+  onOpenChange?: (open: boolean) => void;
 };
 
 export const SleepTimerControl = ({
@@ -28,6 +30,7 @@ export const SleepTimerControl = ({
   timerLabel,
   onSelect,
   visible = true,
+  onOpenChange,
 }: Props) => {
   const _ = useTranslation();
   const iconSize = useResponsiveSize(20);
@@ -49,6 +52,12 @@ export const SleepTimerControl = ({
   useEffect(() => {
     if (!visible) setOpen(false);
   }, [visible]);
+
+  useEffect(() => {
+    if (!open) return;
+    onOpenChange?.(true);
+    return () => onOpenChange?.(false);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -115,14 +124,18 @@ export const SleepTimerControl = ({
           <MdOutlineAlarm size={iconSize} aria-hidden='true' />
         )}
         {running && (
-          <span aria-hidden='true' className='text-xs font-medium tabular-nums'>
+          <span
+            aria-hidden='true'
+            className='hidden text-xs font-medium tabular-nums min-[400px]:inline'
+          >
             {timerLabel}
           </span>
         )}
         {chapterEnd && (
-          // Words only where they fit beside the book title; on a small phone
-          // the filled pill and alarm-on glyph carry it (the name says it).
-          <span aria-hidden='true' className='hidden text-xs font-medium min-[400px]:inline'>
+          // Words only where they fit beside the book title; on a phone they would
+          // push out the cover, the only way into the full player. There the
+          // filled pill and alarm-on glyph carry it (the name says it).
+          <span aria-hidden='true' className='hidden text-xs font-medium min-[500px]:inline'>
             {/* Same words as the menu item. */}
             {_('End of Chapter')}
           </span>

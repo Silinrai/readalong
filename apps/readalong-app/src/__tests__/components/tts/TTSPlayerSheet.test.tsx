@@ -59,7 +59,7 @@ vi.mock('@/store/readerStore', () => ({
   }),
 }));
 
-const settings = { globalViewSettings: { ttsRate: 1.0, ttsSentenceGap: 0.15 } };
+const settings = { globalViewSettings: { ttsRate: 1.0, ttsVoice: '' } };
 const saveSettings = vi.fn();
 const settingsState = { settings, setSettings: vi.fn(), saveSettings };
 vi.mock('@/store/settingsStore', () => ({
@@ -195,7 +195,6 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
 describe('TTSPlayerSheet', () => {
   beforeEach(() => {
     viewSettings['ttsRate'] = 1.0;
-    viewSettings['ttsSentenceGap'] = 0.15;
     viewSettings['isEink'] = false;
     // Shared fixture object: clear what individual tests write, or a value set
     // by one test leaks into the next.

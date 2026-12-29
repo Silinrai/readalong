@@ -33,6 +33,8 @@ import {
   getSeriesIndex,
 } from '@/utils/book';
 import { saveSysSettings } from '@/helpers/settings';
+import { canRemoveFromDeviceOnly } from '@/app/library/utils/libraryUtils';
+import { getActiveFileSyncBackends } from '@/services/sync/cloudSyncProvider';
 import BookCover from '@/components/BookCover';
 import BookCoverViewer, { useBookCoverViewer } from '@/components/BookCoverViewer';
 import BookStatsSection from '@/components/stats/BookStatsSection';
@@ -100,6 +102,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   // Export and Share both read the book file off disk; `fileSize` is only
   // non-null when getBookFileSize could actually open the local copy.
   const hasLocalFile = fileSize !== null;
+  const hasCloud = getActiveFileSyncBackends(settings).length > 0;
 
   const toggleSeriesCollapse = () => {
     saveSysSettings(envConfig, 'metadataSeriesCollapsed', !settings.metadataSeriesCollapsed);
@@ -154,7 +157,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
               </button>
             )}
             {/* A feed book is fileless — there is nothing to push (#5307). */}
-            {book.downloadedAt && onUpload && (
+            {book.downloadedAt && onUpload && hasCloud && (
               <button onClick={onUpload} title={_('Upload to Cloud')}>
                 <MdOutlineCloudUpload className='fill-base-content' />
               </button>
@@ -185,7 +188,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                   <MenuItem
                     noIcon
                     transient
-                    label={_('Remove from Cloud & Device')}
+                    label={hasCloud ? _('Remove from Cloud & Device') : _('Delete')}
                     onClick={onDelete}
                   />
                   <MenuItem
@@ -193,7 +196,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                     transient
                     label={_('Remove from Device Only')}
                     onClick={onDeleteLocalCopy}
-                    disabled={!book.downloadedAt && !book.absDownloadedAt}
+                    disabled={!canRemoveFromDeviceOnly(book)}
                   />
                 </div>
               </Dropdown>

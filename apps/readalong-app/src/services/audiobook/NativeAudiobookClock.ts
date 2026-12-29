@@ -142,9 +142,7 @@ export class NativeAudiobookClock implements AudiobookClock {
     this.#userPaused = true;
     this.#cache = { mediaSec, playing: false, at: performance.now() };
     this.#stopPolling();
-    void invoke('plugin:native-tts|playout_control', { payload: { action: 'pause' } }).catch(
-      () => {},
-    );
+    this.#control('pause', this.#resolvedSession ?? -1);
   }
 
   async setRate(rate: number): Promise<void> {
@@ -157,17 +155,25 @@ export class NativeAudiobookClock implements AudiobookClock {
 
   destroy(): void {
     this.pause();
+    if (this.#resolvedSession !== null) this.#control('abort', this.#resolvedSession);
+    else
+      void this.#nativeSession?.then((session) => this.#control('abort', session)).catch(() => {});
     this.#nativeSession = null;
     this.#resolvedSession = null;
-    void invoke('plugin:native-tts|playout_control', { payload: { action: 'abort' } }).catch(
-      () => {},
-    );
     if (this.#listener) {
       const listener = this.#listener;
       this.#listener = null;
       this.#listenerStarted = false;
       void Promise.resolve(listener.unregister()).catch(() => {});
     }
+  }
+
+  // Scoped to this clock's own session (-1 matches none): the one native player
+  // may already be on newer audio.
+  #control(action: 'pause' | 'abort', session: number): void {
+    void invoke('plugin:native-tts|playout_control', { payload: { action, session } }).catch(
+      () => {},
+    );
   }
 
   async #ensureReady(): Promise<void> {

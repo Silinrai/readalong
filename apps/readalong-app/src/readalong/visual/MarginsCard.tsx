@@ -10,12 +10,17 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { saveViewSettings } from '@/helpers/settings';
 import type { ViewSettings } from '@/types/book';
 import { useLiveRelayout } from '../useLiveRelayout';
-import { marginFields, marginPatch, marginValue, type MarginSide } from './marginFields';
+import {
+  marginDefaults,
+  marginPatch,
+  marginValue,
+  MAX_INNER_GAP_PX,
+  MAX_MARGIN_PX,
+  minMargin,
+  type MarginSide,
+} from './marginFields';
 import { applyViewSettingsPatch } from '@/readalong/settingsPatch';
 import { OptionsCard, SliderRow } from './SliderRow';
-
-const MAX_MARGIN_PX = 120;
-const MAX_INNER_GAP_PX = 200;
 
 type Props = {
   bookKey: string;
@@ -28,6 +33,7 @@ export const MarginsCard = ({ bookKey, showInnerGap }: Props) => {
   const { envConfig, appService } = useEnv();
   const getViewSettings = useReaderStore((s) => s.getViewSettings);
   const getView = useReaderStore((s) => s.getView);
+  const getGridInsets = useReaderStore((s) => s.getGridInsets);
   const relayout = useLiveRelayout(bookKey);
   const [, setTick] = useState(0);
   const refresh = () => setTick((n) => n + 1);
@@ -82,11 +88,8 @@ export const MarginsCard = ({ bookKey, showInnerGap }: Props) => {
   const reset = () => {
     const defaults = appService?.getDefaultViewSettings();
     if (!defaults) return;
-    const fields = Object.values(marginFields(viewSettings));
     relayout.schedule('margins-reset', async () => {
-      const patch: Partial<ViewSettings> = { columnGapPx: defaults.columnGapPx };
-      for (const key of fields) patch[key] = defaults[key];
-      await savePatch(patch);
+      await savePatch(marginDefaults(viewSettings, defaults));
       const view = getView(bookKey);
       if (defaults.columnGapPx > 0) {
         view?.renderer.setAttribute('column-gap', `${defaults.columnGapPx}px`);
@@ -118,7 +121,12 @@ export const MarginsCard = ({ bookKey, showInnerGap }: Props) => {
       key={side}
       label={label}
       value={marginValue(viewSettings, side)}
-      min={0}
+      min={minMargin(
+        viewSettings,
+        side,
+        getGridInsets(bookKey),
+        side === 'left' || side === 'right' ? linkedLR : linkedTB,
+      )}
       max={MAX_MARGIN_PX}
       step={1}
       format={px}

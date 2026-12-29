@@ -44,6 +44,7 @@ import { TxtToEpubConverter } from '@/utils/txt';
 import { svg2png } from '@/utils/svg';
 import { normalizeMetadataIsbn } from '@/utils/isbn';
 import { BookFileNotFoundError } from './errors';
+import { safeLoadJSON, safeSaveJSONText } from './persistence';
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { moveBookStats } from '@/readalong/stats/rekeyStats';
 import {
@@ -452,12 +453,8 @@ export async function mergeBooks(
   for (const candidate of allCandidates) {
     const configPath = getConfigFilename(candidate);
     if (await fs.exists(configPath, 'Books')) {
-      try {
-        const str = (await fs.readFile(configPath, 'Books', 'text')) as string;
-        configs.push({ book: candidate, config: JSON.parse(str) });
-      } catch {
-        /* ignore corrupt configs */
-      }
+      const config = await safeLoadJSON<Partial<BookConfig> | null>(fs, configPath, 'Books', null);
+      if (config) configs.push({ book: candidate, config });
     }
   }
 
@@ -856,9 +853,8 @@ export async function importBook(
         // the manual "Mark as Unread" does — progress, location and notes
         // stay. Stamp strictly ahead of the retired status, not just now: a
         // peer may have stamped it with a clock ahead of this device, and
-        // both status merges (the file-sync strict >, the cloud pull's
-        // pickFresherReadingStatus) would then hand the win back to finished
-        // on the next sync.
+        // the file-sync status merge (a strict >) would then hand the win back
+        // to finished on the next sync.
         if (existingBook.readingStatus === 'finished') {
           existingBook.readingStatus = 'unread';
           existingBook.readingStatusUpdatedAt = Math.max(
@@ -876,6 +872,7 @@ export async function importBook(
       existingBook.author = book.author;
       existingBook.primaryLanguage = book.primaryLanguage;
       existingBook.metadata = book.metadata;
+      existingBook.hasNarration = book.hasNarration;
       existingBook.pageCount = book.pageCount;
       existingBook.uploadedAt = null;
       existingBook.downloadedAt = Date.now();
@@ -891,6 +888,7 @@ export async function importBook(
       existingBook.author = book.author;
       existingBook.primaryLanguage = book.primaryLanguage;
       existingBook.metadata = book.metadata;
+      existingBook.hasNarration = book.hasNarration;
       existingBook.pageCount = book.pageCount;
       existingBook.metadataUpdatedAt = existingBook.updatedAt;
       existingBook.downloadedAt = Date.now();
@@ -1055,6 +1053,8 @@ export async function importBook(
     // to a directory whose retirement may already have started.
     rollbackBook = undefined;
     rollbackSnapshot = undefined;
+    // Readalong: the statistics follow the book to its new hash.
+    const statBook = { bookMd5: book.hash, title: book.title ?? '', authors: book.author ?? '' };
     if (retiredTombstone) {
       const now = Date.now();
       retiredTombstone.deletedAt = now;
@@ -1066,12 +1066,7 @@ export async function importBook(
       if (lookupIndex) {
         lookupIndex.byHash.set(retiredTombstone.hash, retiredTombstone);
       }
-      // Readalong: the statistics follow the book to its new hash.
-      void moveBookStats(retiredTombstone.hash, {
-        bookMd5: book.hash,
-        title: book.title ?? '',
-        authors: book.author ?? '',
-      });
+      void moveBookStats(retiredTombstone.hash, statBook);
     }
 
     // The target config and its paired audio are durable. Duplicate and old
@@ -1082,6 +1077,7 @@ export async function importBook(
       // Stamp updatedAt too, or the retirement loses row-level LWW at peers.
       duplicate.deletedAt = duplicate.updatedAt = Date.now();
       cleanupDirectories.add(getDir(duplicate));
+      void moveBookStats(duplicate.hash, statBook);
     }
     if (metaHashMatch && oldBookDir && oldBookDir !== getDir(book)) {
       cleanupDirectories.add(oldBookDir);
@@ -1249,11 +1245,14 @@ export async function loadBookConfig(
     ...(FIXED_LAYOUT_FORMATS.has(book.format) ? DEFAULT_FIXED_LAYOUT_VIEW_SETTINGS : {}),
   };
   try {
-    let str = '{}';
-    if (await fs.exists(getConfigFilename(book), 'Books')) {
-      str = (await fs.readFile(getConfigFilename(book), 'Books', 'text')) as string;
-    }
-    return deserializeConfig(str, globalViewSettings, DEFAULT_BOOK_SEARCH_CONFIG);
+    const path = getConfigFilename(book);
+    const saved = (await fs.exists(path, 'Books')) || (await fs.exists(`${path}.bak`, 'Books'));
+    const config = saved ? await safeLoadJSON(fs, path, 'Books', {}) : {};
+    return deserializeConfig(
+      JSON.stringify(config),
+      globalViewSettings,
+      DEFAULT_BOOK_SEARCH_CONFIG,
+    );
   } catch {
     return deserializeConfig('{}', globalViewSettings, DEFAULT_BOOK_SEARCH_CONFIG);
   }
@@ -1275,7 +1274,7 @@ export async function saveBookConfig(
   } else {
     serializedConfig = serializeRawConfig(config);
   }
-  await fs.writeFile(getConfigFilename(book), 'Books', serializedConfig);
+  await safeSaveJSONText(fs, getConfigFilename(book), 'Books', serializedConfig);
 }
 
 export async function loadBookNav(fs: FileSystem, book: Book): Promise<BookNav | null> {

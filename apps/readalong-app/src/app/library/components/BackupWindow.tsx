@@ -13,6 +13,8 @@ import { useFileSelector } from '@/hooks/useFileSelector';
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { restoreFromBackupZip, saveBackupFile } from '@/services/backupService';
 import { useLibraryStore } from '@/store/libraryStore';
+import { useSettingsStore } from '@/store/settingsStore';
+import { applyReduceMotion } from '@/utils/motion';
 import Dialog from '@/components/Dialog';
 
 export const setBackupDialogVisible = (visible: boolean) => {
@@ -158,6 +160,15 @@ export const BackupWindow: React.FC<BackupWindowProps> = ({ onPullLibrary }) => 
           },
           result.files[0]?.path,
         );
+
+      if (settingsRestored) {
+        // The running app must take them over, or its next save undoes them.
+        const settings = await appService.loadSettings();
+        const { setSettings, applyUILanguage } = useSettingsStore.getState();
+        setSettings(settings);
+        applyUILanguage(settings.globalViewSettings?.uiLanguage);
+        applyReduceMotion(!!settings.reduceMotion);
+      }
 
       const newLibrary = await appService.loadLibraryBooks();
       const booksCount = newLibrary.reduce((sum, book) => sum + (book.deletedAt ? 0 : 1), 0);

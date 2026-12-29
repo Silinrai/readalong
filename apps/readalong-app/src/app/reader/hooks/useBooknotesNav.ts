@@ -3,32 +3,17 @@ import * as CFI from 'foliate-js/epubcfi.js';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookProgressValue } from '@/store/readerProgressStore';
-import { useBookDataStore } from '@/store/bookDataStore';
 import { createCfiLocationMatcher } from '@/utils/cfi';
 import { findTocItemBS } from '@/services/nav';
-import { BookNoteType } from '@/types/book';
 import { TOCItem } from '@/libs/document';
 
 export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
   const getView = useReaderStore((s) => s.getView);
-  const getConfig = useBookDataStore((s) => s.getConfig);
-  const {
-    setSideBarVisible,
-    getBooknotesNavState,
-    setActiveBooknoteType,
-    setBooknoteResults,
-    setBooknoteIndex,
-    clearBooknotesNav,
-  } = useSidebarStore();
+  const { setSideBarVisible, getBooknotesNavState, setBooknoteIndex, clearBooknotesNav } =
+    useSidebarStore();
 
   const booknotesNavState = getBooknotesNavState(bookKey);
   const { activeBooknoteType, booknoteResults, booknoteIndex } = booknotesNavState;
-
-  // Get booknotes from config and filter by type
-  const allBooknotes = useMemo(() => {
-    const config = getConfig(bookKey);
-    return config?.booknotes?.filter((note) => !note.deletedAt) || [];
-  }, [bookKey, getConfig]);
 
   // Sort booknotes by CFI order
   const sortedBooknotes = useMemo(() => {
@@ -98,25 +83,6 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
     [bookKey, sortedBooknotes, setBooknoteIndex, getView],
   );
 
-  // Start navigation for a specific booknote type
-  const startNavigation = useCallback(
-    (type: BookNoteType) => {
-      const filtered = allBooknotes.filter((note) => note.type === type);
-      if (filtered.length === 0) return;
-
-      const sorted = [...filtered].sort((a, b) => CFI.compare(a.cfi, b.cfi));
-      setActiveBooknoteType(bookKey, type);
-      setBooknoteResults(bookKey, sorted);
-      setBooknoteIndex(bookKey, 0);
-
-      // Navigate to first booknote
-      if (sorted.length > 0) {
-        getView(bookKey)?.goTo(sorted[0]!.cfi, { focus: true });
-      }
-    },
-    [allBooknotes, bookKey, setActiveBooknoteType, setBooknoteResults, setBooknoteIndex, getView],
-  );
-
   const handleShowResults = useCallback(() => {
     setSideBarVisible(true);
   }, [setSideBarVisible]);
@@ -155,32 +121,12 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
     (currentPageResults.lastIndex >= 0 && currentPageResults.lastIndex < totalResults - 1) ||
     (currentPageResults.lastIndex === -1 && booknoteIndex < totalResults - 1);
 
-  // Get counts for each booknote type
-  const bookmarkCount = useMemo(
-    () => allBooknotes.filter((n) => n.type === 'bookmark').length,
-    [allBooknotes],
-  );
-  const annotationCount = useMemo(
-    () => allBooknotes.filter((n) => n.type === 'annotation').length,
-    [allBooknotes],
-  );
-  const excerptCount = useMemo(
-    () => allBooknotes.filter((n) => n.type === 'excerpt').length,
-    [allBooknotes],
-  );
-
   return {
     activeBooknoteType,
     currentSection,
-    booknoteIndex,
-    totalResults,
     showBooknotesNav,
     hasPreviousPage,
     hasNextPage,
-    bookmarkCount,
-    annotationCount,
-    excerptCount,
-    startNavigation,
     handleShowResults,
     handleClose,
     handlePrevious,

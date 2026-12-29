@@ -54,18 +54,6 @@ export const deriveReverseDnsRedirectUri = (clientId: string): string =>
   `${deriveReverseDnsRedirectScheme(clientId)}${OAUTH_REDIRECT_PATH}`;
 
 /**
- * Whether an OS-delivered URL is *this* client's reverse-DNS OAuth redirect.
- *
- * Used by the desktop deep-link runner and the deep-link ingress filter to pick
- * our redirect out of the stream of URLs the OS can hand the app (book files,
- * other deep links). Matched case-insensitively because Windows can relaunch the
- * app with a differently-cased scheme in argv than was registered; the trailing
- * `:` is required so a scheme that is a prefix of a longer one cannot false-match.
- */
-export const matchesReverseDnsRedirect = (url: string, scheme: string): boolean =>
-  url.toLowerCase().startsWith(`${scheme.toLowerCase()}:`);
-
-/**
  * Whether a URL is *any* Google reverse-DNS OAuth redirect, regardless of which
  * client id it targets. Used by the deep-link ingress to drop OAuth redirects
  * from the `app-incoming-url` broadcast so no consumer (e.g. the book-import

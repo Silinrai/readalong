@@ -397,7 +397,8 @@ export class AudiobookController extends EventTarget implements PlaybackSource {
     this.#clock.pause();
     this.#setState('stopped');
     this.#terminated = true;
-    this.#hooks?.onEnd?.(this.#timeline.duration);
+    // One that never loaded is still where it was, not listened to the end.
+    this.#hooks?.onEnd?.(reason === 'ended' ? this.#timeline.duration : this.#source.startAt);
     queueMicrotask(() => {
       this.dispatchEvent(new CustomEvent('tts-session-ended', { detail: { reason } }));
     });

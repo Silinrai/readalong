@@ -16,14 +16,12 @@ interface FontStoreState {
   fonts: CustomFont[];
   loading: boolean;
 
-  setFonts: (fonts: CustomFont[]) => void;
   addFont: (path: string, options?: Partial<Omit<CustomFont, 'id' | 'path'>>) => CustomFont;
   removeFont: (id: string) => boolean;
   updateFont: (id: string, updates: Partial<CustomFont>) => boolean;
   getFont: (id: string) => CustomFont | undefined;
   getAllFonts: () => CustomFont[];
   getAvailableFonts: () => CustomFont[];
-  clearAllFonts: () => void;
 
   /** Look up a local font by its cross-device contentId. */
   findByContentId: (contentId: string) => CustomFont | undefined;
@@ -53,12 +51,9 @@ interface FontStoreState {
   loadFont: (envConfig: EnvConfigType, fontId: string) => Promise<CustomFont>;
   loadFonts: (envConfig: EnvConfigType, fontIds: string[]) => Promise<CustomFont[]>;
   loadAllFonts: (envConfig: EnvConfigType) => Promise<CustomFont[]>;
-  unloadFont: (fontId: string) => boolean;
-  unloadAllFonts: () => void;
 
   getFontFamilies: () => string[];
   getLoadedFonts: () => CustomFont[];
-  isFontLoaded: (fontId: string) => boolean;
 
   loadCustomFonts: (envConfig: EnvConfigType) => Promise<void>;
   saveCustomFonts: (envConfig: EnvConfigType) => Promise<void>;
@@ -74,7 +69,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
   fonts: [],
   loading: false,
 
-  setFonts: (fonts) => set({ fonts }),
   addFont: (path, options) => {
     const font = createCustomFont(path, options);
     const existingFont = get().fonts.find((f) => f.id === font.id);
@@ -225,17 +219,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
     return get().fonts.filter((font) => !font.deletedAt);
   },
 
-  clearAllFonts: () => {
-    const { fonts } = get();
-    fonts.forEach((font) => {
-      if (font.blobUrl) {
-        URL.revokeObjectURL(font.blobUrl);
-      }
-    });
-
-    set({ fonts: [] });
-  },
-
   loadFont: async (envConfig, fontId) => {
     const font = get().getFont(fontId);
 
@@ -309,38 +292,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
     return await get().loadFonts(envConfig, fontIds);
   },
 
-  unloadFont: (fontId) => {
-    const font = get().getFont(fontId);
-
-    if (font?.blobUrl) {
-      URL.revokeObjectURL(font.blobUrl);
-    }
-
-    return get().updateFont(fontId, {
-      blobUrl: undefined,
-      loaded: false,
-      error: undefined,
-    });
-  },
-
-  unloadAllFonts: () => {
-    const fonts = get().getAllFonts();
-
-    fonts.forEach((font) => {
-      if (font.blobUrl) {
-        URL.revokeObjectURL(font.blobUrl);
-      }
-    });
-
-    fonts.forEach((font) => {
-      get().updateFont(font.id, {
-        blobUrl: undefined,
-        loaded: false,
-        error: undefined,
-      });
-    });
-  },
-
   getFontFamilies: () => {
     return get()
       .getAvailableFonts()
@@ -354,11 +305,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
     return get()
       .getAvailableFonts()
       .filter((font) => font.loaded && !font.error);
-  },
-
-  isFontLoaded: (fontId) => {
-    const font = get().getFont(fontId);
-    return font?.loaded === true && !font.error && !font.deletedAt;
   },
 
   loadCustomFonts: async (envConfig) => {
@@ -405,22 +351,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
     }
   },
 }));
-
-/**
- * Look up a font by its cross-device contentId, falling back to the
- * persisted `settings.customFonts` when the in-memory store is empty.
- * The pull-side orchestrator runs at app boot — earlier than the font
- * panel mount, so loadCustomFonts hasn't hydrated the zustand store
- * yet. Without the fallback every refresh would mint a fresh bundleDir
- * per row and re-download.
- */
-export const findFontByContentId = (contentId: string): CustomFont | undefined => {
-  if (!contentId) return undefined;
-  const inMemory = useCustomFontStore.getState().findByContentId(contentId);
-  if (inMemory) return inMemory;
-  const persisted = useSettingsStore.getState().settings?.customFonts ?? [];
-  return persisted.find((f) => f.contentId === contentId && !f.deletedAt);
-};
 
 /**
  * One-time migration: rehash legacy flat-path fonts (imported before

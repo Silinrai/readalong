@@ -278,6 +278,11 @@ const BookCover: React.FC<BookCoverProps> = memo<BookCoverProps>(
       prevProps.book.coverImageUrl === nextProps.book.coverImageUrl &&
       prevProps.book.metadata?.coverImageUrl === nextProps.book.metadata?.coverImageUrl &&
       prevProps.book.updatedAt === nextProps.book.updatedAt &&
+      // The placeholder cover prints these.
+      prevProps.book.title === nextProps.book.title &&
+      prevProps.book.author === nextProps.book.author &&
+      prevProps.book.metadata?.author === nextProps.book.metadata?.author &&
+      prevProps.book.format === nextProps.book.format &&
       prevProps.mode === nextProps.mode &&
       prevProps.coverFit === nextProps.coverFit &&
       prevProps.isPreview === nextProps.isPreview &&

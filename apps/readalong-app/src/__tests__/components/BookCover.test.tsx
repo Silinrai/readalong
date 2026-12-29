@@ -448,3 +448,11 @@ describe('BookCover', () => {
     });
   });
 });
+
+it('shows an edited title and author on the placeholder cover', () => {
+  const before = makeBook({ coverImageUrl: null });
+  const { container, rerender } = render(<BookCover book={before} />);
+  rerender(<BookCover book={{ ...before, title: 'New Title', author: 'New Author' }} />);
+  expect(container.textContent).toContain('New Title');
+  expect(container.textContent).toContain('New Author');
+});

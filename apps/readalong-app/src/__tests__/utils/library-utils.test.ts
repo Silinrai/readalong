@@ -14,7 +14,6 @@ import {
   resolveEffectivePrimarySort,
   resolveEffectiveSecondarySort,
   findGroupById,
-  getGroupDisplayName,
   expandBookshelfSelection,
   selectDownloadableBooks,
   selectAbsOfflineBooks,
@@ -1403,39 +1402,6 @@ describe('findGroupById', () => {
 
     const found = findGroupById(items, 'group-1');
     expect(found).toBeUndefined();
-  });
-});
-
-describe('getGroupDisplayName', () => {
-  const createMockGroup = (overrides: Partial<BooksGroup> = {}): BooksGroup => ({
-    id: 'test-group',
-    name: 'Test Group',
-    displayName: 'Test Display Name',
-    books: [],
-    updatedAt: Date.now(),
-    ...overrides,
-  });
-
-  it('should return displayName when available', () => {
-    const items: (Book | BooksGroup)[] = [
-      createMockGroup({ id: 'group-1', name: 'Name', displayName: 'Display Name' }),
-    ];
-
-    expect(getGroupDisplayName(items, 'group-1')).toBe('Display Name');
-  });
-
-  it('should return name when displayName is empty', () => {
-    const items: (Book | BooksGroup)[] = [
-      createMockGroup({ id: 'group-1', name: 'Name', displayName: '' }),
-    ];
-
-    expect(getGroupDisplayName(items, 'group-1')).toBe('Name');
-  });
-
-  it('should return undefined when group not found', () => {
-    const items: (Book | BooksGroup)[] = [createMockGroup({ id: 'group-1', name: 'Name' })];
-
-    expect(getGroupDisplayName(items, 'non-existent')).toBeUndefined();
   });
 });
 

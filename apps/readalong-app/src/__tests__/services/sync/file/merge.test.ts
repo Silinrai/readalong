@@ -4,7 +4,6 @@ import {
   mergeNotes,
   mergeBookConfig,
   mergeBookMetadata,
-  isRemoteBookMetadataNewer,
   shouldApplyRemoteBookMetadata,
   isRemoteBookMissingLocally,
   resolvePublishedBook,
@@ -487,29 +486,6 @@ describe('shouldApplyRemoteBookMetadata', () => {
         { updatedAt: 1, deletedAt: 1 } as Book,
         { updatedAt: 9 } as Book,
       ),
-    ).toBe(false);
-  });
-});
-
-describe('isRemoteBookMetadataNewer', () => {
-  test('strictly newer remote only', () => {
-    expect(isRemoteBookMetadataNewer({ updatedAt: 1 } as Book, { updatedAt: 2 } as Book)).toBe(
-      true,
-    );
-    expect(isRemoteBookMetadataNewer({ updatedAt: 2 } as Book, { updatedAt: 2 } as Book)).toBe(
-      false,
-    );
-    expect(isRemoteBookMetadataNewer({ updatedAt: 3 } as Book, { updatedAt: 2 } as Book)).toBe(
-      false,
-    );
-  });
-
-  test('tombstone on either side disqualifies', () => {
-    expect(
-      isRemoteBookMetadataNewer({ updatedAt: 1 } as Book, { updatedAt: 9, deletedAt: 9 } as Book),
-    ).toBe(false);
-    expect(
-      isRemoteBookMetadataNewer({ updatedAt: 1, deletedAt: 1 } as Book, { updatedAt: 9 } as Book),
     ).toBe(false);
   });
 });

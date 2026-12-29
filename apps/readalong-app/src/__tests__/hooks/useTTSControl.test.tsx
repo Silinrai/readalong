@@ -60,8 +60,6 @@ let mockProgress = {
 const mockViewSettings = {
   ttsLocation: null as string | null,
   ttsRate: 1,
-  ttsSentenceGap: 0.15,
-  ttsParagraphGap: 0.3,
   ttsHighlightOptions: { style: 'highlight', color: '#ffff00' },
   ttsSkipInlineAnnotations: false,
   ttsMediaMetadata: 'sentence',
@@ -83,6 +81,7 @@ vi.mock('@/store/readerStore', () => {
     getViewSettings: () => mockViewSettings,
     setViewSettings: vi.fn(),
     setTTSEnabled: vi.fn(),
+    setPreviewMode: vi.fn(),
   };
   // Production code uses per-field selectors; mock must apply them.
   const useReaderStore = <R,>(selector?: (s: typeof store) => R) =>
@@ -92,7 +91,7 @@ vi.mock('@/store/readerStore', () => {
 });
 
 const mockSettings = {
-  globalViewSettings: { ttsRate: 1, ttsSentenceGap: 0.15, ttsParagraphGap: 0.3 },
+  globalViewSettings: { ttsRate: 1, ttsVoice: '' },
 };
 const mockSaveSettings = vi.fn();
 vi.mock('@/store/settingsStore', () => {
@@ -484,7 +483,9 @@ describe('useTTSControl changing the voice', () => {
     await act(async () => {
       await hookApi!.handleSetVoice('edge:en-US-GuyNeural', 'en', true);
     });
-    expect(controller.setVoice).toHaveBeenCalledWith('edge:en-US-GuyNeural', 'en');
+    expect(controller.setVoice).toHaveBeenCalledWith('edge:en-US-GuyNeural', 'en', {
+      remember: false,
+    });
     await waitFor(() => expect(controller.start).toHaveBeenCalled());
   });
 
@@ -1028,6 +1029,8 @@ describe('useTTSControl handleHighlightMark cross-section navigation', () => {
 
     expect(mockView.renderer.scrollToAnchor).toHaveBeenCalledTimes(1);
     expect(mockView.goTo).not.toHaveBeenCalled();
+    // Following the voice from a previewed deep link is reading: its position is saved.
+    expect(useReaderStore.getState().setPreviewMode).toHaveBeenCalledWith('book-1', false);
   });
 
   // A sentence laid out across a page break: its mark fires once, on the page it
@@ -1758,7 +1761,7 @@ describe('useTTSControl gap control (handleSetSentenceGap / handleSupportsGapCon
   // Both the player sheet's speed ruler and the RSVP overlay's `tts-set-rate`
   // land here, so deriving the pauses at this one funnel is what keeps them
   // from going stale against the rate they were scaled for (#5750).
-  it('a rate change re-derives and persists both pauses', async () => {
+  it('a rate change re-derives both pauses, and stores neither', async () => {
     const controller = (await startSession()) as unknown as {
       setSentenceGap: ReturnType<typeof vi.fn>;
       setParagraphGap: ReturnType<typeof vi.fn>;
@@ -1771,29 +1774,8 @@ describe('useTTSControl gap control (handleSetSentenceGap / handleSupportsGapCon
 
     expect(controller.setSentenceGap).toHaveBeenCalledWith(0.1);
     expect(controller.setParagraphGap).toHaveBeenCalledWith(0.2);
-    expect(mockViewSettings.ttsSentenceGap).toBe(0.1);
-    expect(mockViewSettings.ttsParagraphGap).toBe(0.2);
-    expect(mockSettings.globalViewSettings.ttsSentenceGap).toBe(0.1);
-    expect(mockSettings.globalViewSettings.ttsParagraphGap).toBe(0.2);
-    expect(mockSaveSettings).toHaveBeenCalled();
-  });
-
-  // The RSVP overlay can set the rate before Read Aloud has ever started, and
-  // it persists ttsRate either way. Skipping the derivation when there is no
-  // controller yet would leave the stored pauses scaled for the old rate, to be
-  // picked up by the next session — the exact staleness this funnel removes.
-  it('derives the pauses even with no session running', async () => {
-    mockViewSettings.ttsSentenceGap = 0.15;
-    mockViewSettings.ttsParagraphGap = 0.3;
-    render(<CaptureHarness />);
-
-    await act(async () => {
-      hookResult!.handleSetRate(1.5);
-      for (let i = 0; i < 10; i++) await Promise.resolve();
-    });
-
-    expect(mockViewSettings.ttsSentenceGap).toBe(0.12);
-    expect(mockViewSettings.ttsParagraphGap).toBe(0.24);
+    // Derived values: stored, one book's speed became every book's pauses.
+    expect(mockSaveSettings).not.toHaveBeenCalled();
   });
 
   it('the tts-set-rate bus re-derives the pauses too', async () => {
@@ -1810,47 +1792,5 @@ describe('useTTSControl gap control (handleSetSentenceGap / handleSupportsGapCon
     expect(mockViewSettings.ttsRate).toBe(1.5);
     expect(controller.setSentenceGap).toHaveBeenCalledWith(0.12);
     expect(controller.setParagraphGap).toHaveBeenCalledWith(0.24);
-  });
-});
-
-describe('useTTSControl quota toast', () => {
-  beforeEach(() => {
-    ttsControllerInstances.length = 0;
-    pendingInitResolvers.length = 0;
-    mockSessionManager.claim.mockClear();
-    mockSessionManager.getSessionByHash.mockReturnValue(null);
-    mockSessionManager.getActiveSession.mockReturnValue(null);
-  });
-
-  afterEach(() => {
-    cleanup();
-  });
-
-  const startSession = async () => {
-    render(<Harness />);
-    await act(async () => {
-      const p = eventDispatcher.dispatch('tts-speak', { bookKey: 'book-1' });
-      for (let i = 0; i < 10; i++) await Promise.resolve();
-      while (pendingInitResolvers.length > 0) pendingInitResolvers.shift()!();
-      await p;
-    });
-    await act(async () => {
-      for (let i = 0; i < 5; i++) await Promise.resolve();
-    });
-  };
-
-  it('shows a toast when the premium TTS quota is exceeded', async () => {
-    await startSession();
-    const controller = ttsControllerInstances[0] as {
-      addEventListener: ReturnType<typeof vi.fn>;
-    };
-    const call = controller.addEventListener.mock.calls.find(
-      (args: unknown[]) => args[0] === 'tts-quota-exceeded',
-    );
-    expect(call).toBeDefined();
-    const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
-    (call![1] as () => void)();
-    expect(dispatchSpy).toHaveBeenCalledWith('toast', expect.objectContaining({ type: 'error' }));
-    dispatchSpy.mockRestore();
   });
 });

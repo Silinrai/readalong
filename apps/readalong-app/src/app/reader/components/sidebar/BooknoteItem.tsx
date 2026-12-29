@@ -8,18 +8,16 @@ import { BookNote, HighlightColor } from '@/types/book';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useReaderStore } from '@/store/readerStore';
-import { useNotebookStore } from '@/store/notebookStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useLongPress } from '@/hooks/useLongPress';
 import { eventDispatcher } from '@/utils/event';
 import { isCfiInLocation } from '@/utils/cfi';
-import { buildAnnotationUrl } from '@/utils/deeplink';
+import { buildAnnotationAppUrl } from '@/utils/deeplink';
 import { buildAnnotationCopyMarkdown } from '@/utils/note';
 import { writeTextToClipboard } from '@/utils/clipboard';
 import { nextBooknoteStamp } from '@/utils/booknoteStamp';
-import { DEFAULT_NOTE_EXPORT_CONFIG } from '@/services/constants';
 import { removeBookNoteOverlays } from '../../utils/annotatorUtil';
 import { parseNoteMarkdown } from '../../utils/noteMarkdown';
 import { useSaveBooknoteNoteText } from '../../hooks/useSaveBooknoteNoteText';
@@ -58,8 +56,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
   const getConfig = useBookDataStore((s) => s.getConfig);
   const saveConfig = useBookDataStore((s) => s.saveConfig);
   const updateBooknotes = useBookDataStore((s) => s.updateBooknotes);
-  const { getView, getViewsById, getViewSettings } = useReaderStore();
-  const { setNotebookEditAnnotation, setNotebookVisible } = useNotebookStore();
+  const { getView, getViewsById } = useReaderStore();
 
   const globalReadSettings = settings.globalReadSettings;
   const customColors = globalReadSettings.customHighlightColors;
@@ -152,16 +149,9 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
     }
   };
 
-  const editNote = (note: BookNote) => {
-    setNotebookVisible(true);
-    setNotebookEditAnnotation(note);
-  };
-
   const buildSourceMarkdown = () => {
     const bookHash = item.bookHash || bookKey.split('-')[0]!;
-    const linkType =
-      getViewSettings(bookKey)?.noteExportConfig?.linkType ?? DEFAULT_NOTE_EXPORT_CONFIG.linkType;
-    const url = buildAnnotationUrl({ bookHash, noteId: item.id, cfi: item.cfi }, linkType);
+    const url = buildAnnotationAppUrl({ bookHash, noteId: item.id, cfi: item.cfi });
     const linkLabel = item.page
       ? _('Page: {{number}}', { number: item.page })
       : _('Open in Readalong');
@@ -262,7 +252,8 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
         onPointerLeave: longPressHandlers.onPointerLeave,
       })}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        // Keys pressed in the row's own buttons and fields are theirs.
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
           handleClickItem(e);
         } else {
           e.stopPropagation();
@@ -393,13 +384,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
 
             {isEditable && (
               <button
-                onClick={
-                  item.type === 'bookmark'
-                    ? editBookmark
-                    : inlineNoteEditing
-                      ? editNoteInline
-                      : editNote.bind(null, item)
-                }
+                onClick={isBookmark ? editBookmark : editNoteInline}
                 className={clsx(
                   'btn btn-ghost btn-xs p-0 text-blue-500 opacity-0 transition duration-(--motion-normal) ease-in-out hover:border-transparent hover:bg-transparent',
                   actionButtonReveal,

@@ -59,6 +59,8 @@ class Job:
     # bought audiobook (audio_path, a folder of its parts) - poc/audiosync.
     kind: str = "voice"
     audio_path: str = ""
+    # sync: every part of the audiobook arrived (None: made before this was kept).
+    audio_complete: bool | None = None
     author: str = ""
     filename: str = ""
     epub_path: str = ""
@@ -75,6 +77,7 @@ class Job:
     first_chapter: int = 1
     chapters_total: int = 0
     chapters_done: int = 0
+    chapters_published: int = 0  # in the audiobook file on disk; survives a rerun
     sentences_total: int = 0
     sentences_done: int = 0
     chars_total: int = 0

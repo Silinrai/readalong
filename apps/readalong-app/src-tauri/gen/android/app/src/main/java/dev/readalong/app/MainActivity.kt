@@ -6,21 +6,14 @@ import android.view.ActionMode
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.webkit.WebView
-import android.net.Uri
 import android.util.Log
 import android.content.Intent
 import android.graphics.Color
 import android.app.ActivityManager
-import android.content.res.Configuration
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.OnBackPressedCallback
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import app.tauri.plugin.JSArray
-import app.tauri.plugin.JSObject
 import dev.readalong.native_bridge.KeyDownInterceptor
 import dev.readalong.native_bridge.NativeBridgePlugin
 import dev.readalong.native_bridge.SelectionMenuSuppressor
@@ -275,13 +268,21 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
             System.loadLibrary("readalonglib")
         }
 
+        private val ONE_SHOT_ACTIONS =
+            setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        // Android hands a recreated or relaunched-from-Recents activity the
+        // intent it first started with. The plugins read it as they load, so a
+        // widget tap or opened file from days ago would run again.
+        val alreadyHandled = savedInstanceState != null ||
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (alreadyHandled && intent.action in ONE_SHOT_ACTIONS) {
+            setIntent(Intent(this, javaClass).setAction(Intent.ACTION_MAIN))
+        }
         super.onCreate(savedInstanceState)
-
-        handleIncomingIntent(intent)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             setTaskDescription(
@@ -342,78 +343,9 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
     }
 
     override fun onNewIntent(intent: Intent) {
+        // After a process death this arrives before the plugins exist; they
+        // read activity.intent when they load.
+        setIntent(intent)
         super.onNewIntent(intent)
-        intent?.let { handleIncomingIntent(it) }
-    }
-
-    private fun handleIncomingIntent(intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_SEND -> {
-                if (intent.type != null) {
-                    // Browsers share article URLs as ACTION_SEND with
-                    // type "text/plain" and the URL in EXTRA_TEXT. File
-                    // shares (epub, pdf, etc.) put a content:// URI in
-                    // EXTRA_STREAM. Try text first; on a miss fall back
-                    // to the file path so the existing behaviour is
-                    // preserved.
-                    if (!handleSharedText(intent)) {
-                        handleSingleFile(intent)
-                    }
-                }
-            }
-            Intent.ACTION_SEND_MULTIPLE -> {
-                if (intent.type != null) {
-                    handleMultipleFiles(intent)
-                }
-            }
-        }
-    }
-
-    /**
-     * Read the first http(s) URL out of `EXTRA_TEXT` and emit it on the
-     * existing `shared-intent` event so the JS layer can clip it through
-     * the same path that handles file shares.
-     *
-     * Returns true when a URL was found and dispatched; false when there
-     * was no usable URL so the caller can try the file-share path.
-     */
-    private fun handleSharedText(intent: Intent): Boolean {
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return false
-        // Browsers usually share just the URL, but some prepend a page
-        // title or a tracker preamble. Pick the first http(s) token.
-        val url = text.split(Regex("\\s+"))
-            .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
-            ?: return false
-        val payload = JSObject().apply {
-            val urls = JSArray()
-            urls.put(url)
-            put("urls", urls)
-        }
-        NativeBridgePlugin.getInstance()?.triggerEvent("shared-intent", payload)
-        return true
-    }
-
-    private fun handleSingleFile(intent: Intent) {
-        val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-        uri?.let { fileUri ->
-            val payload = JSObject().apply {
-                var urls = JSArray()
-                urls.put(fileUri.toString())
-                put("urls", urls)
-            }
-            NativeBridgePlugin.getInstance()?.triggerEvent("shared-intent", payload)
-        }
-    }
-
-    private fun handleMultipleFiles(intent: Intent) {
-        val uris = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-        uris?.let { fileUris ->
-            val payload = JSObject().apply {
-                var urls = JSArray()
-                fileUris.forEach { urls.put(it.toString()) }
-                put("urls", urls)
-            }
-            NativeBridgePlugin.getInstance()?.triggerEvent("shared-intent", payload)
-        }
     }
 }

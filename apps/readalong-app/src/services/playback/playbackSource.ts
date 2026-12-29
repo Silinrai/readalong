@@ -65,6 +65,7 @@ export interface PlaybackSource extends EventTarget {
   backward(byMark?: boolean): Promise<void>;
   /** Moves by audio (chapter-only timing) rather than by sentence. */
   usesAudioTransport?(): boolean;
+  readonly movingOn?: boolean;
   setRate(rate: number): Promise<void>;
   /** Readalong: output volume 0..1 (the sleep timer's fade-out). */
   setVolume?(volume: number): Promise<void>;

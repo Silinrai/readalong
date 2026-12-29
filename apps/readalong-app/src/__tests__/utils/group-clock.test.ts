@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { getBookChangedAt, pickFresherGroup, setBookGroup } from '@/utils/book';
+import { pickFresherGroup, setBookGroup } from '@/utils/book';
 import type { Book } from '@/types/book';
 
 const base: Book = {
@@ -105,12 +105,5 @@ describe('group edits leave Date Read alone (issue #6414)', () => {
     expect(b.groupName).toBeUndefined();
     expect(b.groupUpdatedAt).toBe(500);
     expect(b.updatedAt).toBe(2);
-  });
-
-  it('reports the latest edit on any of the row clocks', () => {
-    expect(getBookChangedAt(book({}))).toBe(2);
-    expect(getBookChangedAt(book({ groupUpdatedAt: 30 }))).toBe(30);
-    expect(getBookChangedAt(book({ metadataUpdatedAt: 40, groupUpdatedAt: null }))).toBe(40);
-    expect(getBookChangedAt(book({ coverUpdatedAt: 50 }))).toBe(50);
   });
 });

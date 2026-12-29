@@ -12,8 +12,28 @@ import {
 import { getReadingScreenInsets, getRecordedScreenInsets } from '@/utils/insets';
 import { isEditingText, shouldHoldPose } from '@/readalong/foldPose';
 
-const readPose = (isIPhoneDuo: boolean): DuoPose =>
-  getDevicePose(isIPhoneDuo, isAndroidDevice(), window.innerWidth, window.innerHeight);
+let lastPose: { pose: DuoPose; width: number } | null = null;
+
+/**
+ * Readalong: the soft keyboard shrinks the window but the screen is still
+ * unfolded; the last pose holds for a height-only resize while a text field has
+ * focus. A fold changes the width and is followed even then.
+ */
+const readPose = (isIPhoneDuo: boolean): DuoPose => {
+  const width = window.innerWidth;
+  const android = isAndroidDevice();
+  if (
+    android &&
+    !isIPhoneDuo &&
+    lastPose &&
+    shouldHoldPose({ editing: isEditingText(), lastWidth: lastPose.width, width })
+  ) {
+    return lastPose.pose;
+  }
+  const pose = getDevicePose(isIPhoneDuo, android, width, window.innerHeight);
+  lastPose = { pose, width };
+  return pose;
+};
 
 /**
  * The width the page lays out in: the viewport inside the side insets the
@@ -57,17 +77,7 @@ export const useDuoPose = (): DuoPose => {
     setPose(readPose(isIPhoneDuo));
     // Readalong: an Android foldable changes pose on fold/unfold too.
     if (!isIPhoneDuo && !isAndroidDevice()) return;
-    // Readalong: the soft keyboard shrinks the window but the screen is still
-    // unfolded; hold the pose for a height-only resize while a text field has
-    // focus. A fold changes the width and is followed even then.
-    let lastWidth = window.innerWidth;
-    const handleResize = () => {
-      const width = window.innerWidth;
-      const hold = !isIPhoneDuo && shouldHoldPose({ editing: isEditingText(), lastWidth, width });
-      lastWidth = width;
-      if (hold) return;
-      setPose(readPose(isIPhoneDuo));
-    };
+    const handleResize = () => setPose(readPose(isIPhoneDuo));
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [isIPhoneDuo]);

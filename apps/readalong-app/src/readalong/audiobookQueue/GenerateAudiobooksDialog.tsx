@@ -38,7 +38,7 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({
 }) => {
   const _ = useTranslation();
   const client = useQueueClient();
-  const { profiles, loadProfiles, submit, act, error } = useAudiobookQueueStore();
+  const { profiles, loadProfiles, submit, act, profilesError } = useAudiobookQueueStore();
   const [profile, setProfile] = useState('');
   const [priority, setPriority] = useState(0);
   const [sending, setSending] = useState(false);
@@ -88,10 +88,14 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({
     }
     audioRef.current?.pause();
     const audio = new Audio(client.profileAudioUrl(id));
-    audio.onended = () => setPlaying('');
+    // Another voice may be playing by the time this one stops or fails.
+    const stopped = () => {
+      if (audioRef.current === audio) setPlaying('');
+    };
+    audio.onended = stopped;
     audioRef.current = audio;
     setPlaying(id);
-    void audio.play().catch(() => setPlaying(''));
+    void audio.play().catch(stopped);
   };
 
   const sendRevoice = async (job: QueueJob) => {
@@ -221,8 +225,8 @@ const GenerateAudiobooksDialog: React.FC<Props> = ({
                   <p className='text-base-content/70 px-4 py-3 text-sm'>
                     {!profilesLoaded
                       ? _('Loading voices from the PC…')
-                      : error
-                        ? `${error} ${_("The book will use the PC's default voice.")}`
+                      : profilesError
+                        ? `${profilesError} ${_("The book will use the PC's default voice.")}`
                         : _("No saved voices on the PC. The book will use the PC's default voice.")}
                   </p>
                 )}

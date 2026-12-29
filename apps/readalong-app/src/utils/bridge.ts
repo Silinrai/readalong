@@ -1,4 +1,4 @@
-import { invoke, Channel } from '@tauri-apps/api/core';
+import { invoke } from '@tauri-apps/api/core';
 import { getOSPlatform } from '@/utils/misc';
 
 /** Android and iOS native paper renderer; only metadata crosses this command. */
@@ -28,22 +28,9 @@ export interface SaveImageToGalleryResponse {
   error?: string;
 }
 
-export interface UseBackgroundAudioRequest {
-  enabled: boolean;
-}
-
 export interface SetSelectionSuppressedRequest {
   target: 'gesture' | 'menu';
   suppressed: boolean;
-}
-
-export interface InstallPackageRequest {
-  path: string;
-}
-
-export interface InstallPackageResponse {
-  success: boolean;
-  error?: string;
 }
 
 export interface SetSystemUIVisibilityRequest {
@@ -132,11 +119,6 @@ interface SelectDirectoryResponse {
   error?: string;
 }
 
-export interface GetStorefrontRegionCodeResponse {
-  regionCode?: string;
-  error?: string;
-}
-
 export async function copyURIToPath(request: CopyURIRequest): Promise<CopyURIResponse> {
   const result = await invoke<CopyURIResponse>('plugin:native-bridge|copy_uri_to_path', {
     payload: request,
@@ -150,23 +132,6 @@ export async function saveImageToGallery(
 ): Promise<SaveImageToGalleryResponse> {
   return await invoke<SaveImageToGalleryResponse>('plugin:native-bridge|save_image_to_gallery', {
     payload: request,
-  });
-}
-
-export async function invokeUseBackgroundAudio(request: UseBackgroundAudioRequest): Promise<void> {
-  await invoke('plugin:native-bridge|use_background_audio', {
-    payload: request,
-  });
-}
-
-/**
- * Acquire or release the Android WifiManager MulticastLock so LocalSend
- * discovery announcements are delivered. Android only; a no-op elsewhere
- * (callers gate on isAndroidApp).
- */
-export async function setMulticastLock(acquire: boolean): Promise<void> {
-  await invoke('plugin:native-bridge|set_multicast_lock', {
-    payload: { acquire },
   });
 }
 
@@ -187,15 +152,6 @@ export async function setSelectionSuppressed(
   await invoke('plugin:native-bridge|set_selection_suppressed', {
     payload: request,
   });
-}
-
-export async function installPackage(
-  request: InstallPackageRequest,
-): Promise<InstallPackageResponse> {
-  const result = await invoke<InstallPackageResponse>('plugin:native-bridge|install_package', {
-    payload: request,
-  });
-  return result;
 }
 
 export async function setSystemUIVisibility(
@@ -325,13 +281,6 @@ export async function showFilePicker(): Promise<void> {
   await invoke('plugin:native-bridge|show_file_picker');
 }
 
-export async function getStorefrontRegionCode(): Promise<GetStorefrontRegionCodeResponse> {
-  const result = await invoke<GetStorefrontRegionCodeResponse>(
-    'plugin:native-bridge|get_storefront_region_code',
-  );
-  return result;
-}
-
 /** Webview region to snapshot, in CSS pixels of the viewport (origin top-left). */
 export interface CaptureWebviewRegionRequest {
   x: number;
@@ -391,45 +340,10 @@ export async function uncoverWebviewRegion(request: { token: number }): Promise<
   await invoke('plugin:native-bridge|uncover_webview_region', { payload: request });
 }
 
-// ── Sync passphrase keychain ────────────────────────────────────────────
-// Tauri-only. Wired into the TauriPassphraseStore (src/libs/crypto/
-// passphrase.ts) so the user's sync passphrase persists across app
-// launches via the OS keychain (macOS Keychain, Windows Credential
-// Manager, Linux libsecret, iOS Keychain, Android EncryptedSharedPrefs).
-
-export interface SetSyncPassphraseRequest {
-  passphrase: string;
-}
-
-export interface SyncPassphraseResponse {
-  success: boolean;
-  error?: string;
-}
-
-export interface GetSyncPassphraseResponse {
-  passphrase?: string;
-  error?: string;
-}
-
+// Tauri-only. Whether the OS keychain backend behind the store below works here.
 export interface SyncKeychainAvailableResponse {
   available: boolean;
   error?: string;
-}
-
-export async function setSyncPassphrase(
-  request: SetSyncPassphraseRequest,
-): Promise<SyncPassphraseResponse> {
-  return invoke<SyncPassphraseResponse>('plugin:native-bridge|set_sync_passphrase', {
-    payload: request,
-  });
-}
-
-export async function getSyncPassphrase(): Promise<GetSyncPassphraseResponse> {
-  return invoke<GetSyncPassphraseResponse>('plugin:native-bridge|get_sync_passphrase');
-}
-
-export async function clearSyncPassphrase(): Promise<SyncPassphraseResponse> {
-  return invoke<SyncPassphraseResponse>('plugin:native-bridge|clear_sync_passphrase');
 }
 
 export async function isSyncKeychainAvailable(): Promise<SyncKeychainAvailableResponse> {
@@ -437,11 +351,10 @@ export async function isSyncKeychainAvailable(): Promise<SyncKeychainAvailableRe
 }
 
 // ── Keyed secure key-value store ─────────────────────────────────────────
-// Tauri-only. A generic, keyed secret store over the same OS keychain backends
-// as the sync passphrase above, so secrets that aren't the single sync
-// passphrase (the Google Drive OAuth token set, and any future cloud
-// provider's refresh token) get the same XSS-free cross-launch persistence
-// without each needing its own native command. Availability is the same probe
+// Tauri-only. A generic, keyed secret store over the OS keychain (macOS Keychain,
+// Windows Credential Manager, Linux libsecret, iOS Keychain, Android
+// EncryptedSharedPrefs), so secrets such as the Google Drive OAuth token set
+// persist across launches out of reach of XSS. Availability is the same probe
 // as `is_sync_keychain_available`.
 
 export interface SetSecureItemRequest {
@@ -495,11 +408,6 @@ export interface BookshelfWidgetBookPayload {
   coverPath: string;
 }
 
-export interface BookshelfWidgetTts {
-  active: boolean;
-  playing: boolean;
-}
-
 /** A group tile: a mosaic of up to 4 member covers (see
  * buildBookshelfWidgetItems in services/widget/bookshelfWidget.ts). */
 export interface BookshelfWidgetGroupPayload {
@@ -522,7 +430,6 @@ export interface UpdateBookshelfWidgetRequest {
   items: BookshelfWidgetItemPayload[];
   sectionTitle: string;
   emptyTitle: string;
-  tts?: BookshelfWidgetTts;
 }
 
 /** `failed` counts tiles whose cover was missing or unusable (0 on iOS/desktop). */
@@ -560,7 +467,6 @@ export interface BookshelfWidgetCatalog {
     showTitles: string;
     showShelfName: string;
     headerSize: string;
-    showTtsBar: string;
     cancel: string;
     save: string;
     /** Opens the app to edit the selected shelf (readalong://widget-edit-shelf/{id}). */
@@ -589,8 +495,6 @@ export interface UpdateReadingWidgetRequest {
   stats: string[];
   headerText: string;
   emptyTitle: string;
-  /** Draws the text and progress bar in black. */
-  tts?: BookshelfWidgetTts;
 }
 
 /** `failed` is 1 when the cover couldn't be written (0 on iOS/desktop). */
@@ -626,7 +530,6 @@ export interface ReadingWidgetCatalog {
     title: string;
     showHeader: string;
     headerSize: string;
-    showTtsBar: string;
     showPercent: string;
     referencePages: string;
     showTimeLeft: string;
@@ -640,60 +543,6 @@ export interface ReadingWidgetCatalog {
 
 export async function setReadingWidgetCatalog(catalog: ReadingWidgetCatalog): Promise<void> {
   await invoke('plugin:native-bridge|set_reading_widget_catalog', { payload: catalog });
-}
-
-// ── Nightly updater (main-app commands, no native-bridge prefix) ─────────
-// `verify_update_signature` gates the custom install flows (portable /
-// AppImage / Android); `install_nightly_update` drives the Tauri updater for
-// the platform keys it natively installs (macOS / Windows-NSIS).
-
-export async function verifyUpdateSignature(
-  path: string,
-  signature: string,
-  pubKey: string,
-): Promise<boolean> {
-  return invoke<boolean>('verify_update_signature', { path, signature, pubKey });
-}
-
-export interface NightlyProgress {
-  event: 'progress' | 'finished';
-  downloaded: number;
-  contentLength: number;
-}
-
-export async function installNightlyUpdate(
-  endpoint: string,
-  onProgress?: (p: NightlyProgress) => void,
-): Promise<void> {
-  const channel = new Channel<NightlyProgress>();
-  if (onProgress) channel.onmessage = onProgress;
-  await invoke<void>('install_nightly_update', { endpoint, channel });
-}
-
-export interface ICloudContainerStatusResponse {
-  available: boolean;
-  documentsPath?: string;
-}
-
-export interface ICloudEnsureDownloadedRequest {
-  path: string;
-  timeoutMs?: number;
-}
-
-export interface ICloudEnsureDownloadedResponse {
-  status: 'ready' | 'notFound' | 'timeout';
-}
-
-export async function getICloudContainerStatus(): Promise<ICloudContainerStatusResponse> {
-  return invoke<ICloudContainerStatusResponse>('plugin:native-bridge|icloud_container_status');
-}
-
-export async function icloudEnsureDownloaded(
-  request: ICloudEnsureDownloadedRequest,
-): Promise<ICloudEnsureDownloadedResponse> {
-  return invoke<ICloudEnsureDownloadedResponse>('plugin:native-bridge|icloud_ensure_downloaded', {
-    payload: request,
-  });
 }
 
 // Handwriting (issue #3673): BOOX raw drawing. Go through
@@ -730,40 +579,6 @@ export type PenEventKind = 'DRAW_MOVE' | 'DRAW_END' | 'ERASE_MOVE' | 'ERASE_END'
 export interface PenStrokeBatch {
   kind: PenEventKind;
   points: { x: number; y: number; pressure: number }[];
-}
-
-export interface OnDeviceLLMStatusResponse {
-  available: boolean;
-  /** deviceNotEligible, appleIntelligenceNotEnabled, modelNotReady or unsupportedOS. */
-  reason?: string;
-  /** Tokens per session, shared by instructions, prompt and reply. */
-  contextSize?: number;
-  /** Base language codes the model supports, e.g. `en`, `zh`. */
-  languages?: string[];
-}
-
-export interface OnDeviceLLMGenerateRequest {
-  requestId: string;
-  instructions: string;
-  prompt: string;
-  temperature?: number;
-  maxTokens?: number;
-}
-
-export async function getOnDeviceLLMStatus(): Promise<OnDeviceLLMStatusResponse> {
-  return invoke<OnDeviceLLMStatusResponse>('plugin:native-bridge|on_device_llm_status');
-}
-
-export async function onDeviceLLMGenerate(
-  request: OnDeviceLLMGenerateRequest,
-): Promise<{ text: string }> {
-  return invoke<{ text: string }>('plugin:native-bridge|on_device_llm_generate', {
-    payload: request,
-  });
-}
-
-export async function cancelOnDeviceLLM(requestId: string): Promise<void> {
-  await invoke('plugin:native-bridge|on_device_llm_cancel', { payload: { requestId } });
 }
 
 export interface GoogleAuthorizeResponse {

@@ -106,15 +106,6 @@ export class QueueClient {
     });
   }
 
-  /** No pairing code needed: is anything there, and is VoiceStudio up? */
-  async health(): Promise<{
-    ok: boolean;
-    voicestudio: boolean;
-    version: string;
-  }> {
-    return this.request('/api/health');
-  }
-
   status(): Promise<QueueStatus> {
     return this.request('/api/status');
   }
@@ -217,15 +208,13 @@ export class QueueClient {
   startSync = (id: string) => this.post<QueueStatus & { job: QueueJob }>(`/api/jobs/${id}/start`);
 
   cancel = (id: string) => this.post<QueueStatus>(`/api/jobs/${id}/cancel`);
-  retry = (id: string, force = false) => this.post<QueueStatus>(`/api/jobs/${id}/retry`, { force });
+  retry = (id: string) => this.post<QueueStatus>(`/api/jobs/${id}/retry`);
   /** Voice a book the PC already has in another voice (nothing re-sent). */
   revoice = (id: string, profile: string, priority = 0) =>
     this.post<QueueStatus & { job: QueueJob; created: boolean }>(`/api/jobs/${id}/revoice`, {
       profile,
       priority,
     });
-  setPriority = (id: string, priority: number) =>
-    this.post<QueueStatus>(`/api/jobs/${id}/priority`, { priority });
   move = (id: string, to: 'top' | 'up' | 'down' | 'bottom') =>
     this.post<QueueStatus>(`/api/jobs/${id}/move`, { to });
   /** Remove a finished job from the list; its audiobook stays on the PC. */
@@ -233,7 +222,6 @@ export class QueueClient {
   pause = () => this.post<QueueStatus>('/api/queue/pause');
   resume = () => this.post<QueueStatus>('/api/queue/resume');
   cancelPending = () => this.post<QueueStatus>('/api/queue/cancel-pending');
-  clearFinished = () => this.post<QueueStatus>('/api/queue/clear-finished');
 
   async updateSettings(changes: Partial<QueueSettings>): Promise<QueueSettings> {
     return (

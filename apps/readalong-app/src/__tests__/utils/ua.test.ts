@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, afterEach } from 'vitest';
-import { parseWebViewInfo, parseWebViewVersion } from '@/utils/ua';
+import { parseWebViewInfo } from '@/utils/ua';
 
 type AppServiceParam = Parameters<typeof parseWebViewInfo>[0];
 
@@ -75,7 +75,6 @@ describe('parseWebViewInfo', () => {
       osPlatform: 'linux',
     } as unknown as AppServiceParam;
     expect(parseWebViewInfo(appService)).toBe('Chromium 151.0.0.0');
-    expect(parseWebViewVersion(appService)).toBe(151);
   });
 
   it('should detect Linux WebView', () => {
@@ -124,30 +123,5 @@ describe('parseWebViewInfo', () => {
     setUserAgent('SomeUnknownBrowser/1.0');
     const result = parseWebViewInfo(null);
     expect(result).toBe('Unknown');
-  });
-});
-
-describe('parseWebViewVersion', () => {
-  it('should extract major version number', () => {
-    setUserAgent(
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    );
-    const result = parseWebViewVersion(null);
-    expect(result).toBe(120);
-  });
-
-  it('should return 0 for unknown browser', () => {
-    setUserAgent('SomeUnknownBrowser/1.0');
-    const result = parseWebViewVersion(null);
-    expect(result).toBe(0);
-  });
-
-  it('should extract version from Android WebView', () => {
-    setUserAgent(
-      'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.230 Mobile Safari/537.36',
-    );
-    const appService = { isAndroidApp: true } as unknown as AppServiceParam;
-    const result = parseWebViewVersion(appService);
-    expect(result).toBe(120);
   });
 });

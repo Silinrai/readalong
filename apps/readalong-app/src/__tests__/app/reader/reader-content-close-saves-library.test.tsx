@@ -4,7 +4,6 @@ import { Profiler } from 'react';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 
 import type { Book, BookConfig } from '@/types/book';
-import type { SystemSettings } from '@/types/settings';
 
 const h = vi.hoisted(() => {
   const appService = {
@@ -118,7 +117,7 @@ describe('ReaderContent window close', () => {
   // handler must not resolve until the library row carries the final
   // progress, or the shelf shows the old percentage on next launch (#6623).
   test('saves the library progress before the window is allowed to close', async () => {
-    render(<ReaderContent settings={{} as SystemSettings} />);
+    render(<ReaderContent />);
     await waitFor(() => expect(h.onCloseWindow).toHaveBeenCalled());
 
     const onClose = h.onCloseWindow.mock.calls.at(-1)![0];
@@ -166,7 +165,7 @@ describe('ReaderContent subscriptions', () => {
     const onRender = vi.fn();
     const { container } = render(
       <Profiler id='reader' onRender={onRender}>
-        <ReaderContent settings={{} as SystemSettings} />
+        <ReaderContent />
       </Profiler>,
     );
     await waitFor(() => expect(container.querySelector('.reader-content')).not.toBeNull());

@@ -8,7 +8,7 @@ import {
   type PluginPayload,
   type PluginSqlValue,
 } from '@/services/plugins/contract';
-import { collectYomitanResourceRefs, normalizeYomitanGlossary } from './content';
+import { collectYomitanResourceRefs, isRecord, normalizeYomitanGlossary } from './content';
 import { openYomitanArchive, type YomitanArchiveHost } from './archive';
 import {
   parseYomitanIndex,
@@ -308,9 +308,6 @@ const gzipJson = async (value: unknown): Promise<Uint8Array<ArrayBuffer>> => {
 
 const tagRows = (tags: YomitanTagTuple[]): PluginSqlValue[][] =>
   tags.map(([name, category, order, notes, score]) => [name, category, order, notes, score]);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const metaRow = (meta: YomitanTermMetaTuple): PluginSqlValue[] => {
   const [expression, mode, payload] = meta;

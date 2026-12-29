@@ -22,11 +22,11 @@
          published its translated catalog (see set_reading_widget_catalog). -->
     <string name="widget_show_header">Show Header</string>
     <string name="widget_reference_pages">Reference Pages</string>
-    <string name="widget_show_tts_bar">Text to Speech</string>
     <string name="widget_header_size">Header Size</string>
     <string name="widget_show_percent">Reading Progress</string>
     <string name="widget_show_time_left">Remaining Time</string>
     <string name="widget_show_page_count">Page Number</string>
     <string name="widget_show_pages_remaining">Remaining Pages</string>
     <string name="widget_text_size">Font Size</string>
+    <string name="share_files_only">Readalong can only open book files, not links or text.</string>
 </resources>

@@ -50,11 +50,15 @@ export const NoteActions: React.FC<{ bookKey: string; item: BookNote; revealClas
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(item.printedPage != null ? String(item.printedPage) : '');
+  const shown = item.printedPage != null ? String(item.printedPage) : '';
+  const [value, setValue] = useState(shown);
 
-  const savePage = async () => {
+  const savePage = async (confirmed: boolean) => {
     const page = parsePrintedPage(value);
     setEditing(false);
+    // Leaving the box as it was saves nothing: an estimate stays one, unless
+    // Enter confirms it.
+    if (value.trim() === shown && !(confirmed && item.printedPageEstimated)) return;
     if (page === undefined) return; // not a number: keep the old one
     const { getConfig, updateBooknotes, saveConfig } = useBookDataStore.getState();
     const notes = getConfig(bookKey)?.booknotes ?? [];
@@ -102,16 +106,19 @@ export const NoteActions: React.FC<{ bookKey: string; item: BookNote; revealClas
           value={value}
           placeholder={_('Page')}
           onChange={(e) => setValue(e.target.value)}
-          onBlur={() => void savePage()}
+          onBlur={() => void savePage(false)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') void savePage();
+            if (e.key === 'Enter') void savePage(true);
             if (e.key === 'Escape') setEditing(false);
           }}
         />
       ) : (
         <button
           type='button'
-          onClick={() => setEditing(true)}
+          onClick={() => {
+            setValue(shown);
+            setEditing(true);
+          }}
           className={buttonClass}
           aria-label={_('Printed Page')}
           title={_('Page in the printed book')}

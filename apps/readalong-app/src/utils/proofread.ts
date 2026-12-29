@@ -17,8 +17,8 @@ const ruleContentKey = (r: ProofreadRule): string => {
 
 /**
  * Backfill a stable, content-derived id when a rule has none (legacy data,
- * hand-edited config, or a foreign sync peer). Without this, mergeProofreadRules
- * keys every id-less rule on the Map's `undefined` slot, so distinct rules
+ * hand-edited config, or a foreign sync peer). Without this, merging
+ * rules by id puts every id-less rule under `undefined`, so distinct rules
  * clobber each other (silent loss). A content-based id also makes the SAME rule
  * authored independently on two devices collapse on merge instead of
  * duplicating. A rule that already has an id is returned untouched: the id is
@@ -26,41 +26,3 @@ const ruleContentKey = (r: ProofreadRule): string => {
  */
 export const ensureRuleId = (rule: ProofreadRule): ProofreadRule =>
   rule.id ? rule : { ...rule, id: `ph-${md5(ruleContentKey(rule))}` };
-
-/**
- * Per-rule merge keyed by `id`, mirroring `mergeNotes` in WebDAVSync /
- * `processNewNote` in useNotesSync. Book- and selection-scope proofread rules
- * ride the book-config sync, so two devices can each edit the same array; a
- * blind whole-array overwrite would lose one side's concurrent edit. Merging by
- * id keeps both, and the `updatedAt`/`deletedAt` last-write-wins decides which
- * copy of a shared id survives. A deletion (tombstone) wins over an older edit
- * so a removed rule is never resurrected by the peer's stale live copy.
- */
-export const mergeProofreadRules = (
-  local: ProofreadRule[],
-  remote: ProofreadRule[],
-): ProofreadRule[] => {
-  const byId = new Map<string, ProofreadRule>();
-  for (const raw of local) {
-    const r = ensureRuleId(raw);
-    byId.set(r.id, r);
-  }
-  for (const raw of remote) {
-    const r = ensureRuleId(raw);
-    const l = byId.get(r.id);
-    if (!l) {
-      byId.set(r.id, r);
-      continue;
-    }
-    const lUpdated = l.updatedAt ?? 0;
-    const rUpdated = r.updatedAt ?? 0;
-    const lDeleted = l.deletedAt ?? 0;
-    const rDeleted = r.deletedAt ?? 0;
-    if (rUpdated > lUpdated || rDeleted > lDeleted) {
-      byId.set(r.id, { ...l, ...r });
-    } else {
-      byId.set(r.id, { ...r, ...l });
-    }
-  }
-  return Array.from(byId.values());
-};

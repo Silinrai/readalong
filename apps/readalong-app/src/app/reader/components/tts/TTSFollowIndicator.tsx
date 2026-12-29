@@ -9,6 +9,8 @@ import { useTranslation } from '@/hooks/useTranslation';
 // unsupported render nothing — we never nag, especially not on fixed-layout.
 // 'paused' keeps the pill visible while TTS is engaged but paused (no layout
 // shift) — it renders like 'following'.
+// 'syncing': the voice is in another section that is still loading. 'decoupled':
+// the reader moved by hand while the voice reads on.
 export type TtsSyncStatus =
   | 'idle'
   | 'following'

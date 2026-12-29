@@ -207,8 +207,16 @@ export class MediaOverlayTTS {
     const pars = [...this.#section.pars].sort((a, b) =>
       a.range.compareBoundaryPoints(Range.END_TO_END, b.range),
     );
+    // The caller may pass a clip's own range. A clip with no text has an empty
+    // one, which the comparisons below would give to the sentence after it.
+    const own = pars.find(
+      (par) =>
+        par.range.compareBoundaryPoints(Range.START_TO_START, range) === 0 &&
+        par.range.compareBoundaryPoints(Range.END_TO_END, range) === 0,
+    );
     // END_TO_START compares this range's START against the argument's END.
     const target =
+      own ??
       pars.find(
         (par) =>
           par.range.compareBoundaryPoints(Range.START_TO_START, range) <= 0 &&

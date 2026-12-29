@@ -60,11 +60,6 @@ async function convertInWorker(input: ConvertInput, timeoutMs: number): Promise<
 /**
  * Convert a document to EPUB off the main thread, falling back to in-thread
  * conversion when Web Workers are unavailable or the worker fails.
- *
- * `kind: 'page'` is the exception — its asset bundler uses the
- * native browser-session fetch to bypass CORS, and that binding lives on
- * `window.__TAURI_INTERNALS__` which a Web Worker can't reach. So page
- * clips always run on the main thread.
  */
 export async function convertToEpubWithWorker(
   input: ConvertInput,
@@ -79,28 +74,4 @@ export async function convertToEpubWithWorker(
     console.warn('Conversion worker failed, falling back to main thread:', error);
     return convertToEpub(input);
   }
-}
-
-const CONVERTIBLE_EXT: Record<string, 'docx' | 'rtf' | 'html' | 'txt'> = {
-  docx: 'docx',
-  rtf: 'rtf',
-  html: 'html',
-  htm: 'html',
-  txt: 'txt',
-};
-
-/**
- * If a file is a document Readalong can't read natively, convert it to EPUB;
- * otherwise return it unchanged. Shared by the `/send` page and the inbox
- * drainer so both channels convert identically.
- */
-export async function convertFileIfNeeded(file: File): Promise<File> {
-  const ext = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '';
-  const kind = CONVERTIBLE_EXT[ext];
-  if (!kind) return file;
-  if (kind === 'txt') {
-    return (await convertToEpubWithWorker({ kind: 'txt', file })).file;
-  }
-  const bytes = await file.arrayBuffer();
-  return (await convertToEpubWithWorker({ kind, bytes, fileName: file.name })).file;
 }

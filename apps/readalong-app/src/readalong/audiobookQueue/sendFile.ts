@@ -21,10 +21,13 @@ export interface PickedFile {
     headers: Record<string, string>,
     onProgress?: (sent: number, total: number) => void,
     onStage?: (stage: 'copying' | 'sending') => void,
+    signal?: AbortSignal,
   ) => Promise<string>;
 }
 
 const CACHE_DIR = 'readalong-sync-upload';
+/** Copies in there that are being made or sent now. */
+let copies = 0;
 
 /** The PC's error text out of a failed native upload ("HttpErrorCode(409, {...})"). */
 export const uploadErrorMessage = (e: unknown): string => {
@@ -43,7 +46,7 @@ export const uploadErrorMessage = (e: unknown): string => {
 
 const webSend =
   (file: File): PickedFile['send'] =>
-  (url, headers, onProgress) =>
+  (url, headers, onProgress, _onStage, signal) =>
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', url);
@@ -56,23 +59,27 @@ const webSend =
               new QueueError(uploadErrorMessage(xhr.responseText) || `${xhr.status}`, xhr.status),
             );
       xhr.onerror = () => reject(new QueueError("Can't reach the PC"));
+      xhr.onabort = () => reject(new QueueError('Upload cancelled'));
+      signal?.addEventListener('abort', () => xhr.abort());
       xhr.send(file);
     });
 
 const nativeSend =
   (path: string, name: string, appService: AppService): PickedFile['send'] =>
-  async (url, headers, onProgress, onStage) => {
+  async (url, headers, onProgress, onStage, signal) => {
     let temp: string | null = null;
     let filePath = path;
     try {
       if (appService.isMobileApp) {
         onStage?.('copying');
         const safe = name.replace(/[^\w.\- ]+/g, '_').slice(-80);
+        copies += 1;
         temp = `${CACHE_DIR}/${Date.now()}-${safe}`;
         await appService.createDir(CACHE_DIR, 'Cache', true);
         await appService.copyFile(path, 'None', temp, 'Cache');
         filePath = await appService.resolveFilePath(temp, 'Cache');
       }
+      if (signal?.aborted) throw new QueueError('Upload cancelled');
       onStage?.('sending');
       return await tauriUpload(
         url,
@@ -80,13 +87,24 @@ const nativeSend =
         'POST',
         (p) => onProgress?.(p.progress, p.total),
         new Map(Object.entries(headers)),
+        signal,
       );
     } catch (e) {
       throw e instanceof QueueError ? e : new QueueError(uploadErrorMessage(e));
     } finally {
-      if (temp) await appService.deleteFile(temp, 'Cache').catch(() => {});
+      if (temp) {
+        await appService.deleteFile(temp, 'Cache').catch(() => {});
+        copies -= 1;
+      }
     }
   };
+
+/** Remove copies left by an app that was closed while sending (up to a whole
+ *  audiobook each). Skipped while this app is sending one. */
+export const removeLeftoverCopies = async (appService: AppService) => {
+  if (!appService.isMobileApp || copies > 0) return;
+  await appService.deleteDir(CACHE_DIR, 'Cache', true).catch(() => {});
+};
 
 /** A picked file, ready to send; null if it can't be read. */
 export const pickedFile = (
@@ -113,6 +131,7 @@ export const asSendFile =
     file: PickedFile,
     onProgress?: (sent: number, total: number) => void,
     onStage?: (stage: 'copying' | 'sending') => void,
+    signal?: AbortSignal,
   ): SendFile =>
   (url, headers) =>
-    file.send(url, headers, onProgress, onStage);
+    file.send(url, headers, onProgress, onStage, signal);

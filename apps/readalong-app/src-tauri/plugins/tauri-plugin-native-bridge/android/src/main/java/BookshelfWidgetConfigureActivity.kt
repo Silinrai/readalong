@@ -130,11 +130,6 @@ class BookshelfWidgetConfigureActivity : Activity() {
             isChecked = current.showTitles
         }
         content.addView(showTitles)
-        val showTtsBar = MaterialCheckBox(dialogContext).apply {
-            text = label("showTtsBar", R.string.widget_show_tts_bar)
-            isChecked = current.showTtsBar
-        }
-        content.addView(showTtsBar)
 
         fun currentSettings() = BookshelfWidgetInstanceSettings(
             shelfId = selectedShelfId,
@@ -142,7 +137,6 @@ class BookshelfWidgetConfigureActivity : Activity() {
             gridColumns = columns[0],
             showTitles = showTitles.isChecked,
             showShelfName = showShelfName.isChecked,
-            showTtsBar = showTtsBar.isChecked,
             headerSize = headerSize[0],
         )
         // Saves the current picks, then opens the shelf in the app's editor.

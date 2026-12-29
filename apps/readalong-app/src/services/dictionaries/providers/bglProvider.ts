@@ -10,6 +10,7 @@ import { liftDarkTextColors } from '@/utils/style';
 import type { DictionaryProvider, ImportedDictionary } from '../types';
 import type { DictionaryFileOpener } from './starDictProvider';
 import { BglReader } from '../bglReader';
+import { createLazyReader } from './lazyReader';
 
 export interface CreateBglProviderArgs {
   dict: ImportedDictionary;
@@ -23,31 +24,15 @@ export const createBglProvider = ({
   fs,
   label,
 }: CreateBglProviderArgs): DictionaryProvider => {
-  let reader: BglReader | null = null;
-  let initPromise: Promise<BglReader> | null = null;
-  let initError: Error | null = null;
-
-  const initOnce = async (): Promise<BglReader> => {
-    if (reader) return reader;
-    if (initError) throw initError;
-    if (!initPromise) {
-      initPromise = (async () => {
-        if (!dict.files.bgl) {
-          throw new Error('Babylon bundle is missing the .bgl file');
-        }
-        const bglFile = await fs.openFile(`${dict.bundleDir}/${dict.files.bgl}`, 'Dictionaries');
-        const r = new BglReader();
-        await r.load({ bgl: bglFile });
-        reader = r;
-        return r;
-      })().catch((err) => {
-        initError = err instanceof Error ? err : new Error(String(err));
-        initPromise = null;
-        throw initError;
-      });
+  const initOnce = createLazyReader(async () => {
+    if (!dict.files.bgl) {
+      throw new Error('Babylon bundle is missing the .bgl file');
     }
-    return initPromise;
-  };
+    const bglFile = await fs.openFile(`${dict.bundleDir}/${dict.files.bgl}`, 'Dictionaries');
+    const r = new BglReader();
+    await r.load({ bgl: bglFile });
+    return r;
+  });
 
   return {
     id: dict.id,

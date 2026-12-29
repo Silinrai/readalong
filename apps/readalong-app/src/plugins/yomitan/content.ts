@@ -9,7 +9,7 @@ interface NormalizeState {
   currentHeadword?: string;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const optionalString = (value: unknown, field: string): string | undefined => {

@@ -58,9 +58,17 @@ export const useLibraryFileSync = () => {
     debouncedSync();
   }, [library, customFonts, libraryLoaded, hasBackends, debouncedSync]);
 
-  // Pull to refresh and Settings run a pass now (a no-op without Drive).
+  // Pull to refresh and the menu run a pass now (a no-op without Drive).
+  // Resolves false when Drive could not be synced.
   const syncNow = useCallback(async () => {
-    if (hasBackends) await runFileLibrarySyncPass(envConfig, _);
+    if (!hasBackends) return true;
+    let ok = true;
+    const result = await runFileLibrarySyncPass(envConfig, _, {
+      onError: () => {
+        ok = false;
+      },
+    });
+    return ok && !result?.failures && !result?.indexPushFailed;
   }, [hasBackends, envConfig, _]);
   return { syncNow };
 };

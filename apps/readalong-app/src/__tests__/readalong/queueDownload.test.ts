@@ -131,7 +131,7 @@ describe('a download is checked before it is imported', () => {
       downloadUrl: () => '',
     };
     await expect(
-      fetchQueueBook(client, { id: 'j', title: 'T' }, null, async () => ({})),
+      fetchQueueBook(client, { id: 'j', title: 'T' }, '', null, async () => ({})),
     ).rejects.toThrow("isn't an audiobook EPUB");
   });
 
@@ -140,9 +140,10 @@ describe('a download is checked before it is imported', () => {
       download: async () => epubBytes(200).buffer as ArrayBuffer,
       downloadUrl: () => '',
     };
-    const { selected } = await fetchQueueBook(
+    const selected = await fetchQueueBook(
       client,
       { id: 'j', title: 'T' },
+      '',
       null,
       async () => ({}),
     );
@@ -158,7 +159,7 @@ describe('a download is checked before it is imported', () => {
     };
     const client = { download: async () => new ArrayBuffer(0), downloadUrl: () => 'u' };
     await expect(
-      fetchQueueBook(client, { id: 'j', title: 'T' }, native, async () => ({
+      fetchQueueBook(client, { id: 'j', title: 'T' }, 'q/j.epub', native, async () => ({
         'content-type': 'application/json',
       })),
     ).rejects.toThrow("isn't an audiobook EPUB");

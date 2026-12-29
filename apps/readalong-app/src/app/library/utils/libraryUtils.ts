@@ -145,17 +145,6 @@ export const findGroupById = (
 };
 
 /**
- * Get the display name for a group, useful for breadcrumbs.
- */
-export const getGroupDisplayName = (
-  items: (Book | BooksGroup)[],
-  groupId: string,
-): string | undefined => {
-  const group = findGroupById(items, groupId);
-  return group?.displayName || group?.name;
-};
-
-/**
  * Expand a list of selection ids (book hashes or group ids from the rendered
  * bookshelf) into the unique book hashes those ids represent.
  *
@@ -1226,96 +1215,6 @@ export type BookContextMenuItemId =
 export const withReadingStatus = (book: Book, status: ReadingStatus | undefined): Book => {
   const now = Date.now();
   return { ...book, readingStatus: status, readingStatusUpdatedAt: now, updatedAt: now };
-};
-
-type ReadingStatusFields = Pick<Book, 'readingStatus' | 'readingStatusUpdatedAt'>;
-
-/**
- * Field-level last-writer-wins for reading status: return whichever side's
- * status was set more recently (ties → `a`). Missing timestamp = epoch 0.
- * The book row's `updatedAt` is dominated by page-turn progress, so status
- * must be resolved by its own timestamp or progress would clobber it.
- */
-export const pickFresherReadingStatus = (
-  a: ReadingStatusFields,
-  b: ReadingStatusFields,
-): ReadingStatusFields => {
-  const at = (x: ReadingStatusFields) => x.readingStatusUpdatedAt ?? 0;
-  const winner = at(a) >= at(b) ? a : b;
-  return {
-    readingStatus: winner.readingStatus,
-    readingStatusUpdatedAt: winner.readingStatusUpdatedAt,
-  };
-};
-
-type CoverFields = Pick<Book, 'coverHash' | 'coverUpdatedAt'>;
-type CoverSyncFields = Pick<
-  Book,
-  'coverHash' | 'coverUpdatedAt' | 'coverDownloadedAt' | 'deletedAt' | 'uploadedAt'
->;
-
-const coverMs = (t?: number | null) => t ?? 0;
-
-/**
- * Decide whether a peer should (re)download a book's cover from the cloud
- * (issue #4544). True when the synced book is in the cloud AND either:
- *  - this device has never fetched the cover (first download), or
- *  - a newer cover edit exists (synced `coverUpdatedAt` strictly newer) whose
- *    content hash differs from the local one.
- *
- * Gating on `coverUpdatedAt` (not just the hash) prevents two failure modes:
- *  - churn: once a device adopts the synced `coverUpdatedAt` after downloading,
- *    the comparison stops firing on every subsequent sync;
- *  - the unpushed-local-edit race: a device that just edited its cover (newer
- *    local `coverUpdatedAt`) is not made to overwrite it with the stale cloud
- *    copy before its own push lands.
- */
-export const needsCoverRefresh = (local: CoverSyncFields, synced: CoverSyncFields): boolean => {
-  if (synced.deletedAt || !synced.uploadedAt) return false;
-  if (!local.coverDownloadedAt) return true; // first download
-  if (!synced.coverHash) return false; // nothing to compare (legacy book)
-  if (coverMs(synced.coverUpdatedAt) <= coverMs(local.coverUpdatedAt)) return false;
-  return synced.coverHash !== local.coverHash;
-};
-
-/**
- * Field-level last-writer-wins for the cover, by `coverUpdatedAt` (ties →
- * `local`, which already holds the file). Mirrors {@link pickFresherReadingStatus}:
- * the row's `updatedAt` is dominated by page-turn progress, so the cover must be
- * resolved by its own timestamp or progress would clobber a cover edit.
- */
-export const pickFresherCover = (local: CoverFields, synced: CoverFields): CoverFields =>
-  coverMs(synced.coverUpdatedAt) > coverMs(local.coverUpdatedAt)
-    ? { coverHash: synced.coverHash, coverUpdatedAt: synced.coverUpdatedAt }
-    : { coverHash: local.coverHash, coverUpdatedAt: local.coverUpdatedAt };
-
-type MetadataFields = Pick<Book, 'title' | 'author' | 'tags' | 'metadata' | 'metadataUpdatedAt'>;
-
-/**
- * Field-level last-writer-wins for the metadata group (title, author, tags,
- * metadata), by `metadataUpdatedAt` (issue #5438). Mirrors
- * {@link pickFresherReadingStatus} / {@link pickFresherCover}: the row's
- * `updatedAt` is dominated by page-turn progress, so a metadata edit must be
- * resolved by its own timestamp or reading the book on another device would
- * clobber it. Returns null when neither side's stamp is strictly fresher —
- * notably the unstamped legacy case — so the caller keeps the row-level
- * winner's fields (legacy behavior) instead of grafting.
- */
-export const pickFresherMetadata = (
-  local: MetadataFields,
-  synced: MetadataFields,
-): MetadataFields | null => {
-  const localMs = local.metadataUpdatedAt ?? 0;
-  const syncedMs = synced.metadataUpdatedAt ?? 0;
-  if (localMs === syncedMs) return null;
-  const winner = localMs > syncedMs ? local : synced;
-  return {
-    title: winner.title,
-    author: winner.author,
-    tags: winner.tags,
-    metadata: winner.metadata,
-    metadataUpdatedAt: winner.metadataUpdatedAt,
-  };
 };
 
 /**

@@ -60,7 +60,6 @@ describe('renderQuoteCard (browser)', () => {
         fontFamily: QUOTE_CARD_FONTS.serif,
         shape: 'portrait',
         showBookInfo: true,
-        showQr: false,
       });
       expect(truncated).toBe(false);
       expect(canvas.width).toBe(QUOTE_CARD_SIZES.portrait.width);
@@ -76,7 +75,6 @@ describe('renderQuoteCard (browser)', () => {
       fontFamily: QUOTE_CARD_FONTS.sans,
       shape: 'fit' as const,
       showBookInfo: true,
-      showQr: false,
     };
     const withCover = document.createElement('canvas');
     await renderQuoteCard(withCover, { ...content, coverUrl: redCover() }, style);
@@ -88,33 +86,6 @@ describe('renderQuoteCard (browser)', () => {
     expect(broken.width).toBe(QUOTE_CARD_SIZES.fit.width);
   });
 
-  test('paints the QR code in the card colors when asked', async () => {
-    const style = {
-      layout: 'classic' as const,
-      colors: QUOTE_CARD_COLORS.night,
-      fontFamily: QUOTE_CARD_FONTS.serif,
-      shape: 'fit' as const,
-      showBookInfo: true,
-    };
-    const qrUrl = 'https://web.readalong.invalid/o/book/abc/annotation/def?cfi=epubcfi(%2F6%2F4)';
-    // Night's foreground is #e9dfc8; nothing on the card is pure white or black.
-    const count = (data: Uint8ClampedArray, [r, g, b]: number[]) => {
-      let n = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i] === r && data[i + 1] === g && data[i + 2] === b) n++;
-      }
-      return n;
-    };
-    const off = document.createElement('canvas');
-    await renderQuoteCard(off, { ...content, qrUrl }, { ...style, showQr: false });
-    const on = document.createElement('canvas');
-    await renderQuoteCard(on, { ...content, qrUrl }, { ...style, showQr: true });
-    const fg = [0xe9, 0xdf, 0xc8];
-    expect(count(pixels(on), fg) - count(pixels(off), fg)).toBeGreaterThan(3000);
-    expect(count(pixels(on), [0, 0, 0])).toBe(0);
-    expect(count(pixels(on), [255, 255, 255])).toBe(0);
-  });
-
   test('exports a PNG blob', async () => {
     const canvas = document.createElement('canvas');
     await renderQuoteCard(canvas, content, {
@@ -123,7 +94,6 @@ describe('renderQuoteCard (browser)', () => {
       fontFamily: QUOTE_CARD_FONTS.serif,
       shape: 'square',
       showBookInfo: false,
-      showQr: false,
     });
     const blob = await quoteCardToPng(canvas);
     expect(blob.type).toBe('image/png');

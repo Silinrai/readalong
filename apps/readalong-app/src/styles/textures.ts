@@ -7,7 +7,6 @@ export interface BackgroundTexture {
   name: string;
   path?: string;
   url?: string;
-  animated?: boolean;
 
   /**
    * Cross-device content hash. Set on imports new enough to participate
@@ -76,6 +75,19 @@ export const PREDEFINED_TEXTURES: BackgroundTexture[] = [
     loaded: true,
   },
 ];
+
+/**
+ * Readalong: the texture a page shows: the night texture while the page is dark
+ * and one is set ('same' or unset: the day texture there too), else the day's.
+ */
+export function getPageTexture(
+  viewSettings: { backgroundTextureId?: string; backgroundTextureIdDark?: string },
+  isDarkMode: boolean,
+): { id: string; isNight: boolean } {
+  const night = viewSettings.backgroundTextureIdDark;
+  const isNight = isDarkMode && !!night && night !== 'same';
+  return { id: (isNight ? night : viewSettings.backgroundTextureId) || 'none', isNight };
+}
 
 export function getTextureName(path: string): string {
   const fileName = getFilename(path);

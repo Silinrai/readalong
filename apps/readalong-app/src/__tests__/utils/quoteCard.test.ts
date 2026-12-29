@@ -4,10 +4,8 @@ import {
   ellipsize,
   fitTextBlock,
   getTextDirection,
-  splitParagraphs,
   splitRuns,
   wrapRuns,
-  wrapText,
   type MeasureText,
   type QuoteCardRun,
 } from '@/utils/quoteCard';
@@ -28,45 +26,12 @@ const ACTS_8_30_31 =
   '31 And he said, How can I, except some man should guide me? And he desired Philip ' +
   'that he would come up and sit with him.';
 
-describe('splitParagraphs', () => {
-  test('keeps verse breaks and collapses inner whitespace', () => {
-    expect(splitParagraphs(`  ${ACTS_8_30_31.replace('him,', 'him,\t  ')}\n\n `)).toEqual([
-      expect.stringMatching(/^30 And Philip ran thither to him, and heard/),
-      expect.stringMatching(/^31 And he said/),
-    ]);
-  });
-});
-
 describe('getTextDirection', () => {
   test('detects RTL from the first strong character', () => {
     expect(getTextDirection('"שָׁלוֹם" world')).toBe('rtl');
     expect(getTextDirection('123 مرحبا')).toBe('rtl');
     expect(getTextDirection('“Hello” مرحبا')).toBe('ltr');
     expect(getTextDirection('读书')).toBe('ltr');
-  });
-});
-
-describe('wrapText', () => {
-  test('wraps Latin text at spaces without exceeding the width', () => {
-    const lines = wrapText('Understandest thou what thou readalong?', font(10), 70, measure);
-    expect(lines).toEqual(['Understandest', 'thou what thou', 'readalong?']);
-  });
-
-  test('wraps CJK text between characters', () => {
-    const lines = wrapText('读书使人充实讨论使人机智', font(10), 25, measure);
-    expect(lines).toEqual(['读书使人充', '实讨论使人', '机智']);
-  });
-
-  test('never starts a line with closing punctuation', () => {
-    const lines = wrapText('读书使人充，实讨论', font(10), 25, measure);
-    expect(lines[0]).toBe('读书使人充，');
-    expect(lines[1]).toBe('实讨论');
-  });
-
-  test('splits a word longer than the line', () => {
-    const lines = wrapText('a supercalifragilistic word', font(10), 40, measure);
-    expect(lines.every((l) => measure(l, font(10)) <= 40)).toBe(true);
-    expect(lines.join('').replace(/\s/g, '')).toBe('asupercalifragilisticword');
   });
 });
 

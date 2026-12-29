@@ -97,14 +97,13 @@ describe('QuoteCardDialog (#5830)', () => {
   test('renders the preview with the default style and re-renders on changes', async () => {
     await open();
     expect(h.renderQuoteCard).toHaveBeenCalled();
-    expect(h.renderQuoteCard.mock.calls.at(-1)![1]).toEqual({ ...content, brand: 'via Readalong' });
+    expect(h.renderQuoteCard.mock.calls.at(-1)![1]).toEqual(content);
     expect(lastStyle()).toEqual({
       layout: 'classic',
       colors: QUOTE_CARD_COLORS.paper,
       fontFamily: fontFamilies.serif,
       shape: 'fit',
       showBookInfo: true,
-      showQr: true,
     });
 
     await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Page' })));
@@ -118,21 +117,7 @@ describe('QuoteCardDialog (#5830)', () => {
       fontFamily: fontFamilies.sans,
       shape: 'wide',
       showBookInfo: false,
-      showQr: true,
     });
-  });
-
-  test('offers a QR code, on by default, only when the passage has a link', async () => {
-    await open();
-    expect(screen.queryByRole('checkbox', { name: /QR Code/ })).toBeNull();
-    cleanup();
-    await open('serif', {
-      ...content,
-      qrUrl: 'https://web.readalong.invalid/o/book/abc/annotation/def',
-    });
-    expect(lastStyle().showQr).toBe(true);
-    await act(async () => fireEvent.click(screen.getByRole('checkbox', { name: /QR Code/ })));
-    expect(lastStyle().showQr).toBe(false);
   });
 
   test("starts with the reader's default font", async () => {

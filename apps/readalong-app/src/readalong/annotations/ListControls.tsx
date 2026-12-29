@@ -82,10 +82,15 @@ const ListControls: React.FC<Props> = ({
             type='button'
             className='btn btn-ghost btn-sm min-h-9 justify-start'
             onClick={async () => {
-              const note = await bookmarkCurrentChapter(envConfig, bookKey);
+              const result = await bookmarkCurrentChapter(envConfig, bookKey);
+              const messages = {
+                added: _('Chapter bookmarked'),
+                exists: _('This chapter is already bookmarked'),
+                'not-ready': _('The page is still loading. Try again in a moment.'),
+              };
               eventDispatcher.dispatch('toast', {
                 type: 'info',
-                message: note ? _('Chapter bookmarked') : _('This chapter is already bookmarked'),
+                message: messages[result],
                 timeout: 2500,
               });
             }}

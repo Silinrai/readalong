@@ -293,9 +293,16 @@ def sync_files(st: dict, epub: Path, audio: Path, work: Path, dest_dir: Path, lo
 
     progress(fraction 0-1, note) as it goes; should_stop() ends it (SyncStopped)."""
     progress = progress or (lambda f, note: None)
+
+    def checkpoint():
+        if should_stop and should_stop():
+            raise SyncStopped()
+
     book = Epub(str(epub))
     work.mkdir(parents=True, exist_ok=True)
     pieces, total = timeline(st["ffmpeg"], audio)
+    if not pieces:
+        raise RuntimeError("there is no audio to match: the audiobook never arrived")
     log(f"Audio: {total / 3600:.1f} h in {len(pieces)} pieces. Transcribing (resumes if stopped)...")
     progress(0.0, "Listening to the narration")
     raw = transcribe(st, pieces, work, log,
@@ -310,7 +317,7 @@ def sync_files(st: dict, epub: Path, audio: Path, work: Path, dest_dir: Path, lo
     for ch in book.chapters():
         docs, last_id, blocks = [], 0, 0
         for item in ch.items:
-            w = wrap_chapter(book.read(item.path), lang=book.language, start=last_id, block_offset=blocks)
+            w = wrap_chapter(book.read(item.path), start=last_id, block_offset=blocks)
             last_id, blocks = w.last_id, blocks + w.blocks
             docs.append((item, w.xhtml, w.sentences))
         chapters.append((ch, docs))
@@ -344,6 +351,7 @@ def sync_files(st: dict, epub: Path, audio: Path, work: Path, dest_dir: Path, lo
     # as an "extra" clip that highlights nothing.
     bounds = [0.0] + [s[0] for s in spans[1:]] + [total]
     for n, (ci, ch, docs, idx, hit) in enumerate(chapter_rows):
+        checkpoint()
         c0, c1 = bounds[n], bounds[n + 1]
         t0 = max(c0, spans[n][0])
         t1 = min(max(spans[n][1], t0), c1)
@@ -355,7 +363,7 @@ def sync_files(st: dict, epub: Path, audio: Path, work: Path, dest_dir: Path, lo
         s_local[0] = text_lo
         for j in range(1, len(s_local)):              # never go backwards
             s_local[j] = min(max(s_local[j], s_local[j - 1]), text_hi)
-        stem = f"ch{ch.key:02d}"
+        stem = ch.stem
         mp3, span_file = out_dir / f"{stem}.mp3", out_dir / f"{stem}.span.json"
         span = [round(c0, 3), round(c1, 3), st["mp3_kbps"]]
         if not (mp3.exists() and span_file.exists() and json.loads(span_file.read_text()) == span):
@@ -410,6 +418,7 @@ def sync_files(st: dict, epub: Path, audio: Path, work: Path, dest_dir: Path, lo
 
     if not narrations:
         raise RuntimeError("no chapter of the book matched the audio - is it the right audiobook?")
+    checkpoint()
     name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|]+', " ", book.title)).strip() or epub.stem
     dest_dir.mkdir(parents=True, exist_ok=True)
     final = dest_dir / f"{name} (synced).epub"
@@ -470,14 +479,38 @@ def run():
         deliver(st, final, log)
 
 
-def deliver(st: dict, final: Path, log) -> None:
-    """Copy a finished book to each [sync] deliver folder (Drive, the app's inbox)."""
+def _identity(epub: Path):
+    book = Epub(str(epub))
+    try:
+        ids = sorted((e.text or "").strip() for e in book.opf.iter(f"{{{DC_NS}}}identifier"))
+        return ids, [book.manifest[i].path for i in book.spine if i in book.manifest]
+    finally:
+        book.zip.close()
+
+
+def _other_book(there: Path, final: Path) -> bool:
+    """True if ``there`` is another book that happens to have the same title."""
+    try:
+        return there.exists() and _identity(there) != _identity(final)
+    except Exception:  # unreadable: replace it, as with a new copy of the same book
+        return False
+
+
+def deliver(st: dict, final: Path, log) -> list[str]:
+    """Copy a finished book to each [sync] deliver folder (Drive, the app's
+    inbox). Returns the folders it couldn't be copied to."""
+    missed = []
     for dest in st["deliver"]:
         try:
             dest.mkdir(parents=True, exist_ok=True)
-            tmp = dest / (final.name + ".part")
+            target, n = dest / final.name, 2
+            while _other_book(target, final):
+                target, n = dest / f"{final.stem.removesuffix(' (synced)')} ({n}) (synced).epub", n + 1
+            tmp = target.with_name(target.name + ".part")
             shutil.copy2(final, tmp)
-            tmp.replace(dest / final.name)
+            tmp.replace(target)
             log(f"Copied to {dest}")
         except OSError as e:
             log(f"!! Could not copy to {dest}: {e} (the book is still at {final.parent})")
+            missed.append(str(dest))
+    return missed

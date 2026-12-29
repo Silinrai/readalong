@@ -9,10 +9,8 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useParallelViewStore } from '@/store/parallelViewStore';
-import { isWebAppPlatform } from '@/services/environment';
 import { eventDispatcher } from '@/utils/event';
 import { canPairAudiobook } from '@/utils/audiobook';
-import { DOWNLOAD_READALONG_URL } from '@/services/constants';
 import { saveViewSettings } from '@/helpers/settings';
 import { setProofreadRulesVisibility } from '@/app/reader/components/ProofreadRules';
 import { setAboutDialogVisible } from '@/components/AboutWindow';
@@ -34,6 +32,8 @@ const BookMenu: React.FC<BookMenuProps> = ({ menuClassName, setIsDropdownOpen })
   const { sideBarBookKey } = useSidebarStore();
   const getConfig = useBookDataStore((s) => s.getConfig);
   const { parallelViews, setParallel, unsetParallel } = useParallelViewStore();
+  // Any other group is left over from books closed since.
+  const inParallelSync = parallelViews.some((group) => bookKeys.some((key) => group.has(key)));
   const viewSettings = getViewSettings(sideBarBookKey!);
   const bookData = useBookData(sideBarBookKey);
   const bookConfig = useBookConfig(sideBarBookKey);
@@ -63,10 +63,6 @@ const BookMenu: React.FC<BookMenuProps> = ({ menuClassName, setIsDropdownOpen })
   };
   const showAboutReadalong = () => {
     setAboutDialogVisible(true);
-    setIsDropdownOpen?.(false);
-  };
-  const downloadReadalong = () => {
-    window.open(DOWNLOAD_READALONG_URL, '_blank');
     setIsDropdownOpen?.(false);
   };
   const handleExportAnnotations = () => {
@@ -138,13 +134,12 @@ const BookMenu: React.FC<BookMenuProps> = ({ menuClassName, setIsDropdownOpen })
       <MenuItem
         label={_('Parallel Read')}
         buttonClass={bookKeys.length > 1 ? 'lg:tooltip lg:tooltip-bottom' : ''}
-        tooltip={parallelViews.length > 0 ? _('Disable') : _('Enable')}
-        Icon={parallelViews.length > 0 && bookKeys.length > 1 ? MdCheck : undefined}
+        tooltip={inParallelSync ? _('Disable') : _('Enable')}
+        Icon={inParallelSync && bookKeys.length > 1 ? MdCheck : undefined}
       >
         <ul className='max-h-60 overflow-y-auto'>
           {getVisibleLibrary()
             .filter((book) => !!book.downloadedAt)
-            .slice(0, 20)
             .map((book) => (
               <MenuItem
                 key={book.hash}
@@ -152,6 +147,7 @@ const BookMenu: React.FC<BookMenuProps> = ({ menuClassName, setIsDropdownOpen })
                   <img
                     src={book.coverImageUrl!}
                     alt={book.title}
+                    loading='lazy'
                     width={56}
                     height={80}
                     className='aspect-auto max-h-8 max-w-4 rounded-xs shadow-md'
@@ -168,7 +164,7 @@ const BookMenu: React.FC<BookMenuProps> = ({ menuClassName, setIsDropdownOpen })
         </ul>
       </MenuItem>
       {bookKeys.length > 1 &&
-        (parallelViews.length > 0 ? (
+        (inParallelSync ? (
           <MenuItem label={_('Exit Parallel Sync')} onClick={handleUnsetParallel} />
         ) : (
           <MenuItem label={_('Enter Parallel Sync')} onClick={handleSetParallel} />
@@ -203,9 +199,6 @@ const BookMenu: React.FC<BookMenuProps> = ({ menuClassName, setIsDropdownOpen })
       )}
       <MenuItem label={_('Reload Page')} shortcut='Shift+R' onClick={handleReloadPage} />
       <hr aria-hidden='true' className='border-base-200 my-1' />
-      {isWebAppPlatform() && (
-        <MenuItem label={_('Download Readalong')} onClick={downloadReadalong} />
-      )}
       <MenuItem label={_('About Readalong')} onClick={showAboutReadalong} />
     </Menu>
   );

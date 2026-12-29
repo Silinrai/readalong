@@ -13,14 +13,16 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {} }) }));
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({
-    settings: {
-      globalReadSettings: {
-        highlightStyle: 'highlight',
-        highlightStyles: { highlight: '#ffff00' },
+  useSettingsStore: {
+    getState: () => ({
+      settings: {
+        globalReadSettings: {
+          highlightStyle: 'highlight',
+          highlightStyles: { highlight: '#ffff00' },
+        },
       },
-    },
-  }),
+    }),
+  },
 }));
 const stores = vi.hoisted(() => ({
   saveConfig: vi.fn(),

@@ -326,6 +326,23 @@ export class FileSyncEngine {
   }
 
   /**
+   * {@link pullBookConfig} for a config on disk: merge the remote copy into it
+   * and save. The local side is read only once the remote answered, so what the
+   * reader saved during the download is merged, not overwritten.
+   */
+  private async pullConfigIntoStore(
+    book: Book,
+  ): Promise<{ config: BookConfig; changed: boolean } | null> {
+    const path = buildBookConfigPath(this.provider.rootPath, book.hash);
+    const remote = parseRemotePayload(await this.provider.readText(path));
+    if (!remote) return null;
+    const local = (await this.store.loadConfig(book)) ?? { updatedAt: 0, booknotes: [] };
+    const { config, notes } = mergeBookConfig(local, remote);
+    await this.store.saveBookConfig(book, config);
+    return { config, changed: configChanged(local, config, notes) };
+  }
+
+  /**
    * Push the local BookConfig to the remote, creating parent dirs as needed.
    * A 409 (parent vanished between MKCOL and PUT) triggers one re-ensure +
    * retry. Deciding *whether* to push is the caller's job; this is the dumb
@@ -510,11 +527,7 @@ export class FileSyncEngine {
       console.warn('file sync: cover download failed', book.hash, e);
     }
     try {
-      const localConfig = (await this.store.loadConfig(book)) ?? { updatedAt: 0, booknotes: [] };
-      const pull = await this.pullBookConfig(book, localConfig);
-      if (pull.applied && pull.mergedConfig) {
-        await this.store.saveBookConfig(book, pull.mergedConfig);
-      }
+      await this.pullConfigIntoStore(book);
     } catch (e) {
       console.warn('file sync: config download failed', book.hash, e);
     }
@@ -804,25 +817,22 @@ export class FileSyncEngine {
               console.warn('file sync: metadata cover pull failed', rb.hash, e);
             }
           }
-          // Incremental only: the per-book push loop below skips remote-newer
-          // books, so pull their config here too — otherwise a peer's progress /
-          // notes wouldn't propagate without re-walking every book. In full-sync
-          // mode the push loop pulls each config, so we skip this to avoid a
-          // duplicate GET.
-          if (!fullSync && bytesMayHaveMoved) {
+          // The push loop below skips remote-newer books when incremental, so
+          // pull their config here — otherwise a peer's progress / notes
+          // wouldn't propagate. A full sync reads it again there, but the row
+          // must not take the peer's clock before the config has arrived.
+          if (bytesMayHaveMoved) {
             try {
-              const localConfig = (await this.store.loadConfig(merged)) ?? {
-                updatedAt: 0,
-                booknotes: [],
-              };
-              const pull = await this.pullBookConfig(merged, localConfig);
-              if (pull.applied && pull.mergedConfig) {
-                await this.store.saveBookConfig(merged, pull.mergedConfig);
-                if (pull.changed) result.configsDownloaded += 1;
-              }
+              const pull = await this.pullConfigIntoStore(merged);
+              if (pull?.changed) result.configsDownloaded += 1;
             } catch (e) {
               noteAbort(e);
               console.warn('file sync: metadata config pull failed', rb.hash, e);
+              // The row is the cursor: taking the peer's clock now would hide
+              // this config from every later run. Leave it, here and in the
+              // published index, for the next one.
+              failedConfigHashes.add(rb.hash);
+              return;
             }
           }
           try {
@@ -1190,21 +1200,11 @@ export class FileSyncEngine {
                 // Mirror the reader hook's pull-merge-push discipline so a manual
                 // "Sync now" can't blind-overwrite state this device hasn't pulled
                 // yet. Only in two-way ('silent') mode — 'send' keeps the blind
-                // push. A failed pull-merge falls back to the local config.
-                let configToPush = config;
-                if (canPull) {
-                  try {
-                    const pull = await this.pullBookConfig(book, config);
-                    if (pull.applied && pull.mergedConfig) {
-                      configToPush = pull.mergedConfig;
-                      // Persist the merged superset locally so this device
-                      // converges too, not just the remote.
-                      await this.store.saveBookConfig(book, pull.mergedConfig);
-                    }
-                  } catch (e) {
-                    console.warn('file sync: config pull-merge failed', book.hash, e);
-                  }
-                }
+                // push. A failed pull fails the book: pushing over a copy that
+                // couldn't be read may destroy a peer's notes, and the index
+                // cursor stays put so the next run retries.
+                const pull = canPull ? await this.pullConfigIntoStore(book) : null;
+                const configToPush = pull?.config ?? config;
                 await this.pushBookConfig(book, configToPush, options.deviceId);
                 result.configsUploaded += 1;
                 syncedHashes.add(book.hash);

@@ -2,7 +2,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   renderNoteTemplate,
-  validateNoteTemplate,
   formatBlockQuote,
   buildAnnotationCopyMarkdown,
   NoteTemplateData,
@@ -603,59 +602,6 @@ End`;
       const result = renderNoteTemplate(template, sampleData);
       expect(result).toBe('The Great Gatsby    F. Scott Fitzgerald');
     });
-  });
-});
-
-describe('validateNoteTemplate', () => {
-  it('should return valid for correct template', () => {
-    const template = '{{ title }} by {{ author }}';
-    const result = validateNoteTemplate(template);
-    expect(result.isValid).toBe(true);
-    expect(result.error).toBeUndefined();
-  });
-
-  it('should return valid for complex template', () => {
-    const template = `{% for chapter in chapters %}
-{{ chapter.title }}
-{% for annotation in chapter.annotations %}
-{{ annotation.text }}
-{% endfor %}
-{% endfor %}`;
-    const result = validateNoteTemplate(template);
-    expect(result.isValid).toBe(true);
-  });
-
-  it('should return invalid for unclosed variable', () => {
-    const template = '{{ unclosed';
-    const result = validateNoteTemplate(template);
-    expect(result.isValid).toBe(false);
-    expect(result.error).toBeDefined();
-  });
-
-  it('should return invalid for unclosed block', () => {
-    const template = '{% if true %}content';
-    const result = validateNoteTemplate(template);
-    expect(result.isValid).toBe(false);
-    expect(result.error).toBeDefined();
-  });
-
-  it('should return invalid for unclosed for loop', () => {
-    const template = '{% for item in items %}content';
-    const result = validateNoteTemplate(template);
-    expect(result.isValid).toBe(false);
-    expect(result.error).toBeDefined();
-  });
-
-  it('should return valid for empty template', () => {
-    const template = '';
-    const result = validateNoteTemplate(template);
-    expect(result.isValid).toBe(true);
-  });
-
-  it('should return valid for plain text without template syntax', () => {
-    const template = 'Just plain text without any template syntax';
-    const result = validateNoteTemplate(template);
-    expect(result.isValid).toBe(true);
   });
 });
 

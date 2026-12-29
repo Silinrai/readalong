@@ -65,7 +65,7 @@ const GroupingModal: React.FC<GroupingModalProps> = ({
   const divRef = useKeyDownActions({
     onCancel,
     onConfirm: () => {
-      if (!showInput && !savingRef.current) onConfirm();
+      if (!showInput && !savingRef.current && selectedGroup) handleConfirmGrouping();
     },
   });
   const editorRef = useRef<HTMLInputElement>(null);
@@ -308,14 +308,14 @@ const GroupingModal: React.FC<GroupingModalProps> = ({
             disabled={!isSelectedBooksHasGroup}
           >
             <HiOutlineFolderRemove size={iconSize} />
-            <span className='truncate'>{_('Remove From Group')}</span>
+            <span className='min-w-0 text-start'>{_('Remove From Group')}</span>
           </button>
           <button
             onClick={handleCreateGroup}
             className='flex items-center space-x-2 p-2 text-blue-500 disabled:text-gray-400'
           >
             <HiOutlineFolderAdd size={iconSize} />
-            <span className='truncate'>{_('Create New Group')}</span>
+            <span className='min-w-0 text-start'>{_('Create New Group')}</span>
           </button>
           <button
             onClick={handleRenameGroup}
@@ -323,7 +323,7 @@ const GroupingModal: React.FC<GroupingModalProps> = ({
             disabled={!canRenameGroup}
           >
             <MdEdit size={iconSize} />
-            <span className='truncate'>{_('Rename Group')}</span>
+            <span className='min-w-0 text-start'>{_('Rename Group')}</span>
           </button>
         </div>
 

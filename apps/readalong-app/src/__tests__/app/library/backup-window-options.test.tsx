@@ -33,6 +33,7 @@ const appService = {
   isIOSApp: false,
   openFile: vi.fn(async () => new File([], 'backup.zip')),
   loadLibraryBooks: vi.fn(async () => []),
+  loadSettings: vi.fn(async () => ({})),
 };
 
 vi.mock('@/context/EnvContext', () => ({

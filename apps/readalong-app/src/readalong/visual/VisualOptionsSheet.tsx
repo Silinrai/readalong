@@ -13,6 +13,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useDuoPose } from '@/hooks/useDuoPose';
 import { saveViewSettings } from '@/helpers/settings';
+import { MAX_FONT_SIZE, MIN_FONT_SIZE } from '@/services/constants';
 import type { ViewSettings } from '@/types/book';
 import { FineTuneSection } from '@/app/reader/components/footerbar/FineTuneSection';
 import { useLiveRelayout } from '../useLiveRelayout';
@@ -207,8 +208,11 @@ export const VisualOptionsSheet = ({
           <SliderRow
             label={_('Font Size')}
             value={viewSettings.defaultFontSize}
-            min={8}
-            max={48}
+            min={Math.min(
+              viewSettings.minimumFontSize || MIN_FONT_SIZE,
+              viewSettings.defaultFontSize,
+            )}
+            max={MAX_FONT_SIZE}
             step={1}
             onChange={(v) => saveLive('defaultFontSize', v)}
           />
@@ -306,11 +310,7 @@ export const VisualOptionsSheet = ({
         )}
 
         <section className='ra-options-card'>
-          <FineTuneSection
-            bookKey={bookKey}
-            hideTextSliders
-            onApplied={() => setVersion((v) => v + 1)}
-          />
+          <FineTuneSection bookKey={bookKey} onApplied={() => setVersion((v) => v + 1)} />
         </section>
 
         <button

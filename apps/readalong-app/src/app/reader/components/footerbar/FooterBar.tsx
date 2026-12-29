@@ -48,7 +48,8 @@ const FooterBar: React.FC<FooterBarProps> = ({
   const sections = useBookDataStore((s) => s.getBookData(bookKey)?.bookDoc?.sections);
   const { hoveredBookKey, setHoveredBookKey, bottomBarTab, setBottomBarTab } = useReaderStore();
   const { getView, getViewState, getViewSettings } = useReaderStore();
-  const { isSideBarVisible, isSideBarPinned, setSideBarVisible } = useSidebarStore();
+  const { isSideBarVisible, isSideBarPinned, setSideBarBookKey, setSideBarVisible } =
+    useSidebarStore();
   const { acquireBackKeyInterception, releaseBackKeyInterception } = useDeviceControlStore();
 
   const view = getView(bookKey);
@@ -171,15 +172,8 @@ const FooterBar: React.FC<FooterBarProps> = ({
         if (config?.viewSettings) {
           setConfig(bookKey, { viewSettings: { ...config.viewSettings, sideBarTab: 'toc' } });
         }
+        setSideBarBookKey(bookKey);
         setSideBarVisible(true);
-      } else if (tab === 'note') {
-        setHoveredBookKey('');
-        setSideBarVisible(true);
-        if (config?.viewSettings) {
-          setConfig(bookKey, {
-            viewSettings: { ...config.viewSettings, sideBarTab: 'annotations' },
-          });
-        }
       }
     },
     [
@@ -189,6 +183,7 @@ const FooterBar: React.FC<FooterBarProps> = ({
       viewState?.ttsEnabled,
       setConfig,
       setBottomBarTab,
+      setSideBarBookKey,
       setSideBarVisible,
       setHoveredBookKey,
       handleSpeakText,

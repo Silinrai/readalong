@@ -13,6 +13,7 @@ import { resolveThemeIsDarkMode } from '@/utils/ambientLight';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useSidebarStore } from '@/store/sidebarStore';
+import { useSaveOnChange } from '@/hooks/useSaveOnChange';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
@@ -30,7 +31,6 @@ import { refreshViewDialogueHighlight } from '@/utils/dialogueHighlight';
 import { SettingsPanelPanelProp } from './SettingsDialog';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { PREDEFINED_TEXTURES } from '@/styles/textures';
-import { useAtmosphereStore } from '@/store/atmosphereStore';
 import { DefaultHighlightColor, HighlightColor, UserHighlightColor } from '@/types/book';
 import type { SystemSettings } from '@/types/settings';
 import clsx from 'clsx';
@@ -173,7 +173,6 @@ const ThemePanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset
   const resetToDefaults = useResetViewSettings();
   const { selectFiles } = useFileSelector(appService, _);
   const { applyBackgroundTexture } = useBackgroundTexture();
-  const { activate: activateAtmosphere, deactivate: deactivateAtmosphere } = useAtmosphereStore();
 
   const handleReset = () => {
     resetToDefaults({
@@ -193,6 +192,7 @@ const ThemePanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset
       readingRulerEnabled: setReadingRulerEnabled,
       readingRulerLines: setReadingRulerLines,
       readingRulerOpacity: setReadingRulerOpacity,
+      readingRulerColor: setReadingRulerColor,
       readingRulerStyle: setReadingRulerStyle,
       readingRulerLineColor: setReadingRulerLineColor,
       readingRulerLineThickness: setReadingRulerLineThickness,
@@ -209,25 +209,17 @@ const ThemePanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset
     setCustomHighlightColors(HIGHLIGHT_COLOR_HEX);
     setUserHighlightColors([]);
     setDefaultHighlightLabels({});
-    deactivateAtmosphere();
-  };
-
-  const handleTextureSelect = (id: string) => {
-    setSelectedTextureId(id);
-    const isAnimated = PREDEFINED_TEXTURES.some((t) => t.id === id && t.animated);
-    if (isAnimated) {
-      activateAtmosphere();
-    } else {
-      deactivateAtmosphere();
-    }
+    saveHighlightSettings({
+      customHighlightColors: HIGHLIGHT_COLOR_HEX,
+      userHighlightColors: [],
+      defaultHighlightLabels: {},
+    });
   };
 
   const handleScopeChange = (scope: BackgroundTextureScope) => {
     if (scope === textureScope) return;
     // Re-seed the editing state from the new scope's stored values; the
-    // equality guards in the save effects keep this from writing anything,
-    // and bypassing handleTextureSelect keeps atmosphere activation a
-    // click-only side effect.
+    // equality guards in the save effects keep this from writing anything.
     const next = getBackgroundTextureSettings(scope, settings, bookKey ? viewSettings : undefined);
     setTextureScope(scope);
     setSelectedTextureId(next.backgroundTextureId);
@@ -425,32 +417,27 @@ const ThemePanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backgroundSize]);
 
-  useEffect(() => {
+  useSaveOnChange(readingRulerEnabled, () => {
     saveViewSettings(envConfig, bookKey, 'readingRulerEnabled', readingRulerEnabled, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingRulerEnabled]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(readingRulerLines, () => {
     saveViewSettings(envConfig, bookKey, 'readingRulerLines', readingRulerLines, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingRulerLines]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(readingRulerOpacity, () => {
     saveViewSettings(envConfig, bookKey, 'readingRulerOpacity', readingRulerOpacity, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingRulerOpacity]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(readingRulerColor, () => {
     saveViewSettings(envConfig, bookKey, 'readingRulerColor', readingRulerColor, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingRulerColor]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(readingRulerStyle, () => {
     saveViewSettings(envConfig, bookKey, 'readingRulerStyle', readingRulerStyle, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingRulerStyle]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(readingRulerLineColor, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -459,10 +446,9 @@ const ThemePanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingRulerLineColor]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(readingRulerLineThickness, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -471,8 +457,7 @@ const ThemePanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingRulerLineThickness]);
+  });
 
   // Re-apply the CURRENT page's resolved texture rather than the edited
   // values: editing the other page's scope must not repaint this page (the
@@ -672,7 +657,7 @@ const ThemePanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset
             selectedTextureId={selectedTextureId}
             backgroundOpacity={backgroundOpacity}
             backgroundSize={backgroundSize}
-            onTextureSelect={handleTextureSelect}
+            onTextureSelect={setSelectedTextureId}
             onOpacityChange={setBackgroundOpacity}
             onSizeChange={setBackgroundSize}
             onImportImage={handleImportImage}

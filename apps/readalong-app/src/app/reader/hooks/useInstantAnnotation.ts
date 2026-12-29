@@ -25,7 +25,6 @@ export const useInstantAnnotation = ({
   setExternalDragPoint,
 }: UseInstantAnnotationProps) => {
   const { envConfig } = useEnv();
-  const { settings } = useSettingsStore();
   const getConfig = useBookDataStore((s) => s.getConfig);
   const getBookData = useBookDataStore((s) => s.getBookData);
   const saveConfig = useBookDataStore((s) => s.saveConfig);
@@ -212,6 +211,8 @@ export const useInstantAnnotation = ({
   );
 
   const createAnnotation = useCallback((cfi: string, text?: string) => {
+    // The settings now, not when the book opened: a save can replace the object.
+    const { settings } = useSettingsStore.getState();
     const style = settings.globalReadSettings.highlightStyle;
     const color = settings.globalReadSettings.highlightStyles[style];
     const annotation: BookNote = {
@@ -226,7 +227,6 @@ export const useInstantAnnotation = ({
       updatedAt: Date.now(),
     };
     return annotation;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Store a finished annotation in the booknotes (restyling an existing record
@@ -258,7 +258,7 @@ export const useInstantAnnotation = ({
 
       const updatedConfig = updateBooknotes(bookKey, annotations);
       if (updatedConfig) {
-        saveConfig(envConfig, bookKey, updatedConfig, settings);
+        saveConfig(envConfig, bookKey, updatedConfig, useSettingsStore.getState().settings);
       }
       return stored;
     },

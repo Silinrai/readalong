@@ -22,11 +22,14 @@ import {
 import { RiForward30Line, RiReplay15Line, RiVoiceAiFill } from 'react-icons/ri';
 import { TbArrowBarToRight } from 'react-icons/tb';
 import { TTSVoice, TTSVoicesGroup } from '@/services/tts';
+import { CUSTOM_TTS_PROVIDER_ID } from '@/services/tts/providers/openaiCompatible';
+import { TTSUtils } from '@/services/tts/TTSUtils';
 import { MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
 import type { TTSLoopState } from '@/services/tts/TTSController';
 import { saveViewSettings } from '@/helpers/settings';
 import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useBookData } from '@/store/bookDataStore';
 import { TranslationFunc, useTranslation } from '@/hooks/useTranslation';
@@ -268,17 +271,23 @@ const TTSPlayerSheet = ({
     group.voices.some((voice) => voice.id === MEDIA_OVERLAY_VOICE_ID),
   );
   const isNarrating = selectedVoice === MEDIA_OVERLAY_VOICE_ID;
+  const selectedEngine = voiceGroups.find((group) =>
+    group.voices.some((voice) => voice.id === selectedVoice),
+  )?.engine;
 
   // Fresh open: land on the main view with current rate/voice.
   useEffect(() => {
     if (!isOpen) return;
     setView('main');
-    const voiceId = onGetVoiceId();
-    // Readalong: narration has its own speed (narrationRate.ts).
-    setRate(activeTTSRate(getViewSettings(bookKey), voiceId === MEDIA_OVERLAY_VOICE_ID));
-    setSelectedVoice(voiceId);
+    setSelectedVoice(onGetVoiceId());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+
+  // Readalong: the narrator and the synthetic voices keep their own speeds.
+  useEffect(() => {
+    setRate(activeTTSRate(getViewSettings(bookKey), isNarrating));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNarrating]);
 
   // Opened before the engine resolved its voice (on the first utterance, after
   // the clients are ready): pick it up then, without leaving the view the user
@@ -372,6 +381,41 @@ const TTSPlayerSheet = ({
       );
     }
     setView('main');
+  };
+
+  // Readalong: "Make These the Default" for the voice, which is saved per
+  // language. The book then follows that default instead of its own copy.
+  const handleMakeVoiceDefault = () => {
+    if (!isNarrating) {
+      if (!selectedEngine) return;
+      TTSUtils.setDefaultVoice(selectedEngine, ttsLang, selectedVoice);
+    }
+    const inherited = useSettingsStore.getState().settings.globalViewSettings.ttsVoice;
+    void saveViewSettings(envConfig, bookKey, 'ttsVoice', inherited, true, false);
+  };
+
+  // Readalong: "Use the Defaults" is heard at once: the narrator where there is
+  // one, else the default voice of the language ('': the engine's own choice).
+  const handleDefaultsApplied = () => {
+    const current = getViewSettings(bookKey);
+    const wanted = TTSUtils.getDefaultVoice(ttsLang);
+    const voices = voiceGroups.flatMap((group) =>
+      group.voices.map((voice) => ({ ...voice, engine: group.engine })),
+    );
+    const voice =
+      hasNarrationVoice && (current?.ttsUseNarration ?? true)
+        ? voices.find((v) => v.id === MEDIA_OVERLAY_VOICE_ID)
+        : voices.find((v) => v.id === wanted?.voiceId && v.engine === wanted.engine && !v.disabled);
+    const voiceId = voice?.id ?? '';
+    const narrates = voiceId === MEDIA_OVERLAY_VOICE_ID;
+    const nextRate = activeTTSRate(current, narrates);
+    setRate(nextRate);
+    if (voiceId !== selectedVoice) {
+      onSetVoice(voiceId, voice?.lang ?? ttsLang, voicePreview.pausedReading);
+      setSelectedVoice(voiceId);
+    } else {
+      onSetRate(nextRate);
+    }
   };
 
   const handleSelectTimeout = (value: number) => {
@@ -770,7 +814,9 @@ const TTSPlayerSheet = ({
             rate={rate}
             onSelectRate={handleSelectRate}
             isNarrating={isNarrating}
-            pitchSupported={!isNarrating}
+            pitchSupported={selectedEngine !== CUSTOM_TTS_PROVIDER_ID}
+            onMakeVoiceDefault={handleMakeVoiceDefault}
+            onDefaultsApplied={handleDefaultsApplied}
           />
           <SpeedRuler rate={rate} onSelect={handleSelectRate} />
         </div>

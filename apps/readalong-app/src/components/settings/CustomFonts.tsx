@@ -7,7 +7,6 @@ import { useReaderStore } from '@/store/readerStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomFontStore } from '@/store/customFontStore';
-import { useTransferStore } from '@/store/transferStore';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { saveViewSettings } from '@/helpers/settings';
 import { CustomFont, mountCustomFont } from '@/styles/fonts';
@@ -42,7 +41,6 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
     saveCustomFonts,
   } = useCustomFontStore();
   const { getViewSettings } = useReaderStore();
-  const { getReplicaTransfer } = useTransferStore();
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
   const [isDeleteMode, setIsDeleteMode] = useState(false);
   // null = idle, true = importing (spinner), { family } = done importing (show font name).
@@ -121,9 +119,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
     }
   };
 
-  const isFamilyDownloading = (family: FontFamily) =>
-    fileDownload?.family === family.name ||
-    family.fonts.some((f) => f.contentId && getReplicaTransfer('font', f.contentId, 'download'));
+  const isFamilyDownloading = (family: FontFamily) => fileDownload?.family === family.name;
 
   const handleSelectFamily = async (family: FontFamily) => {
     // Synced fonts download on demand: fetch every missing weight of the

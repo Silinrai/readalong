@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   login: vi.fn(),
-  abs: vi.fn(async () => {}),
-  pull: vi.fn(async () => {}),
+  abs: vi.fn(async () => true),
+  pull: vi.fn(async () => true),
   load: vi.fn(async () => [{ hash: 'book-1' }]),
   setLibrary: vi.fn(),
   dispatched: [] as { event: string; detail: unknown }[],
@@ -81,6 +81,19 @@ for (const stage of [0, 1]) {
       await refresh();
       expect(h.pull).toHaveBeenCalled();
       expect(h.abs).toHaveBeenCalled();
+    });
+
+    it('says so when Drive or Audiobookshelf could not be synced', async () => {
+      const warned = () => h.dispatched.some((d) => d.event === 'toast');
+      await refresh();
+      expect(warned()).toBe(false);
+      h.pull.mockResolvedValueOnce(false);
+      await refresh();
+      expect(warned()).toBe(true);
+      h.dispatched = [];
+      h.abs.mockResolvedValueOnce(false);
+      await refresh();
+      expect(warned()).toBe(true);
     });
 
     it('one source failing does not stop the rest, and says so', async () => {

@@ -1,74 +1,4 @@
-const MODIFIER_MAP_MAC: Record<string, string> = {
-  ctrl: '⌃',
-  cmd: '⌘',
-  alt: '⌥',
-  opt: '⌥',
-  altgr: 'AltGr',
-  shift: '⇧',
-  meta: '⌘',
-};
-
-const MODIFIER_MAP_OTHER: Record<string, string> = {
-  ctrl: 'Ctrl',
-  cmd: 'Ctrl',
-  alt: 'Alt',
-  opt: 'Alt',
-  altgr: 'AltGr',
-  shift: 'Shift',
-  meta: 'Win',
-};
-
 const MODIFIERS = new Set(['ctrl', 'cmd', 'alt', 'opt', 'altgr', 'shift', 'meta']);
-const MODIFIER_KEYS = new Set(['Control', 'Alt', 'AltGraph', 'Shift', 'Meta']);
-
-const SPECIAL_KEYS: Record<string, string> = {
-  arrowleft: '←',
-  arrowright: '→',
-  arrowup: '↑',
-  arrowdown: '↓',
-  escape: 'Esc',
-  pagedown: 'PgDn',
-  pageup: 'PgUp',
-  ' ': 'Space',
-  tab: 'Tab',
-  enter: 'Enter',
-  plus: '+',
-  mousex1: 'Mouse X1',
-  mousex2: 'Mouse X2',
-};
-
-export const formatKeyForDisplay = (key: string, isMac: boolean): string => {
-  const parts = key.split('+');
-  const modMap = isMac ? MODIFIER_MAP_MAC : MODIFIER_MAP_OTHER;
-
-  const modifiers: string[] = [];
-  let baseKey = '';
-
-  for (const part of parts) {
-    const lower = part.toLowerCase();
-    if (MODIFIERS.has(lower)) {
-      modifiers.push(modMap[lower]!);
-    } else {
-      baseKey = part;
-    }
-  }
-
-  // Map special keys or capitalize single characters
-  const lowerBase = baseKey.toLowerCase();
-  let displayKey: string;
-  if (SPECIAL_KEYS[lowerBase]) {
-    displayKey = SPECIAL_KEYS[lowerBase]!;
-  } else if (baseKey.length === 1 && baseKey >= 'a' && baseKey <= 'z') {
-    displayKey = baseKey.toUpperCase();
-  } else {
-    displayKey = baseKey;
-  }
-
-  if (isMac) {
-    return [...modifiers, displayKey].join('');
-  }
-  return [...modifiers, displayKey].join('+');
-};
 
 export type ShortcutEventLike = Pick<
   KeyboardEvent,
@@ -80,9 +10,6 @@ type KeyboardShortcutEventLike = ShortcutEventLike & {
   // KeyboardEvent, whose getModifierState takes a ModifierKey union.
   getModifierState?: (key: 'AltGraph') => boolean;
 };
-
-type MouseShortcutEventLike = Pick<MouseEvent, 'button'> &
-  Partial<Pick<MouseEvent, 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'>>;
 
 const parseShortcut = (shortcut: string) => {
   const keys = shortcut.toLowerCase().split('+');
@@ -132,31 +59,6 @@ const serializeShortcut = (
   ].filter((modifier): modifier is string => modifier !== null);
   const baseKey = key === '+' ? 'plus' : key;
   return [...modifiers, baseKey].join('+');
-};
-
-export const getShortcutFromKeyboardEvent = (event: KeyboardShortcutEventLike): string | null => {
-  if (MODIFIER_KEYS.has(event.key) || event.key === 'Dead' || event.key === 'Unidentified') {
-    return null;
-  }
-  const altGraphKey = !!event.altGraphKey || event.getModifierState?.('AltGraph') === true;
-  return serializeShortcut(event.key, {
-    ctrlKey: event.ctrlKey,
-    altKey: event.altKey,
-    metaKey: event.metaKey,
-    shiftKey: event.shiftKey,
-    altGraphKey,
-  });
-};
-
-export const getShortcutFromMouseEvent = (event: MouseShortcutEventLike): string | null => {
-  const key = event.button === 3 ? 'MouseX1' : event.button === 4 ? 'MouseX2' : null;
-  if (!key) return null;
-  return serializeShortcut(key, {
-    ctrlKey: !!event.ctrlKey,
-    altKey: !!event.altKey,
-    metaKey: !!event.metaKey,
-    shiftKey: !!event.shiftKey,
-  });
 };
 
 export const normalizeShortcut = (shortcut: string): string => {

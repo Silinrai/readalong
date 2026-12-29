@@ -1,15 +1,7 @@
 import clsx from 'clsx';
 import { LibraryPageDurationsContext } from '@/hooks/useMedianPageDurationSecs';
 import { HideBookCoversContext, PlainPlaceholderCoversContext } from '@/components/BookCover';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Virtuoso,
   type Components,
@@ -23,7 +15,6 @@ import type { BookshelfDefinition } from '@/types/bookshelf';
 import { bookshelfName } from '@/services/bookshelves/definitions';
 import { useTranslation } from '@/hooks/useTranslation';
 import { readalongAutoColumns } from '@/readalong/library/continueReading';
-import { useLibraryPagination } from '../hooks/useLibraryPagination';
 
 export interface ShelfSection {
   definition: BookshelfDefinition;
@@ -45,10 +36,6 @@ interface StreamProps {
   onScrollerRef?: (element: HTMLElement | Window | null) => void;
   importAction?: ReactNode;
   importTile?: ReactNode;
-  pageNavigation?: boolean;
-  /** Drop the e-ink Previous/Next buttons; keys still page. */
-  hidePageButtons?: boolean;
-  navigationBottomInset?: number;
   /** Identifies the shelf view; its scroll state survives remounts (open a book, come back). */
   scrollKey?: string;
 }
@@ -73,6 +60,9 @@ export const bookshelfColumns = (width: number, auto: boolean, fixed: number) =>
   auto
     ? readalongAutoColumns(width, defaultAutoColumns(width))
     : Math.max(1, Math.min(24, Math.floor(fixed || 3)));
+/** The column count auto mode gives the shelf on screen. */
+export const currentAutoColumns = () =>
+  bookshelfColumns(lastStreamWidth || window.innerWidth, true, 0);
 export const buildBookshelfRows = (
   sections: ShelfSection[],
   columns: number,
@@ -125,13 +115,11 @@ export const BookshelfCarousel = ({
   columns,
   width,
   renderItem,
-  hidePageButtons = false,
 }: {
   section: ShelfSection;
   columns: number;
   width: number;
   renderItem: StreamProps['renderItem'];
-  hidePageButtons?: boolean;
 }) => {
   const _ = useTranslation();
   const scroller = useRef<HTMLDivElement>(null);
@@ -171,13 +159,13 @@ export const BookshelfCarousel = ({
     observer.observe(element);
     return () => observer.disconnect();
   }, [width, columns, section.items]);
-  const scrollPage = (direction: number, smooth = false) => {
+  const scrollPage = (direction: number) => {
     const element = scroller.current;
     if (!element) return;
     const rtl = getComputedStyle(element).direction === 'rtl';
     element.scrollBy({
-      left: direction * (rtl ? -1 : 1) * (smooth ? element.clientWidth * 0.8 : itemWidth * columns),
-      behavior: smooth ? 'smooth' : 'instant',
+      left: direction * (rtl ? -1 : 1) * element.clientWidth * 0.8,
+      behavior: 'smooth',
     });
   };
   return (
@@ -226,7 +214,7 @@ export const BookshelfCarousel = ({
               key={direction}
               type='button'
               aria-label={direction < 0 ? _('Scroll left') : _('Scroll right')}
-              onClick={() => scrollPage(direction, true)}
+              onClick={() => scrollPage(direction)}
               style={{ top: coverCenter ?? '50%' }}
               className={`bg-base-100 border-base-content/10 hover:border-base-content/30 pointer-events-none absolute -translate-y-1/2 rounded-full border p-1 opacity-0 shadow-xs transition-[opacity,border-color] duration-(--motion-fast) group-hover/carousel:pointer-events-auto group-hover/carousel:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 ${direction < 0 ? 'start-2' : 'end-2'}`}
             >
@@ -237,21 +225,6 @@ export const BookshelfCarousel = ({
             </button>
           );
         })}
-        {!hidePageButtons && section.items.length > columns && (
-          <div className='hidden flex justify-end gap-2 pb-1 sm:px-4 sm:pb-3'>
-            {[-1, 1].map((direction) => (
-              <button
-                key={direction}
-                type='button'
-                className='btn btn-ghost min-h-11'
-                aria-label={direction < 0 ? _('Previous books') : _('Next books')}
-                onClick={() => scrollPage(direction)}
-              >
-                {direction < 0 ? _('Previous') : _('Next')}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
     </ShelfCovers>
   );
@@ -267,7 +240,7 @@ const StreamItem = ({
   item,
   ...props
 }: ItemProps<StreamRow> & { context?: StreamContext }) => (
-  <div {...props} data-page-row={item.type}>
+  <div {...props}>
     {context && context.scale !== 1 ? (
       // Scale row content only: Virtuoso's viewport and spacers stay in screen pixels.
       <div style={{ zoom: context.scale }}>{children}</div>
@@ -297,34 +270,18 @@ export default function BookshelfStream({
   importTile,
   pageDurations,
   scale = 1,
-  pageNavigation = false,
-  hidePageButtons = false,
-  navigationBottomInset = 0,
   scrollKey,
 }: StreamProps) {
   const _ = useTranslation();
   const root = useRef<HTMLDivElement>(null);
   const virtuoso = useRef<VirtuosoHandle>(null);
   const [width, setWidth] = useState(lastStreamWidth);
-  const [height, setHeight] = useState(0);
-  const [scroller, setScroller] = useState<HTMLElement | null>(null);
-  const handleScrollerRef = useCallback(
-    (element: HTMLElement | Window | null) => {
-      setScroller(element instanceof HTMLElement ? element : null);
-      onScrollerRef?.(element);
-    },
-    [onScrollerRef],
-  );
-  const [start, setStart] = useState(true);
-  const [end, setEnd] = useState(true);
-  const turnPage = useLibraryPagination(scroller, pageNavigation);
   useEffect(() => {
     const element = root.current;
     if (!element) return;
     const measure = () => {
       lastStreamWidth = element.clientWidth;
       setWidth(element.clientWidth);
-      setHeight(element.clientHeight);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -380,18 +337,14 @@ export default function BookshelfStream({
             restoreStateFrom={restoreState}
             style={scale !== 1 ? { overflowX: 'hidden' } : undefined}
             data={rows}
-            overscan={pageNavigation ? Math.max(400, height) : 400}
+            overscan={400}
             defaultItemHeight={200}
             context={context}
             components={COMPONENTS}
-            scrollerRef={handleScrollerRef}
+            scrollerRef={onScrollerRef}
             itemsRendered={(items) => {
               if (items.length > 0) setRenderedRows(rows);
             }}
-            atTopStateChange={setStart}
-            atBottomStateChange={setEnd}
-            atTopThreshold={1}
-            atBottomThreshold={1}
             computeItemKey={(_, row) => row.key}
             itemContent={(_index, row) => {
               const { definition } = row.section;
@@ -428,7 +381,6 @@ export default function BookshelfStream({
                       columns={columns}
                       width={width / scale}
                       renderItem={renderItem}
-                      hidePageButtons={hidePageButtons}
                     />
                   </div>
                 );
@@ -461,34 +413,6 @@ export default function BookshelfStream({
             }}
           />
         </div>
-        {pageNavigation && !hidePageButtons && (
-          <nav
-            aria-label={_('Pagination')}
-            className='hidden bg-base-100 border-base-content shrink-0 border-t px-4 sm:px-6'
-            style={{ paddingBottom: navigationBottomInset }}
-          >
-            <div className='flex justify-end gap-2 py-2'>
-              <button
-                type='button'
-                className='btn btn-ghost min-h-11'
-                aria-label={_('Previous page')}
-                disabled={start}
-                onClick={() => turnPage(-1)}
-              >
-                {_('Previous')}
-              </button>
-              <button
-                type='button'
-                className='btn btn-ghost min-h-11'
-                aria-label={_('Next page')}
-                disabled={end}
-                onClick={() => turnPage(1)}
-              >
-                {_('Next')}
-              </button>
-            </div>
-          </nav>
-        )}
       </div>
     </LibraryPageDurationsContext.Provider>
   );

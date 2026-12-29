@@ -51,7 +51,6 @@ import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useLibraryRefresh } from './hooks/useLibraryRefresh';
 import { useTheme } from '@/hooks/useTheme';
 import { useUICSS } from '@/hooks/useUICSS';
-import { useDemoBooks } from './hooks/useDemoBooks';
 import { useLibraryFileSync } from './hooks/useLibraryFileSync';
 import { useBookTransferActions } from './hooks/useBookTransferActions';
 import { useAbsOfflineDownload } from './hooks/useAbsOfflineDownload';
@@ -98,6 +97,7 @@ import { useTransferQueue } from '@/hooks/useTransferQueue';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { Toast } from '@/components/Toast';
 import { createBookGroups, findGroupById, getBreadcrumbs } from './utils/libraryUtils';
+import { createImportedRowsCollector } from './utils/importedRows';
 import Spinner from '@/components/Spinner';
 import LibraryHeader from './components/LibraryHeader';
 import Bookshelf from './components/Bookshelf';
@@ -202,8 +202,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const {
     library: libraryBooks,
     libraryLoaded: libraryLoadedFromDisk,
-    isSyncing,
-    syncProgress,
     updateBook,
     updateBooks,
     setLibrary,
@@ -287,7 +285,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const isInitiating = useRef(false);
 
   const iconSize = useResponsiveSize(18);
-  const demoBooks = useDemoBooks();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const handleScrollerRef = useCallback((el: HTMLDivElement | null) => {
     scrollRef.current = el;
@@ -313,8 +310,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
 
   const restoreScrollPosition = useCallback((group: string) => {
     const savedPosition = sessionStorage.getItem(getScrollKey(group));
-    if (savedPosition && scrollRef.current) {
-      scrollRef.current.scrollTop = parseInt(savedPosition, 10);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = savedPosition ? parseInt(savedPosition, 10) : 0;
     }
   }, []);
 
@@ -448,6 +445,11 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     onCancel: triggerBackUpOneGroupLevel,
     enabled: !!appService?.isAndroidApp && !!currentGroupPath,
   });
+  // Registered after the group's, so Back clears a search before leaving the group.
+  useKeyDownActions({
+    onCancel: () => handleSearchQueryApply(''),
+    enabled: !!appService?.isAndroidApp && !!librarySearchQuery,
+  });
 
   useEffect(() => {
     if (settings.alwaysOnTop) {
@@ -528,6 +530,12 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     async (appService: AppService, openWithFiles: string[], libraryBooks: Book[]) => {
       const settings = await appService.loadSettings();
       const bookIds: string[] = [];
+      const failedImports: FailedImport[] = [];
+      const recordFailure = (filename: string, error: unknown) =>
+        failedImports.push({
+          filename: getFilename(filename),
+          errorMessage: error instanceof Error ? _(getImportErrorMessage(error.message)) : '',
+        });
       for (const file of openWithFiles) {
         console.log('Open with book:', file);
         try {
@@ -563,6 +571,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                     innerFile.name,
                     err,
                   );
+                  recordFailure(innerFile.name, err);
                 }
               }
               continue;
@@ -585,9 +594,14 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
             bookIds.push(book.hash);
           }
         } catch (error) {
-          console.log('Failed to import book:', file, error);
+          console.error('Failed to import book:', file, error);
+          // A content:// URI says nothing to the reader; show the file's name.
+          recordFailure(await resolveTauriFileName(file, appService).catch(() => file), error);
         }
       }
+      // State rather than a toast: the page, and so its toast, may not be
+      // rendered yet while this runs at launch.
+      if (failedImports.length > 0) setFailedImportsModal(failedImports);
       setLibrary(libraryBooks);
       appService.saveLibraryBooks(libraryBooks);
 
@@ -803,10 +817,15 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     setLibrarySearchConfig(config);
   }, [searchParams]);
 
+  // Only a move to another group sets the position: the shelf itself restores it
+  // on mount, and other URL changes (a search, a new sort) keep the group's place.
+  const scrolledGroup = searchParams?.get('group') || '';
+  const scrolledGroupRef = useRef(scrolledGroup);
   useEffect(() => {
-    const group = searchParams?.get('group') || '';
-    restoreScrollPosition(group);
-  }, [searchParams, restoreScrollPosition]);
+    if (scrolledGroupRef.current === scrolledGroup) return;
+    scrolledGroupRef.current = scrolledGroup;
+    restoreScrollPosition(scrolledGroup);
+  }, [scrolledGroup, restoreScrollPosition]);
 
   // Track the current virtual group for the navigation header.
   useEffect(() => {
@@ -842,23 +861,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     }
   }, [libraryBooks, searchParams, settings.libraryGroupBy, settings.bookshelves]);
 
-  useEffect(() => {
-    if (demoBooks.length > 0 && libraryLoaded) {
-      const newLibrary = [...libraryBooks];
-      for (const book of demoBooks) {
-        const idx = newLibrary.findIndex((b) => b.hash === book.hash);
-        if (idx === -1) {
-          newLibrary.push(book);
-        } else {
-          newLibrary[idx] = book;
-        }
-      }
-      setLibrary(newLibrary);
-      appService?.saveLibraryBooks(newLibrary);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demoBooks, libraryLoaded]);
-
   const importBooks = (
     files: SelectedFile[],
     groupId?: string,
@@ -891,6 +893,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     // casing must hash to the same key, so the in-place fast path in
     // importBook can recognize a re-import of the same file.
     const lookupIndex = buildBookLookupIndex(library, appService?.osPlatform);
+    const collectImportedRows = createImportedRowsCollector(library);
     const failedImports: Array<{ filename: string; errorMessage: string }> = [];
     const failedPaths: string[] = [];
     const successfulImports: string[] = [];
@@ -1012,7 +1015,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     await runWithConcurrency(effectiveFiles, IMPORT_CONCURRENCY, async (selectedFile) => {
       const book = await processFile(selectedFile);
       if (book) {
-        await updateBooks(envConfig, [book], { skipSave: true });
+        await updateBooks(envConfig, collectImportedRows(book), { skipSave: true });
         checkpoint.touch();
       }
     });
@@ -1256,9 +1259,22 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     });
   };
 
+  // Android can deliver a pick before the library is read from disk, when the
+  // system closed the app behind the picker. Importing then would match the
+  // files against an empty library.
+  const heldPicksRef = useRef<SelectedFile[]>([]);
   useAndroidPickedBooks(appService, (files) => {
+    if (!libraryLoaded) {
+      heldPicksRef.current.push(...files);
+      return;
+    }
     importBooks(files, getImportTargetGroupId());
   });
+  useEffect(() => {
+    if (!libraryLoaded || heldPicksRef.current.length === 0) return;
+    importBooks(heldPicksRef.current.splice(0), getImportTargetGroupId());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libraryLoaded]);
 
   const handleImportBooksFromDirectory = async (dirPath?: string) => {
     if (!appService || !isTauriAppPlatform()) return;
@@ -1693,7 +1709,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     // is currently viewing (empty string == library root). When
     // preserving structure we leave groupId undefined so importBooks
     // derives nested groupNames from each file's basePath.
-    const targetGroupId = result.flatten ? searchParams?.get('group') || '' : undefined;
+    const targetGroupId = result.flatten ? getImportTargetGroupId() : undefined;
     importBooks(toImportFiles, targetGroupId);
   };
 
@@ -1864,18 +1880,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           value={librarySearchProgress ?? 0}
           max={100}
         />
-        <progress
-          aria-label={_('Library Sync Progress')}
-          aria-hidden={isSyncing ? 'false' : 'true'}
-          className={clsx(
-            'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-(--motion-fast) sm:translate-y-[4px]',
-            isSyncing ? 'opacity-100' : 'opacity-0',
-          )}
-          value={syncProgress * 100}
-          max='100'
-        />
       </div>
-      {(loading || isSyncing) && (
+      {loading && (
         <div className='fixed inset-0 z-50 flex items-center justify-center'>
           <Spinner loading />
         </div>

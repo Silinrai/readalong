@@ -36,7 +36,12 @@ export interface SelectedFile {
 export interface FileSelectionResult {
   files: SelectedFile[];
   error?: string;
+  /** The user backed out of the picker (mobile only; elsewhere: no files). */
+  cancelled?: boolean;
 }
+
+// What the dialog plugin rejects with on Android and iOS, as a plain string.
+const PICKER_CANCELLED = 'File picker cancelled';
 
 /**
  * Whether `filename` is one of `extensions` (lowercase, no leading dot), with
@@ -181,7 +186,9 @@ const processWebFiles = (files: File[]): SelectedFile[] => {
 };
 
 export const useFileSelector = (appService: AppService | null, _: TranslationFunc) => {
-  const selectFiles = async (options: FileSelectorOptions = { type: 'generic' }) => {
+  const selectFiles = async (
+    options: FileSelectorOptions = { type: 'generic' },
+  ): Promise<FileSelectionResult> => {
     options = { ...FILE_SELECTION_PRESETS[options.type], ...options };
     if (!appService) {
       return { files: [] as SelectedFile[], error: 'App service is not available' };
@@ -196,9 +203,11 @@ export const useFileSelector = (appService: AppService | null, _: TranslationFun
         return { files };
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : error;
+      if (message === PICKER_CANCELLED) return { files: [], cancelled: true };
       return {
         files: [],
-        error: error instanceof Error ? error.message : 'Unknown error occurred',
+        error: typeof message === 'string' && message ? message : 'Unknown error occurred',
       };
     }
   };

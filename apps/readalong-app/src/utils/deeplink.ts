@@ -1,18 +1,8 @@
-import { READALONG_WEB_BASE_URL } from '@/services/constants';
-
 export type AnnotationDeepLink = {
   bookHash: string;
   noteId: string;
   cfi?: string;
 };
-
-/**
- * Which form of annotation link markdown export embeds: the custom-scheme
- * `readalong://` app deeplink or the universal `https://` web link.
- */
-export type AnnotationLinkType = 'app' | 'web';
-
-const ANNOTATION_PATH_PREFIX = '/o/book/';
 
 /**
  * Shared readalong:// / https://web.readalong.invalid URL parsing: validates the
@@ -53,34 +43,11 @@ const parseReadalongUrl = (
   return { segments, searchParams: parsed.searchParams };
 };
 
-/**
- * Build the canonical HTTPS URL for an annotation. Used in markdown export
- * and Readwise sync. Mobile App Links (web.readalong.invalid) intercept this URL
- * and open the native app; on desktop browsers it resolves to the smart
- * landing page at /o/book/{hash}/annotation/{id}.
- */
-export const buildAnnotationWebUrl = ({ bookHash, noteId, cfi }: AnnotationDeepLink): string => {
-  const base = `${READALONG_WEB_BASE_URL}${ANNOTATION_PATH_PREFIX}${bookHash}/annotation/${noteId}`;
-  return cfi ? `${base}?cfi=${encodeURIComponent(cfi)}` : base;
-};
-
-/**
- * Build the custom-scheme URL. Kept as a parallel form for share-sheet flows
- * and direct deeplink scenarios. Markdown export uses the HTTPS form.
- */
+/** Build the readalong:// link to an annotation: this app has no web page to link to. */
 export const buildAnnotationAppUrl = ({ bookHash, noteId, cfi }: AnnotationDeepLink): string => {
   const base = `readalong://book/${bookHash}/annotation/${noteId}`;
   return cfi ? `${base}?cfi=${encodeURIComponent(cfi)}` : base;
 };
-
-/**
- * Build the annotation link for the requested {@link AnnotationLinkType}.
- * `app` yields the custom-scheme deeplink; `web` yields the universal HTTPS form.
- */
-export const buildAnnotationUrl = (
-  link: AnnotationDeepLink,
-  linkType: AnnotationLinkType,
-): string => (linkType === 'app' ? buildAnnotationAppUrl(link) : buildAnnotationWebUrl(link));
 
 /**
  * Parse an incoming readalong:// or https://web.readalong.invalid annotation URL.

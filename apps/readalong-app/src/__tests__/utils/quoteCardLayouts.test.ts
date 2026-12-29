@@ -35,9 +35,6 @@ const input = (overrides: Partial<QuoteCardInput> = {}): QuoteCardInput => ({
   ...overrides,
 });
 
-const QR_URL =
-  'https://web.readalong.invalid/o/book/75abe2d2e1c5116273d2116b6266114a/annotation/abc123?cfi=epubcfi(%2F6%2F248!%2F4%2F2%2C%2F1%3A0%2C%2F3%3A45)';
-
 const LAYOUTS = Object.keys(QUOTE_CARD_LAYOUTS) as QuoteCardLayoutId[];
 const SHAPES = Object.keys(QUOTE_CARD_SIZES) as QuoteCardShape[];
 const texts = (elements: QuoteCardElement[]) =>
@@ -52,92 +49,34 @@ describe('quote card layouts', () => {
 
   for (const id of LAYOUTS) {
     for (const shape of SHAPES) {
-      for (const qrUrl of [undefined, QR_URL]) {
-        test(`${id} / ${shape}${qrUrl ? ' / QR' : ''} keeps every element inside the card`, () => {
-          const layout = QUOTE_CARD_LAYOUTS[id](input({ shape, qrUrl }), measure);
-          const size = QUOTE_CARD_SIZES[shape];
-          expect(layout.width).toBe(size.width);
-          if (shape !== 'fit') expect(layout.height).toBe(size.height);
-          for (const el of layout.elements) {
-            if (el.type === 'text') {
-              const w = measure(el.text, el.font);
-              const left =
-                el.align === 'left' ? el.x : el.align === 'right' ? el.x - w : el.x - w / 2;
-              expect(left).toBeGreaterThanOrEqual(-HANG);
-              expect(left + w).toBeLessThanOrEqual(layout.width + HANG);
-              expect(el.y).toBeGreaterThan(0);
-              expect(el.y).toBeLessThan(layout.height);
-            } else {
-              expect(el.x).toBeGreaterThanOrEqual(0);
-              expect(el.y).toBeGreaterThanOrEqual(0);
-              expect(el.x + el.w).toBeLessThanOrEqual(layout.width);
-              expect(el.y + el.h).toBeLessThanOrEqual(layout.height);
-            }
+      test(`${id} / ${shape} keeps every element inside the card`, () => {
+        const layout = QUOTE_CARD_LAYOUTS[id](input({ shape }), measure);
+        const size = QUOTE_CARD_SIZES[shape];
+        expect(layout.width).toBe(size.width);
+        if (shape !== 'fit') expect(layout.height).toBe(size.height);
+        for (const el of layout.elements) {
+          if (el.type === 'text') {
+            const w = measure(el.text, el.font);
+            const left =
+              el.align === 'left' ? el.x : el.align === 'right' ? el.x - w : el.x - w / 2;
+            expect(left).toBeGreaterThanOrEqual(-HANG);
+            expect(left + w).toBeLessThanOrEqual(layout.width + HANG);
+            expect(el.y).toBeGreaterThan(0);
+            expect(el.y).toBeLessThan(layout.height);
+          } else {
+            expect(el.x).toBeGreaterThanOrEqual(0);
+            expect(el.y).toBeGreaterThanOrEqual(0);
+            expect(el.x + el.w).toBeLessThanOrEqual(layout.width);
+            expect(el.y + el.h).toBeLessThanOrEqual(layout.height);
           }
-          // The signature comes only with the QR code.
-          expect(texts(layout.elements).includes('Readalong')).toBe(!!qrUrl);
-          expect(layout.elements.some((e) => e.type === 'image' && e.image !== 'cover')).toBe(
-            false,
-          );
-          expect(texts(layout.elements).join(' ')).toContain('Understandest thou what thou');
-          const qr = layout.elements.filter((e) => e.type === 'qr');
-          expect(qr).toEqual(qrUrl ? [expect.objectContaining({ value: qrUrl })] : []);
-        });
-      }
+        }
+        // The card carries no branding.
+        expect(texts(layout.elements)).not.toContain('Readalong');
+        expect(layout.elements.some((e) => e.type === 'image' && e.image !== 'cover')).toBe(false);
+        expect(texts(layout.elements).join(' ')).toContain('Understandest thou what thou');
+      });
     }
   }
-
-  test('signs every layout with the given label alongside the QR code only', () => {
-    for (const id of LAYOUTS) {
-      const withQr = QUOTE_CARD_LAYOUTS[id](
-        input({ brand: 'via Readalong', qrUrl: QR_URL }),
-        measure,
-      );
-      expect(texts(withQr.elements)).toContain('via Readalong');
-      const withoutQr = QUOTE_CARD_LAYOUTS[id](input({ brand: 'via Readalong' }), measure);
-      expect(texts(withoutQr.elements).join(' ')).not.toContain('Readalong');
-    }
-  });
-
-  test('a card without a QR code gives the room to the quote', () => {
-    const quoteSize = (layout: ReturnType<(typeof QUOTE_CARD_LAYOUTS)['classic']>) => {
-      const first = layout.elements.find((e) => e.type === 'text' && e.text.startsWith('30'));
-      return Number(/(\d+)px/.exec(first?.type === 'text' ? first.font : '')?.[1]);
-    };
-    for (const id of ['centered', 'cover', 'page'] as const) {
-      // Long enough that the room, not the maximum size, decides the size.
-      const long = { shape: 'portrait' as const, text: `${ACTS_8_30_31}\n${ACTS_8_30_31}` };
-      const plain = QUOTE_CARD_LAYOUTS[id](input(long), measure);
-      const withQr = QUOTE_CARD_LAYOUTS[id](input({ ...long, qrUrl: QR_URL }), measure);
-      expect(quoteSize(plain)).toBeGreaterThan(quoteSize(withQr));
-    }
-  });
-
-  test('signs the card "Readalong" in the chapter and date style', () => {
-    const layout = QUOTE_CARD_LAYOUTS.classic(input({ qrUrl: QR_URL }), measure);
-    const textEls = layout.elements.filter(
-      (e): e is Extract<QuoteCardElement, { type: 'text' }> => e.type === 'text',
-    );
-    const mark = textEls.find((e) => e.text === 'Readalong')!;
-    const meta = textEls.find((e) => e.text.startsWith('Acts Of The Apostles'))!;
-    expect(mark.color).toBe(meta.color);
-    expect(mark.alpha ?? 1).toBe(meta.alpha ?? 1);
-    expect(mark.font).toBe(meta.font);
-  });
-
-  test('classic puts the wordmark at the end of the last book-info line', () => {
-    const layout = QUOTE_CARD_LAYOUTS.classic(input({ qrUrl: QR_URL }), measure);
-    const textEls = layout.elements.filter(
-      (e): e is Extract<QuoteCardElement, { type: 'text' }> => e.type === 'text',
-    );
-    const mark = textEls.find((e) => e.text === 'Readalong')!;
-    const meta = textEls.find((e) => e.text.startsWith('Acts Of The Apostles'))!;
-    expect(mark.y).toBe(meta.y);
-    expect(mark.align).toBe('right');
-    expect(meta.x + measure(meta.text, meta.font)).toBeLessThan(
-      mark.x - measure(mark.text, mark.font),
-    );
-  });
 
   test('treats book fields made only of invisible characters as missing', () => {
     const blank = QUOTE_CARD_LAYOUTS.classic(input({ author: '\u200b' }), measure);
@@ -146,39 +85,13 @@ describe('quote card layouts', () => {
   });
 
   test('classic centers the footer between the rule and the bottom edge', () => {
-    for (const qrUrl of [undefined, QR_URL]) {
-      const layout = QUOTE_CARD_LAYOUTS.classic(input({ shape: 'fit', qrUrl }), measure);
-      const rule = layout.elements.find((e) => e.type === 'rect')!;
-      const cover = layout.elements.find((e) => e.type === 'image')!;
-      if (rule.type !== 'rect' || cover.type !== 'image') throw new Error('missing rule or cover');
-      const above = cover.y - (rule.y + rule.h);
-      const below = layout.height - (cover.y + cover.h);
-      expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
-    }
-  });
-
-  test('classic sizes the QR code like the cover, with the wordmark beside it', () => {
-    const layout = QUOTE_CARD_LAYOUTS.classic(input({ qrUrl: QR_URL }), measure);
-    const qr = layout.elements.find((e) => e.type === 'qr')!;
+    const layout = QUOTE_CARD_LAYOUTS.classic(input({ shape: 'fit' }), measure);
+    const rule = layout.elements.find((e) => e.type === 'rect')!;
     const cover = layout.elements.find((e) => e.type === 'image')!;
-    const textEls = layout.elements.filter(
-      (e): e is Extract<QuoteCardElement, { type: 'text' }> => e.type === 'text',
-    );
-    const mark = textEls.find((e) => e.text === 'Readalong')!;
-    const meta = textEls.find((e) => e.text.startsWith('Acts Of The Apostles'))!;
-    if (qr.type !== 'qr' || cover.type !== 'image') throw new Error('missing qr or cover');
-    expect(qr.x + qr.w).toBe(layout.width - 96);
-    expect(qr.h).toBe(cover.h);
-    expect(qr.y).toBe(cover.y);
-    expect(mark.y).toBe(meta.y);
-    expect(mark.x).toBeLessThan(qr.x);
-    // Footer text level with the QR code ends before it.
-    for (const el of textEls) {
-      if (el.y > qr.y && el.y < qr.y + qr.h) {
-        const right = el.align === 'right' ? el.x : el.x + measure(el.text, el.font);
-        expect(right).toBeLessThan(qr.x);
-      }
-    }
+    if (rule.type !== 'rect' || cover.type !== 'image') throw new Error('missing rule or cover');
+    const above = cover.y - (rule.y + rule.h);
+    const below = layout.height - (cover.y + cover.h);
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
   });
 
   test('fit grows with the quote and truncates past its cap', () => {

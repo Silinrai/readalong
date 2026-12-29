@@ -7,6 +7,7 @@ import { Book, BookConfig, BookNote } from '@/types/book';
 import { SystemSettings } from '@/types/settings';
 import type { PageStatEvent, StatBook } from '@/types/statistics';
 import { StatisticsDb } from '@/services/statistics/statisticsDb';
+import { safeLoadJSON } from '@/services/persistence';
 import { getBookDirOfPath, getLibraryFilename, getLocalBookFilename } from '@/utils/book';
 import { getAbsOfflineDir } from '@/utils/audiobook';
 import { stampBookConfigSchema } from '@/utils/serializer';
@@ -414,8 +415,9 @@ async function collectBackupEntries(
     // Offline Audiobookshelf audio (#6256) is re-downloadable and can run to
     // gigabytes, each file read into memory here.
     .filter(({ entryName }) => !isAbsOfflineEntry(entryName))
-    // A restore killed mid-file leaves its `.part` temp file behind.
-    .filter(({ entryName }) => !entryName.endsWith('.part'));
+    // A restore killed mid-file leaves its `.part` temp file behind, and
+    // config.json.bak is only this device's spare copy of config.json.
+    .filter(({ entryName }) => !/\.part$|\/config\.json\.bak$/.test(entryName));
   // A book's search index is rebuilt from its file on demand, so leave it out
   // when that file is in this backup (#7390). A cloud-only or external book
   // keeps its index: library search reads it without the file.
@@ -683,14 +685,20 @@ async function restoreLibraryEntries(
   for (const entry of configMerges) {
     tick(entry.filename);
     const data = await entry.getData!(new Uint8ArrayWriter());
-    let currentConfig: Partial<BookConfig> = {};
+    let backupConfig: Partial<BookConfig>;
     try {
-      const str = (await appService.readFile(entry.filename, 'Books', 'text')) as string;
-      currentConfig = JSON.parse(str);
-    } catch {
-      /* use empty config if current doesn't exist */
+      backupConfig = JSON.parse(new TextDecoder().decode(data));
+    } catch (error) {
+      // One damaged config must not stop every other book from being restored.
+      console.warn(`Skipping unreadable ${entry.filename} in backup:`, error);
+      continue;
     }
-    const backupConfig: Partial<BookConfig> = JSON.parse(new TextDecoder().decode(data));
+    const currentConfig = await safeLoadJSON<Partial<BookConfig>>(
+      appService,
+      entry.filename,
+      'Books',
+      {},
+    );
     const mergedConfig = mergeBookConfigs(currentConfig, backupConfig);
     mergedConfigs.push({ filename: entry.filename, json: JSON.stringify(mergedConfig) });
   }

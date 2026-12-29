@@ -11,6 +11,7 @@ import {
   PARAGRAPH_FONT_SCALE_OPTIONS,
   saveParagraphFontScaleIndex,
 } from '@/utils/paragraphPresentation';
+import { useBackKey } from '../../hooks/useBackKey';
 import { useParagraphMode } from '../../hooks/useParagraphMode';
 import ParagraphBar from './ParagraphBar';
 import ParagraphOverlay from './ParagraphOverlay';
@@ -37,6 +38,8 @@ const ParagraphControl: React.FC<ParagraphControlProps> = ({ bookKey, viewRef, g
     toggleTtsAudio,
     reengageTtsFollow,
   } = useParagraphMode({ bookKey, viewRef });
+
+  useBackKey(!!paragraphConfig?.enabled, toggleParagraphMode);
 
   // Device-level display scale for the paragraph text (#5246), persisted like
   // the RSVP overlay's display settings.

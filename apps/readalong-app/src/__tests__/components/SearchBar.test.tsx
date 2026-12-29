@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   viewAvailable: true,
   setSearchResults: vi.fn(),
   setSearchError: vi.fn(),
+  setSearchStatus: vi.fn(),
   resolveSearchResultCfis: vi.fn(),
   // Stable like the real context value; a fresh object per render would
   // re-fire the [appService, isVisible] effect and double the search.
@@ -64,7 +65,7 @@ vi.mock('@/store/sidebarStore', () => ({
     setSearchResults: mocks.setSearchResults,
     setSearchProgress: vi.fn(),
     setSearchError: mocks.setSearchError,
-    setSearchStatus: vi.fn(),
+    setSearchStatus: mocks.setSearchStatus,
     getSearchStatus: () => 'searching',
     getSearchNavState: () => ({ searchTerm: mocks.searchTerm, searchError: null }),
   }),
@@ -144,6 +145,29 @@ describe('SearchBar', () => {
   // Every publish re-renders the reader and the results list, which redo work
   // over all results so far; publishing each chapter's results as it arrived
   // made a repeated search in a long book take minutes (#7584).
+  // Opening a hit closes an unpinned sidebar, which unmounts the bar.
+  it('keeps and highlights what it found when it unmounts mid-search', async () => {
+    mocks.resolveSearchResultCfis.mockResolvedValue([{ cfi: 'test-cfi' }]);
+    mocks.searchLibraryBooks.mockImplementation(async function* () {
+      yield {
+        type: 'result',
+        result: { index: 0, label: 'Chapter', subitems: [{ locator: {}, excerpt: 'Match' }] },
+      };
+      await new Promise(() => {}); // the next chapter is still being searched
+    });
+    await renderBar();
+    expect(mocks.viewSearch).not.toHaveBeenCalled();
+
+    cleanup();
+
+    const results = [
+      { index: 0, label: 'Chapter', subitems: [{ cfi: 'test-cfi', excerpt: 'Match' }] },
+    ];
+    expect(mocks.setSearchStatus).toHaveBeenLastCalledWith('book-1', 'completed');
+    expect(mocks.setSearchResults).toHaveBeenLastCalledWith('book-1', results);
+    expect(mocks.viewSearch).toHaveBeenCalledWith(expect.objectContaining({ results }));
+  });
+
   it('publishes chapters that arrive together in one update', async () => {
     mocks.resolveSearchResultCfis.mockImplementation(async (_s, _b, locators: unknown[]) =>
       locators.map((_, i) => ({ cfi: `cfi-${i}` })),

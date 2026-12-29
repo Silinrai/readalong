@@ -2,22 +2,15 @@ import clsx from 'clsx';
 import dayjs from 'dayjs';
 import React from 'react';
 import { MdCloudSync } from 'react-icons/md';
-import { v4 as uuidv4 } from 'uuid';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation, type TranslationFunc } from '@/hooks/useTranslation';
-import { useSettingsStore } from '@/store/settingsStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useFileSyncStore } from '@/store/fileSyncStore';
 import { eventDispatcher } from '@/utils/event';
 import { formatSyncFailure } from '@/services/sync/file/syncResult';
-import { FileSyncEngine } from '@/services/sync/file/engine';
-import { syncFonts } from '@/services/sync/file/fonts';
+import { runFileLibrarySyncPass } from '@/services/sync/file/runLibrarySync';
 import { FileSyncError } from '@/services/sync/file/provider';
-import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
-import {
-  createFileSyncProvider,
-  type FileSyncBackendKind,
-} from '@/services/sync/file/providerRegistry';
+import type { FileSyncBackendKind } from '@/services/sync/file/providerRegistry';
 import type { KOSyncStrategy } from '@/types/settings';
 import { BoxedList, SettingsRow, SettingsSelect, SettingsSwitchRow } from '../primitives';
 
@@ -60,6 +53,8 @@ const formatSyncError = (_: TranslationFunc, e: unknown): string => {
         return _('Remote resource not found');
       case 'NETWORK':
         return _('Network error');
+      case 'QUOTA_EXCEEDED':
+        return _('Google Drive is full');
     }
     if (typeof e.status === 'number') {
       return _('Sync failed (status {{status}})', { status: e.status });
@@ -83,16 +78,11 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   syncNowDisabled = false,
 }) => {
   const _ = useTranslation();
-  const { settings } = useSettingsStore();
   const { envConfig } = useEnv();
 
   const isSyncing = useFileSyncStore((s) => s.byKind[kind]?.isSyncing ?? false);
   const syncProgressLabel = useFileSyncStore((s) => s.byKind[kind]?.progressLabel ?? null);
   const syncProgressDetail = useFileSyncStore((s) => s.byKind[kind]?.progressDetail ?? null);
-  const beginSync = useFileSyncStore((s) => s.beginSync);
-  const updateProgress = useFileSyncStore((s) => s.updateProgress);
-  const endSync = useFileSyncStore((s) => s.endSync);
-  const setLastError = useFileSyncStore((s) => s.setLastError);
 
   const handleToggleSyncBooks = () => persist({ syncBooks: !(stored.syncBooks ?? false) });
   const handleToggleFullSync = () => persist({ fullSync: !(stored.fullSync ?? false) });
@@ -111,79 +101,28 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
     if (useFileSyncStore.getState().byKind[kind]?.isSyncing) return;
     if (!stored.enabled) return;
 
-    const { libraryLoaded, library } = useLibraryStore.getState();
-    const appService = await envConfig.getAppService();
-
-    let currentLibrary = library ?? [];
-    if (!libraryLoaded && appService) {
-      currentLibrary = await appService.loadLibraryBooks();
-      // Hydrate the store before syncing so the engine's addBookToLibrary /
-      // updateBookMetadata merge against the real library, not an empty one.
-      useLibraryStore.getState().setLibrary(currentLibrary);
+    // Settings can be open before the library was loaded; the pass needs it.
+    if (!useLibraryStore.getState().libraryLoaded) {
+      const appService = await envConfig.getAppService();
+      useLibraryStore.getState().setLibrary(await appService.loadLibraryBooks());
     }
 
-    // Count only live books for the progress label, but sync the FULL library
-    // (including soft-deleted books): the engine tombstones deleted books in
-    // library.json so deletions propagate, and keeping them in the input set
-    // stops the discovery pass from re-downloading a book the user just deleted.
-    const liveBookCount = currentLibrary.filter((b) => !b.deletedAt).length;
-
-    // Lazily ensure a deviceId so the first cross-device sync attributes its
-    // rows correctly (the reader hook also touches this on first push).
-    let deviceId = stored.deviceId;
-    if (!deviceId) {
-      deviceId = uuidv4();
-      await persist({ deviceId });
-    }
-
-    // Acquire the global library-sync mutex; bail if another backend's Sync now
-    // is already mutating the local library.
-    if (!beginSync(kind, _('Syncing {{n}} / {{total}}', { n: 0, total: liveBookCount }))) {
-      return;
-    }
-
-    try {
-      const provider = await createFileSyncProvider(kind, settings);
-      if (!provider) {
-        throw new FileSyncError('Sync backend is not available on this device', 'UNKNOWN');
-      }
-      const store = createAppLocalStore({ appService, settings, envConfig });
-      const engine = new FileSyncEngine(provider, store);
-      const strategy = stored.strategy === 'prompt' ? 'silent' : (stored.strategy ?? 'silent');
-      const result = await engine.syncLibrary(currentLibrary, {
-        strategy,
-        syncBooks: stored.syncBooks ?? false,
-        fullSync: stored.fullSync ?? false,
-        deviceId: deviceId as string,
-        onProgress: ({ book, index, total, action }) => {
-          const actionStr = action === 'downloading' ? _('Downloading') : _('Uploading');
-          updateProgress(
-            kind,
-            _('{{action}} {{n}} / {{total}}', { action: actionStr, n: index + 1, total }),
-            book.title || book.hash.slice(0, 8),
-          );
-        },
+    let error: unknown;
+    const result = await runFileLibrarySyncPass(envConfig, _, {
+      fullSync: stored.fullSync ?? false,
+      onError: (e) => {
+        error = e;
+      },
+    });
+    if (error) {
+      eventDispatcher.dispatch('toast', { type: 'error', message: formatSyncError(_, error) });
+    } else if (result && !formatSyncFailure(result, _)) {
+      eventDispatcher.dispatch('toast', {
+        type: 'info',
+        message: _('{{count}} book(s) synced', { count: result.booksSynced }),
       });
-
-      // Custom fonts ride the same pass (#7793); a font failure is not a library one.
-      await syncFonts(envConfig, provider, strategy).catch((e) =>
-        console.warn('[cloudSync] font sync failed', kind, e),
-      );
-      const failure = formatSyncFailure(result, _);
-      setLastError(kind, failure);
-      if (!failure) {
-        await persist({ lastSyncedAt: Date.now() });
-        eventDispatcher.dispatch('toast', {
-          type: 'info',
-          message: _('{{count}} book(s) synced', { count: result.booksSynced }),
-        });
-      }
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      setLastError(kind, message);
-      eventDispatcher.dispatch('toast', { type: 'error', message: formatSyncError(_, e) });
-    } finally {
-      endSync(kind);
+    } else {
+      eventDispatcher.dispatch('toast', { type: 'error', message: _('Sync failed.') });
     }
   };
 

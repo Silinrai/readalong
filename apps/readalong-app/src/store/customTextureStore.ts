@@ -23,7 +23,6 @@ interface TextureStoreState {
   getTexture: (id: string) => CustomTexture | undefined;
   getAllTextures: () => CustomTexture[];
   getAvailableTextures: () => CustomTexture[];
-  clearAllTextures: () => void;
 
   /** Look up a local texture by its cross-device contentId. */
   findByContentId: (contentId: string) => CustomTexture | undefined;
@@ -32,10 +31,7 @@ interface TextureStoreState {
   loadTexture: (envConfig: EnvConfigType, textureId: string) => Promise<CustomTexture>;
   loadTextures: (envConfig: EnvConfigType, textureIds: string[]) => Promise<CustomTexture[]>;
   loadAllTextures: (envConfig: EnvConfigType) => Promise<CustomTexture[]>;
-  unloadTexture: (textureId: string) => boolean;
-  unloadAllTextures: () => void;
 
-  getLoadedTextures: () => CustomTexture[];
   isTextureLoaded: (textureId: string) => boolean;
 
   loadCustomTextures: (envConfig: EnvConfigType) => Promise<void>;
@@ -157,17 +153,6 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
     return get().textures.filter((texture) => !texture.deletedAt);
   },
 
-  clearAllTextures: () => {
-    const { textures } = get();
-    textures.forEach((texture) => {
-      if (texture.blobUrl) {
-        URL.revokeObjectURL(texture.blobUrl);
-      }
-    });
-
-    set({ textures: [] });
-  },
-
   loadTexture: async (envConfig, textureId) => {
     const texture = get().getTexture(textureId);
 
@@ -251,44 +236,6 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
     return await get().loadTextures(envConfig, textureIds);
   },
 
-  unloadTexture: (textureId) => {
-    const texture = get().getTexture(textureId);
-
-    if (texture?.blobUrl) {
-      URL.revokeObjectURL(texture.blobUrl);
-    }
-
-    return get().updateTexture(textureId, {
-      blobUrl: undefined,
-      loaded: false,
-      error: undefined,
-    });
-  },
-
-  unloadAllTextures: () => {
-    const textures = get().getAllTextures();
-
-    textures.forEach((texture) => {
-      if (texture.blobUrl) {
-        URL.revokeObjectURL(texture.blobUrl);
-      }
-    });
-
-    textures.forEach((texture) => {
-      get().updateTexture(texture.id, {
-        blobUrl: undefined,
-        loaded: false,
-        error: undefined,
-      });
-    });
-  },
-
-  getLoadedTextures: () => {
-    return get()
-      .getAvailableTextures()
-      .filter((texture) => texture.loaded && !texture.error);
-  },
-
   isTextureLoaded: (textureId) => {
     const texture = get().getTexture(textureId);
     return texture?.loaded === true && !texture.error && !texture.deletedAt;
@@ -349,22 +296,6 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
     }
   },
 }));
-
-/**
- * Look up a texture by its cross-device contentId, falling back to the
- * persisted `settings.customTextures` when the in-memory store is empty.
- * The pull-side orchestrator runs at app boot — earlier than the color
- * panel mount, so loadCustomTextures hasn't hydrated the zustand store
- * yet. Without the fallback every refresh would mint a fresh bundleDir
- * per row and re-download.
- */
-export const findTextureByContentId = (contentId: string): CustomTexture | undefined => {
-  if (!contentId) return undefined;
-  const inMemory = useCustomTextureStore.getState().findByContentId(contentId);
-  if (inMemory) return inMemory;
-  const persisted = useSettingsStore.getState().settings?.customTextures ?? [];
-  return persisted.find((t) => t.contentId === contentId && !t.deletedAt);
-};
 
 // Cleanup blob URLs before page unload
 if (typeof window !== 'undefined') {

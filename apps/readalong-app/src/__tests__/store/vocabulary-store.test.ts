@@ -63,19 +63,7 @@ describe('vocabularyStore', () => {
     expect(useVocabularyStore.getState().entries[id]!.modifiedAt).toBe(1000);
   });
 
-  it('exposes Learning and Mastered keys with hints per language', () => {
-    const s = useVocabularyStore.getState();
-    const a = s.ensureEntry('Captain', 'en');
-    s.setState(a, 'learning');
-    s.setHint(a, '船长');
-    s.setState(s.ensureEntry('cryptic', 'en'), 'mastered');
-    s.setState(s.ensureEntry('perro', 'es'), 'learning');
-    const { learning, mastered } = useVocabularyStore.getState().getLearningAndMastered('en');
-    expect([...learning]).toEqual([['captain', '船长']]);
-    expect([...mastered]).toEqual(['cryptic']);
-  });
-
-  it('tombstones a removed word and hides it from Word Lens', () => {
+  it('tombstones a removed word and clears its state', () => {
     const s = useVocabularyStore.getState();
     const id = s.ensureEntry('cryptic', 'en');
     s.setState(id, 'mastered');
@@ -83,7 +71,6 @@ describe('vocabularyStore', () => {
     s.remove(id);
     const e = useVocabularyStore.getState().entries[id]!;
     expect(e).toMatchObject({ deletedAt: 2000, modifiedAt: 2000, state: 'none', dirty: true });
-    expect(useVocabularyStore.getState().getLearningAndMastered('en').mastered.size).toBe(0);
   });
 
   it('starts a removed word afresh when it is looked up again', () => {

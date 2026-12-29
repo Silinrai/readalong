@@ -80,8 +80,8 @@ describe('SectionTimeline', () => {
     const mixedTotal = timeline.getDuration();
     // Sentence A0's estimate (~3s at 15cps) was replaced by the 10s measured value.
     expect(mixedTotal).toBeGreaterThan(estimatedTotal + 5);
-    expect(timeline.getMeasuredFraction()).toBeGreaterThan(0);
-    expect(timeline.getMeasuredFraction()).toBeLessThan(1);
+    expect(timeline.getBufferedFraction(0)).toBeGreaterThan(0);
+    expect(timeline.getBufferedFraction(0)).toBeLessThan(1);
   });
 
   test('positionAt sums prior durations plus the within-sentence offset', () => {
@@ -165,6 +165,6 @@ describe('SectionTimeline', () => {
     timeline.setVoice(voiceB);
     // Voice B has no measured data: everything estimates again.
     expect(timeline.getDuration()).toBeLessThan(withMeasured);
-    expect(timeline.getMeasuredFraction()).toBe(0);
+    expect(timeline.getBufferedFraction(0)).toBe(0);
   });
 });

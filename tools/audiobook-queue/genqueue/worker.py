@@ -11,6 +11,7 @@ done but not as measured speed, so the time-left estimate isn't flattered.
 """
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
 import traceback
@@ -23,17 +24,20 @@ from .progress import RATE_KEY
 from .store import Job, JobStore
 
 POC = Path(__file__).resolve().parent.parent
-
-
+VOICES_KEY = "voices"   # VoiceStudio's voice list, as last seen
 
 # A phone may be downloading the audiobook so far (early import) right when
 # the next chapter is saved. Windows can't replace a file that is open, so
-# wait for the download to finish rather than counting the chapter as failed.
-PUBLISH_WAIT_S = 120.0
+# wait a little; the next chapter publishes this one too. Only the finished
+# book waits long: a whole audiobook can take a phone many minutes.
+INTERIM_WAIT_S = 5.0
+FINAL_WAIT_S = 1800.0
 
 
-def publish(tmp: Path, dest: Path, wait_s: float = PUBLISH_WAIT_S) -> None:
-    """Move ``tmp`` over ``dest``, retrying while ``dest`` is in use."""
+def publish(tmp: Path, dest: Path, wait_s: float = FINAL_WAIT_S,
+            check: Callable[[], None] | None = None) -> None:
+    """Move ``tmp`` over ``dest``, retrying while ``dest`` is in use.
+    ``check`` may raise to stop waiting."""
     deadline = time.monotonic() + wait_s
     delay = 0.2
     while True:
@@ -43,9 +47,10 @@ def publish(tmp: Path, dest: Path, wait_s: float = PUBLISH_WAIT_S) -> None:
         except PermissionError:
             if time.monotonic() >= deadline:
                 raise
+            if check:
+                check()
             time.sleep(delay)
             delay = min(delay * 2, 5.0)
-VOICES_KEY = "voices"   # VoiceStudio's voice list, as last seen
 
 
 class JobCancelled(Exception):
@@ -135,10 +140,12 @@ class Worker:
     def nudge(self) -> None:
         self._wake.set()
 
-    def start(self) -> None:
-        self.recover()
+    def start(self) -> list[str]:
+        """Returns recover()'s notes."""
+        notes = self.recover()
         self.thread = threading.Thread(target=self.run, name="genqueue-worker", daemon=True)
         self.thread.start()
+        return notes
 
     def stop(self, timeout: float = 10) -> None:
         self._stop.set()
@@ -293,9 +300,13 @@ class Worker:
             final, _report = audiosync.sync_files(st, Path(job.epub_path), Path(job.audio_path), home / "work",
                                                   home, log=lambda _m: None, progress=progress,
                                                   should_stop=should_stop)
+            with self._lock:
+                if job.id in self._cancel:
+                    raise audiosync.SyncStopped()
             self.store.update(job.id, stage_note="Copying to Google Drive")
-            audiosync.deliver(st, final, log=lambda _m: None)
-            self.store.update(job.id, state="completed", stage_note="", error="", output_epub=str(final),
+            missed = audiosync.deliver(st, final, log=lambda _m: None)
+            note = f"Not copied to {', '.join(missed)}" if missed else ""
+            self.store.update(job.id, state="completed", stage_note=note, error="", output_epub=str(final),
                               chars_done=self.SYNC_UNITS, finished_at=time.time(),
                               elapsed_seconds=base_elapsed + time.time() - started)
         except audiosync.SyncStopped:
@@ -330,17 +341,34 @@ class Worker:
             self._remember_voices()
             book, chapters, tts = self.backend.open(job)
             chapters = [c for c in chapters if c.key >= job.first_chapter]
-            sizes = {c.key: self.backend.plan(book, c) for c in chapters}
+            plans = [(c, self.backend.plan(book, c)) for c in chapters]
+            plans = [(c, sizes) for c, sizes in plans if sizes]   # nothing to read: pictures only
+            chapters = [c for c, _ in plans]
+            if not chapters:
+                raise ValueError("No text to read in this book")
+            # A rerun keeps the file on disk until it has as many chapters
+            # again. (Older jobs only have the count of their last run.)
+            published = max(job.chapters_published, job.chapters_done)
             job = self.store.update(
                 job.id, state="processing", stage_note="", chapters_total=len(chapters),
-                chapters_done=0, sentences_total=sum(len(v) for v in sizes.values()),
-                sentences_done=0, chars_total=sum(sum(v) for v in sizes.values()), chars_done=0,
+                chapters_done=0, sentences_total=sum(len(v) for _, v in plans),
+                sentences_done=0, chars_total=sum(sum(v) for _, v in plans), chars_done=0,
                 audio_seconds=0.0)
             out_dir = Path(job.out_dir) if job.out_dir else self._default_out(job)
             out_dir.mkdir(parents=True, exist_ok=True)
             epub_out = out_dir / f"{out_dir.name}.narrated.epub"
             self.store.update(job.id, out_dir=str(out_dir))
+            if not epub_out.exists():
+                published = 0
+            tmp = epub_out.with_suffix(".tmp")
             narrations, failed = [], []
+            unpublished = False
+
+            def publish_book(wait_s: float) -> None:
+                self.backend.write_epub(book, narrations, tmp)
+                publish(tmp, epub_out, wait_s, check=lambda: self._check_cancel(job))
+                self.store.update(job.id, output_epub=str(epub_out), chapters_published=len(narrations))
+
             meter = Meter(self, job.id, tts, started, base_elapsed)
             for n, chapter in enumerate(chapters, 1):
                 # The title only: the phone shows "chapter n of N" from the counts.
@@ -357,17 +385,22 @@ class Worker:
                     failed.append(chapter.key)
                     self.store.update(job.id, error=f"Chapter {chapter.key}: {e}"[:500],
                                       failed_chapters=list(failed))
-                    meter.next_chapter()
+                    meter.flush()
                     continue
                 narrations.append(narration)
-                tmp = epub_out.with_suffix(".tmp")
-                self.backend.write_epub(book, narrations, tmp)
-                publish(tmp, epub_out)
+                unpublished = True
+                if len(narrations) >= published:
+                    try:
+                        publish_book(INTERIM_WAIT_S)
+                        unpublished = False
+                    except PermissionError:
+                        pass  # being downloaded: the next chapter publishes this one too
                 cur = self.store.get(job.id)
                 self.store.update(job.id, chapters_done=cur.chapters_done + 1,
-                                  audio_seconds=cur.audio_seconds + narration.duration,
-                                  output_epub=str(epub_out))
-                meter.next_chapter()
+                                  audio_seconds=cur.audio_seconds + narration.duration)
+                meter.flush()
+            if unpublished and (not failed or len(narrations) >= published):
+                publish_book(FINAL_WAIT_S)
             final = dict(elapsed_seconds=base_elapsed + time.time() - started, finished_at=time.time())
             if failed:
                 self.store.update(job.id, state="failed", stage_note="",
@@ -384,8 +417,14 @@ class Worker:
         except Exception as e:
             cur = self.store.get(job.id)
             if cur and cur.state not in {"failed", "completed", "cancelled"}:
-                self.store.update(job.id, state="failed", stage_note="", error=str(e)[:500],
-                                  elapsed_seconds=base_elapsed + time.time() - started)
+                el = base_elapsed + time.time() - started
+                self.alive_at = 0.0
+                if self.backend.ping():
+                    self.store.update(job.id, state="failed", stage_note="", error=str(e)[:500],
+                                      elapsed_seconds=el)
+                else:  # it closed while the book was being opened: not the book's fault
+                    self.store.update(job.id, state="waiting", elapsed_seconds=el,
+                                      stage_note="Will resume: VoiceStudio stopped answering")
         finally:
             self.current = None
             # A cancel that arrived before the job's first check would
@@ -402,17 +441,29 @@ class Worker:
     def _default_out(self, job: Job) -> Path:
         from epub_extract import safe_name  # noqa: PLC0415 (poc module on sys.path)
         base = POC / "out" / safe_name(Path(job.filename or job.title).stem)
-        # Another book, or the same book in another voice, already writes
-        # there: keep them apart. (A bare checksum is the older marker.)
+        # Another book, or the same book in another voice, already writes there:
+        # keep them apart. A bare checksum marks the default voice's folder.
         key = f"{job.checksum}:{job.profile}" if job.profile else job.checksum
-        marker = base / ".genqueue-checksum"
-        if base.exists() and marker.exists() and marker.read_text().strip() not in {key, job.checksum}:
-            suffix = f"-{job.checksum[:8]}"
+        others = {Path(j.out_dir) for j in self.store.all() if j.out_dir and j.id != job.id}
+
+        def free(folder: Path) -> bool:
+            marker = folder / ".genqueue-checksum"
+            if folder in others:
+                return False
+            if marker.exists():
+                return marker.read_text(encoding="utf-8").strip() == key
+            return not any(folder.glob("*.narrated.epub"))
+
+        if not free(base):
+            name = f"{base.name}-{job.checksum[:8]}"
             if job.profile:
-                suffix += f"-{safe_name(job.profile)[:16]}"
-            base = base.with_name(f"{base.name}{suffix}")
+                # The hash keeps apart voices whose names start alike.
+                name += f"-{safe_name(job.profile)[:16]}-{hashlib.sha256(job.profile.encode()).hexdigest()[:6]}"
+            base, n = base.with_name(name), 2
+            while not free(base):
+                base, n = base.with_name(f"{name}-{n}"), n + 1
         base.mkdir(parents=True, exist_ok=True)
-        (base / ".genqueue-checksum").write_text(key)
+        (base / ".genqueue-checksum").write_text(key, encoding="utf-8")
         return base
 
     def _set_priority(self) -> None:
@@ -427,7 +478,6 @@ class Meter:
     def __init__(self, worker: Worker, job_id: str, inner, started: float, base_elapsed: float):
         self.w, self.job_id, self.inner = worker, job_id, inner
         self.started, self.base_elapsed = started, base_elapsed
-        self.chapter_chars = self.chapter_sentences = 0
         self._pending_chars = self._pending_sentences = 0
         self._fresh_chars, self._fresh_seconds = 0, 0.0
         self._last_flush = 0.0
@@ -446,8 +496,6 @@ class Meter:
         if not hit:
             self._fresh_chars += len(text)
             self._fresh_seconds += time.time() - t0
-        self.chapter_chars += len(text)
-        self.chapter_sentences += 1
         self._pending_chars += len(text)
         self._pending_sentences += 1
         if time.time() - self._last_flush > 2:
@@ -478,7 +526,3 @@ class Meter:
         self._pending_chars = self._pending_sentences = 0
         self._fresh_chars, self._fresh_seconds = 0, 0.0
         self._last_flush = time.time()
-
-    def next_chapter(self) -> None:
-        self.flush()
-        self.chapter_chars = self.chapter_sentences = 0

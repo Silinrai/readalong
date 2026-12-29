@@ -16,6 +16,7 @@ import { liftDarkTextColors } from '@/utils/style';
 import type { DictionaryProvider, ImportedDictionary } from '../types';
 import type { DictionaryFileOpener } from './starDictProvider';
 import { SlobReader } from '../slobReader';
+import { createLazyReader } from './lazyReader';
 
 const renderEntry = (
   container: HTMLElement,
@@ -71,31 +72,15 @@ export const createSlobProvider = ({
   fs,
   label,
 }: CreateSlobProviderArgs): DictionaryProvider => {
-  let reader: SlobReader | null = null;
-  let initPromise: Promise<SlobReader> | null = null;
-  let initError: Error | null = null;
-
-  const initOnce = async (): Promise<SlobReader> => {
-    if (reader) return reader;
-    if (initError) throw initError;
-    if (!initPromise) {
-      initPromise = (async () => {
-        if (!dict.files.slob) {
-          throw new Error('Slob bundle is missing the .slob file');
-        }
-        const slobFile = await fs.openFile(`${dict.bundleDir}/${dict.files.slob}`, 'Dictionaries');
-        const r = new SlobReader();
-        await r.load({ slob: slobFile });
-        reader = r;
-        return r;
-      })().catch((err) => {
-        initError = err instanceof Error ? err : new Error(String(err));
-        initPromise = null;
-        throw initError;
-      });
+  const initOnce = createLazyReader(async () => {
+    if (!dict.files.slob) {
+      throw new Error('Slob bundle is missing the .slob file');
     }
-    return initPromise;
-  };
+    const slobFile = await fs.openFile(`${dict.bundleDir}/${dict.files.slob}`, 'Dictionaries');
+    const r = new SlobReader();
+    await r.load({ slob: slobFile });
+    return r;
+  });
 
   return {
     id: dict.id,

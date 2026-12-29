@@ -13,7 +13,6 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
-  type Modifier,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -27,6 +26,7 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
+import { dragModifiers } from '@/utils/dragModifiers';
 import { eventDispatcher } from '@/utils/event';
 import { evictProvider, isSystemDictionaryEnabled } from '@/services/dictionaries/registry';
 import { BUILTIN_PROVIDER_IDS } from '@/services/dictionaries/types';
@@ -72,32 +72,6 @@ interface ProviderRow {
   disabled?: boolean;
   reason?: string;
 }
-
-// Lock drag movement to the vertical axis — the sortable list is vertical, so
-// any horizontal travel is wasted motion and lets the drag preview drift out
-// from under the row.
-const restrictToVerticalAxis: Modifier = ({ transform }) => ({
-  ...transform,
-  x: 0,
-});
-
-// Clamp the drag preview to the SortableContext's container rect so users
-// can't drag a row out of the dictionaries card.
-const restrictToParentElement: Modifier = ({ containerNodeRect, draggingNodeRect, transform }) => {
-  if (!draggingNodeRect || !containerNodeRect) return transform;
-  const value = { ...transform };
-  if (draggingNodeRect.top + transform.y < containerNodeRect.top) {
-    value.y = containerNodeRect.top - draggingNodeRect.top;
-  } else if (
-    draggingNodeRect.bottom + transform.y >
-    containerNodeRect.top + containerNodeRect.height
-  ) {
-    value.y = containerNodeRect.top + containerNodeRect.height - draggingNodeRect.bottom;
-  }
-  return value;
-};
-
-const dragModifiers: Modifier[] = [restrictToVerticalAxis, restrictToParentElement];
 
 const builtinWebLabel = (id: string, _: (key: string) => string): string => {
   const tpl = getBuiltinWebSearch(id);

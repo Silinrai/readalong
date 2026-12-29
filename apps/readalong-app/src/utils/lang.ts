@@ -66,39 +66,6 @@ export const isCaselessUILang = () => {
   return isCaselessLang(uiLanguage);
 };
 
-const ZH_SCRIPTS_MAPPING: Record<string, string> = {
-  zh: 'zh-Hans',
-  'zh-cn': 'zh-Hans',
-  'zh-hk': 'zh-Hant',
-  'zh-tw': 'zh-Hant',
-  'zh-mo': 'zh-Hant',
-  'zh-hans': 'zh-Hans',
-  'zh-hant': 'zh-Hant',
-};
-
-export const normalizeToFullLang = (langCode: string): string => {
-  try {
-    const locale = new Intl.Locale(langCode.toLowerCase());
-    const maximized = locale.maximize();
-
-    if (maximized.language === 'zh') {
-      return maximized.script === 'Hant' ? 'zh-Hant' : 'zh-Hans';
-    }
-
-    return maximized.region ? `${maximized.language}-${maximized.region}` : langCode;
-  } catch {
-    return ZH_SCRIPTS_MAPPING[langCode.toLowerCase()] || langCode;
-  }
-};
-
-export const normalizeToShortLang = (langCode: string): string => {
-  const lang = langCode.toLowerCase();
-  if (lang.startsWith('zh')) {
-    return ZH_SCRIPTS_MAPPING[lang] || 'zh-Hans';
-  }
-  return lang.split('-')[0]!;
-};
-
 export const normalizedLangCode = (lang: string | null | undefined): string => {
   if (!lang) return '';
   return lang.split('-')[0]!.toLowerCase();

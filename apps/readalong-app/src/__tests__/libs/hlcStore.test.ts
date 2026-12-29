@@ -1,26 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { InMemoryHlcStore, LocalStorageHlcStore, HLC_LOCAL_STORAGE_KEY } from '@/libs/hlcStore';
-
-describe('InMemoryHlcStore', () => {
-  test('initial load returns null', () => {
-    const store = new InMemoryHlcStore();
-    expect(store.load()).toBe(null);
-  });
-
-  test('save then load roundtrips', () => {
-    const store = new InMemoryHlcStore();
-    store.save({ physicalMs: 1700, counter: 7 });
-    expect(store.load()).toEqual({ physicalMs: 1700, counter: 7 });
-  });
-
-  test('save replaces previous snapshot', () => {
-    const store = new InMemoryHlcStore();
-    store.save({ physicalMs: 100, counter: 0 });
-    store.save({ physicalMs: 200, counter: 5 });
-    expect(store.load()).toEqual({ physicalMs: 200, counter: 5 });
-  });
-});
+import { LocalStorageHlcStore, HLC_LOCAL_STORAGE_KEY } from '@/libs/hlcStore';
 
 describe('LocalStorageHlcStore', () => {
   beforeEach(() => {

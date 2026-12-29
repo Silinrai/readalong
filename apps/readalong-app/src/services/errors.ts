@@ -7,14 +7,6 @@ export class BookFileNotFoundError extends Error {
   }
 }
 
-export class ImportError extends Error {
-  constructor(cause: unknown) {
-    const msg = cause instanceof Error ? cause.message : String(cause);
-    super(msg);
-    this.name = 'ImportError';
-  }
-}
-
 const IMPORT_ERROR_MAP: [string, string][] = [
   ['No chapters detected', _('No chapters detected')],
   ['Failed to parse EPUB', _('Failed to parse the EPUB file')],

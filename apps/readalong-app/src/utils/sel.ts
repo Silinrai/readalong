@@ -1240,8 +1240,3 @@ export const getRenderedRunsFromRange = (range: Range): TextRun[] => {
   }
   return runs;
 };
-
-export const getRenderedTextFromRange = (range: Range): string =>
-  getRenderedRunsFromRange(range)
-    .map((run) => run.text)
-    .join('');

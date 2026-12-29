@@ -12,7 +12,6 @@
  */
 import type { FileSyncProvider } from './provider';
 import { withTransferLog } from './transferLog';
-import { buildBasePath, SYNC_LIBRARY_FILE } from './layout';
 import { buildGoogleDriveProvider } from '@/services/sync/providers/gdrive/buildGoogleDriveProvider';
 
 /** Readalong syncs through Google Drive only. */
@@ -70,22 +69,6 @@ export const createFileSyncProvider = async (
   return parentTransferId
     ? withTransferLog(cached.provider, kind, parentTransferId)
     : cached.logged;
-};
-
-/**
- * Read-only reachability probe. HEAD resolves null for a missing library index,
- * which still proves the backend answered with a valid login; it throws otherwise.
- */
-export const checkFileSyncBackend = async (
-  kind: FileSyncBackendKind,
-  settings: FileSyncBackendsSettings,
-): Promise<boolean> => {
-  const cached = await getFileSyncProvider(kind, settings);
-  if (!cached) return false;
-  const { provider } = cached;
-  // Reaching the library index proves the connection works.
-  await provider.head(`${buildBasePath(provider.rootPath)}/${SYNC_LIBRARY_FILE}`);
-  return true;
 };
 
 const getFileSyncProvider = async (

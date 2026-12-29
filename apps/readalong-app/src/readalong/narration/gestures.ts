@@ -40,18 +40,6 @@ interface RenderedContent {
   index?: number;
 }
 
-// Is the point on a laid-out line of the text node, not in the gap beside or
-// below it?
-const pointOnText = (node: Node, x: number, y: number): boolean => {
-  const doc = node.ownerDocument;
-  if (!doc) return false;
-  const range = doc.createRange();
-  range.selectNodeContents(node);
-  return Array.from(range.getClientRects()).some(
-    (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
-  );
-};
-
 const caretRangeAt = (doc: Document, x: number, y: number): Range | null => {
   const withPosition = doc as Document & {
     caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
@@ -68,41 +56,8 @@ const caretRangeAt = (doc: Document, x: number, y: number): Range | null => {
 };
 
 // The text position under a point given in top-window coordinates, in
-// whichever rendered section document is under it. Null over margins, images
-// and the space between lines.
-export const textRangeAtWindowPoint = (
-  contents: RenderedContent[],
-  windowX: number,
-  windowY: number,
-): { range: Range; index: number } | null => {
-  for (const { doc, index } of contents) {
-    const frame = doc.defaultView?.frameElement;
-    if (!frame || index === undefined) continue;
-    const rect = frame.getBoundingClientRect();
-    if (
-      windowX < rect.left ||
-      windowX > rect.right ||
-      windowY < rect.top ||
-      windowY > rect.bottom
-    ) {
-      continue;
-    }
-    const { clientWidth, clientHeight } = doc.documentElement;
-    const scaleX = clientWidth ? rect.width / clientWidth : 1;
-    const scaleY = clientHeight ? rect.height / clientHeight : 1;
-    const x = (windowX - rect.left) / (scaleX || 1);
-    const y = (windowY - rect.top) / (scaleY || 1);
-    const range = caretRangeAt(doc, x, y);
-    const node = range?.startContainer;
-    if (!range || !node || node.nodeType !== Node.TEXT_NODE) return null;
-    if (!node.textContent?.trim() || !pointOnText(node, x, y)) return null;
-    return { range, index };
-  }
-  return null;
-};
-
-// Like textRangeAtWindowPoint, but in the gap between lines or beside a line
-// it takes the nearest text position, so a drag never loses the line it is on.
+// whichever rendered section document is under it. In the gap between lines or
+// beside a line it takes the nearest one, so a drag never loses its line.
 export const textRangeNearWindowPoint = (
   contents: RenderedContent[],
   windowX: number,

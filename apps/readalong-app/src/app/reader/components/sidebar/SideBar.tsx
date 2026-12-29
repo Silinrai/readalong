@@ -49,7 +49,7 @@ const SideBar = ({}) => {
     handleSideBarTogglePin,
   } = useSidebar(
     settings.globalReadSettings.sideBarWidth,
-    isMobile ? false : settings.globalReadSettings.isSideBarPinned,
+    settings.globalReadSettings.isSideBarPinned,
   );
 
   const onSearchEvent = async (event: CustomEvent) => {

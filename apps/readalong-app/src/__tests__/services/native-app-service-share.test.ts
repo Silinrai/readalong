@@ -56,7 +56,6 @@ vi.mock('@choochmeque/tauri-plugin-sharekit-api', () => ({
 
 vi.mock('@/utils/bridge', () => ({
   copyURIToPath: (...args: unknown[]) => copyURIToPathMock(...args),
-  getStorefrontRegionCode: vi.fn().mockResolvedValue({ regionCode: null }),
   hasAmbientLightSensor: vi.fn().mockResolvedValue({ available: false }),
 }));
 

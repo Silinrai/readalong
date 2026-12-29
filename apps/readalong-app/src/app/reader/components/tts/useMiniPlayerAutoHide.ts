@@ -27,7 +27,9 @@ const LINGER_MS = 2000;
  * dismissal: no toolbar up means arm a fresh countdown on the card the
  * toolbar (or the mount) already showed. Re-running on hoveredBookKey also
  * cancels a countdown in flight when the toolbar returns, so a stale remainder
- * can never hide a card just summoned.
+ * can never hide a card just summoned. `activity` (a count of presses on the
+ * card) restarts it, and `held` (its sleep timer menu is open) stops it, so the
+ * card never fades from under the finger using it.
  *
  * While `buffering` (nothing audible yet: a cold GPU worker can take far longer
  * than the linger) the countdown pauses, so a card on screen keeps its spinning
@@ -39,6 +41,8 @@ export const useMiniPlayerAutoHide = (
   playerStyle: TTSPlayerStyle,
   mounted: boolean,
   buffering = false,
+  held = false,
+  activity = 0,
 ) => {
   const { hoveredBookKey } = useReaderStore();
   const [visible, setVisible] = useState(true);
@@ -50,10 +54,10 @@ export const useMiniPlayerAutoHide = (
     }
     // Readalong: a stall keeps a card that is up, but doesn't bring a
     // hidden one back over the page (it took the next tap for the menu).
-    if (buffering) return;
+    if (buffering || held) return;
     const timeout = setTimeout(() => setVisible(false), LINGER_MS);
     return () => clearTimeout(timeout);
-  }, [mounted, playerStyle, hoveredBookKey, bookKey, buffering]);
+  }, [mounted, playerStyle, hoveredBookKey, bookKey, buffering, held, activity]);
 
   return visible;
 };

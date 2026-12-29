@@ -21,7 +21,7 @@ import { formatDurationAndPagesLeft, formatDurationLeft } from '@/utils/duration
 import { isAudiobook } from '@/utils/audiobook';
 import { getReferencePageInfo, type ReferencePageInfo } from '@/utils/progress';
 import { StatisticsDb } from '@/services/statistics/statisticsDb';
-import { resolveBooksDir, type BookshelfWidgetPlayback } from './bookshelfWidget';
+import { resolveBooksDir } from './bookshelfWidget';
 
 const lastPublished = new Map<number, string>();
 let lastCatalog = '';
@@ -32,7 +32,6 @@ const publishCatalog = async (_: TranslationFunc) => {
       title: _('Currently Reading'),
       showHeader: _('Show Header'),
       headerSize: _('Header Size'),
-      showTtsBar: _('Text to Speech'),
       referencePages: _('Reference Pages'),
       showPercent: _('Reading Progress'),
       showTimeLeft: _('Remaining Time'),
@@ -71,7 +70,6 @@ const medianPageDurationSecsFor = async (
 const refreshReadingWidgetImpl = async (
   appService: AppService,
   _: TranslationFunc,
-  playback?: BookshelfWidgetPlayback,
 ): Promise<void> => {
   // No iOS native implementation of these commands yet.
   if (!appService.isAndroidApp) return;
@@ -153,10 +151,6 @@ const refreshReadingWidgetImpl = async (
           : '',
       ].filter(Boolean);
       const headerText = instance.showHeader ? _('Currently Reading') : '';
-      const tts =
-        book && playback && playback.bookHash === hash
-          ? { active: playback.active, playing: playback.playing }
-          : undefined;
       const request: UpdateReadingWidgetRequest = {
         appWidgetId: instance.appWidgetId,
         hash,
@@ -167,7 +161,6 @@ const refreshReadingWidgetImpl = async (
         stats,
         headerText,
         emptyTitle: _('Nothing being read right now'),
-        ...(tts ? { tts } : {}),
       };
       const fingerprint = JSON.stringify(request);
       if (lastPublished.get(instance.appWidgetId) === fingerprint) return;

@@ -9,9 +9,9 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { flushPendingLibrarySave, useBookDataStore } from '@/store/bookDataStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useReaderStore } from '@/store/readerStore';
+import { useParallelViewStore } from '@/store/parallelViewStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useTranslation } from '@/hooks/useTranslation';
-import { SystemSettings } from '@/types/settings';
 import { parseOpenWithFiles } from '@/helpers/openWith';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { UnlistenFn } from '@tauri-apps/api/event';
@@ -51,19 +51,12 @@ import AudiobookPairingDialog from './audiobook/AudiobookPairingDialog';
 import ModalPortal from '@/components/ModalPortal';
 import NotebookTransitionAlert from './notebook/NotebookTransitionAlert';
 
-/**
- * How long the close path waits for the Notion flush before giving up on it.
- * `tauriHandleOnCloseWindow` preventDefaults the close and awaits our callback,
- * so an unbounded flush would leave the window unclosable on a dead network.
- */
-const NOTION_FLUSH_TIMEOUT_MS = 3000;
-
 // The library has mounted. Its shelf rows can't be awaited: the virtual list
 // measures before placing rows, and nothing is measured while the transition
 // holds the old page on screen. The app may also serve the library at `/`.
 const libraryArrived = () => !!document.querySelector('.bookshelf');
 
-const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ ids, settings }) => {
+const ReaderContent: React.FC<{ ids?: string }> = ({ ids }) => {
   const _ = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -209,24 +202,11 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     if (isPrimary && book && config) {
       const settings = useSettingsStore.getState().settings;
       eventDispatcher.dispatch('sync-book-progress', { bookKey });
-      eventDispatcher.dispatch('flush-kosync', { bookKey });
-      eventDispatcher.dispatch('flush-hardcover-sync', { bookKey });
-      // Persist locally before any remote flush. `beforeunload` and `quit-app`
-      // can unload the document while a flush is still in flight, and losing
-      // the reading position costs the user more than deferring a Notion push
-      // (the push is idempotent and resumes on the next sync).
       await saveConfig(envConfig, bookKey, config, settings);
       // saveConfig defers the library.json write by up to 30s, and closing the
       // last window quits the app on Windows/Linux before it lands: the shelf
       // then shows the old progress on the next launch (#6623).
       await flushPendingLibrarySave();
-      await Promise.race([
-        Promise.all([
-          eventDispatcher.dispatch('flush-notion-sync', { bookKey }),
-          eventDispatcher.dispatch('flush-obsidian-sync', { bookKey }),
-        ]),
-        new Promise<void>((resolve) => setTimeout(resolve, NOTION_FLUSH_TIMEOUT_MS)),
-      ]);
     }
   };
 
@@ -253,6 +233,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     });
     await saveBookConfig(bookKey);
     clearViewState(bookKey);
+    useParallelViewStore.getState().unsetParallel([bookKey]);
   };
 
   const navigateBackToLibrary = () => {
@@ -275,7 +256,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
       : leave();
 
   const saveSettingsAndGoToLibrary = () => {
-    saveSettings(envConfig, settings);
+    saveSettings(envConfig, useSettingsStore.getState().settings);
     navigateBackToLibrary();
   };
 
@@ -301,9 +282,8 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   };
 
   const closeBooks = async (keepTTSAlive: boolean) => {
-    const currentSettings = useSettingsStore.getState().settings;
     await Promise.all(bookKeys.map((key) => saveConfigAndCloseBook(key, keepTTSAlive)));
-    await saveSettings(envConfig, currentSettings);
+    await saveSettings(envConfig, useSettingsStore.getState().settings);
   };
 
   // A second Back while the book is still closing joins the first close

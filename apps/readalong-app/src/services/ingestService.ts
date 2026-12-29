@@ -29,8 +29,6 @@ export interface IngestFileOptions {
   /** Collection to place the book in. */
   groupId?: string;
   groupName?: string;
-  /** Tag parsed from a Send-to-Readalong email subject (`#scifi`). */
-  subjectTag?: string;
   /** Transient import (not stored long-term) — never uploaded. */
   transient?: boolean;
   /**
@@ -136,13 +134,12 @@ function shouldImportInPlace(
 
 /**
  * Channel-agnostic single-file ingestion. Every capture channel — local library
- * import, the /send page, the inbox drainer — calls this so a sent book behaves
- * exactly like a locally-imported one.
+ * import, watched folders, "open with" — calls this so they all behave alike.
  *
  * Persistence (`updateBooks` / `saveLibraryBooks`) and the sync push stay with
  * the caller on purpose: batch importers save once per batch, single-item
  * callers save per item. The shared logic that must NOT diverge — importing,
- * group/tag metadata, the upload decision — lives here.
+ * group metadata, the in-place decision — lives here.
  */
 export async function ingestFile(
   opts: IngestFileOptions,
@@ -217,18 +214,6 @@ export async function ingestFile(
     // empty-string "demote to root" case must be stamped too — an unstamped
     // ungrouped row is read as "never knew about the group" and loses.
     book.groupUpdatedAt = book.updatedAt;
-  }
-
-  const tag = opts.subjectTag?.trim();
-  if (tag) {
-    const tags = book.tags ?? [];
-    if (!tags.includes(tag)) {
-      book.tags = [...tags, tag];
-      book.updatedAt = Date.now();
-      // Tags merge on the metadata clock (#5438); stamp it or a peer's older
-      // stamped metadata edit would win the group and drop this tag.
-      book.metadataUpdatedAt = book.updatedAt;
-    }
   }
 
   return book;

@@ -110,4 +110,24 @@ describe('Toast layout', () => {
 
     expect(toast.getBoundingClientRect().width).toBeLessThanOrEqual(TOAST_MAX_WIDTH);
   });
+
+  it('keeps the dismiss button on the first row when the action wraps on a phone', async () => {
+    await page.viewport(412, 900);
+    try {
+      const toast = await showToast({
+        type: 'info',
+        message: 'Narration starts at 38. Inevitability',
+        action: { label: 'Start narration', onClick: () => {} },
+      });
+      const box = (el: Element) => el.getBoundingClientRect();
+      const message = box(screen.getByText('Narration starts at 38. Inevitability'));
+      const dismiss = box(screen.getByLabelText('Dismiss'));
+      const alert = box(toast.querySelector('.alert')!);
+      expect(dismiss.top).toBeLessThan(message.bottom);
+      expect(dismiss.left).toBeGreaterThanOrEqual(message.right);
+      expect(dismiss.right).toBeLessThanOrEqual(alert.right);
+    } finally {
+      await page.viewport(1024, 768);
+    }
+  });
 });

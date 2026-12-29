@@ -117,9 +117,8 @@ export const reconcileAbsBooks = (input: {
       const bookProgress = keepLocalProgress ? existing.progress : serverProgress;
 
       // A user-edited title/author (metadataUpdatedAt set) wins over the
-      // server's copy — mirrors pickFresherMetadata's field-level LWW for the
-      // metadata group (src/app/library/utils/libraryUtils.ts): a routine
-      // resync must not clobber a local edit just because progress moved.
+      // server's copy: a routine resync must not clobber a local edit just
+      // because progress moved.
       const keepMetadata = !!existing.metadataUpdatedAt;
       const title = keepMetadata ? existing.title : serverTitle;
       const author = keepMetadata ? existing.author : serverAuthor;
@@ -271,7 +270,12 @@ export const backfillAbsCovers = async (appService: AppService): Promise<void> =
   // Re-read the store: the downloads above are async and a concurrent sync
   // may have swapped the library array since the first read.
   const current = useLibraryStore.getState().library;
-  const newLibrary = current.map((book) => replaced.get(book.hash) ?? book);
+  const newLibrary = current.map((book) => {
+    const cover = replaced.get(book.hash);
+    return cover
+      ? { ...book, coverHash: cover.coverHash, coverImageUrl: cover.coverImageUrl }
+      : book;
+  });
   useLibraryStore.getState().setLibrary(newLibrary);
   await appService.saveLibraryBooks(newLibrary);
 };
@@ -292,39 +296,52 @@ export const syncAbsServer = async (appService: AppService, server: ABSServer): 
   const items = itemLists.flat();
   const { mediaProgress } = await client.getMe();
 
-  const now = Date.now();
-  const { library } = useLibraryStore.getState();
-  // Read the local play stamps here so reconcileAbsBooks stays pure.
-  const lastPlayedAtByHash = new Map<string, number>();
-  for (const book of library) {
-    if (parseAbsFilePath(book.filePath)) {
-      lastPlayedAtByHash.set(book.hash, readLocalLastPlayedAt(book.hash));
-    }
+  // An unloaded store looks like an empty library: every book would come back
+  // as a new one and lose its progress.
+  if (!useLibraryStore.getState().libraryLoaded) {
+    useLibraryStore.getState().setLibrary(await appService.loadLibraryBooks());
   }
-  const { upserts, tombstoneHashes } = reconcileAbsBooks({
-    server,
-    items,
-    progress: mediaProgress,
-    library,
-    lastPlayedAtByHash,
-    now,
-  });
 
-  // Download covers before the upserts reach the store: applyOPDSCover's own
-  // docstring calls out in-place field mutation as only safe before the
-  // library is saved. These Book objects aren't referenced anywhere yet, so
-  // mutating book.coverHash/coverImageUrl here is safe, and the merge below
-  // picks up the fully-populated objects in one shot instead of needing a
-  // second setLibrary/saveLibraryBooks pass.
-  for (const book of upserts) {
+  const now = Date.now();
+  const reconcile = () => {
+    const { library } = useLibraryStore.getState();
+    // Read the local play stamps here so reconcileAbsBooks stays pure.
+    const lastPlayedAtByHash = new Map<string, number>();
+    for (const book of library) {
+      if (parseAbsFilePath(book.filePath)) {
+        lastPlayedAtByHash.set(book.hash, readLocalLastPlayedAt(book.hash));
+      }
+    }
+    return {
+      library,
+      ...reconcileAbsBooks({
+        server,
+        items,
+        progress: mediaProgress,
+        library,
+        lastPlayedAtByHash,
+        now,
+      }),
+    };
+  };
+
+  // Download covers before the upserts reach the store, so the books show up
+  // with them in one pass.
+  const covers = new Map<string, Pick<Book, 'coverHash' | 'coverImageUrl'>>();
+  for (const book of reconcile().upserts) {
     const parsed = parseAbsFilePath(book.filePath);
     if (!parsed) continue;
     if (await appService.exists(getCoverFilename(book), 'Books')) continue;
-    await downloadAbsCover(appService, client, book, parsed.itemId);
+    if (await downloadAbsCover(appService, client, book, parsed.itemId)) {
+      covers.set(book.hash, { coverHash: book.coverHash, coverImageUrl: book.coverImageUrl });
+    }
   }
 
+  // The downloads can take minutes: reconcile again against the library as it
+  // is now, or this save would undo what was read, imported or deleted since.
+  const { library, upserts, tombstoneHashes } = reconcile();
   const merged = new Map(library.map((book) => [book.hash, book]));
-  for (const book of upserts) merged.set(book.hash, book);
+  for (const book of upserts) merged.set(book.hash, { ...book, ...covers.get(book.hash) });
   for (const hash of tombstoneHashes) {
     const existing = merged.get(hash);
     if (existing) merged.set(hash, { ...existing, deletedAt: now });
@@ -338,7 +355,8 @@ export const syncAbsServer = async (appService: AppService, server: ABSServer): 
   await useABSServerStore.getState().saveABSServers(toEnvConfig(appService));
 };
 
-export const syncAllAbsServers = async (appService: AppService): Promise<void> => {
+/** Sync every server. Resolves to the names of those that failed. */
+export const syncAllAbsServers = async (appService: AppService): Promise<string[]> => {
   const servers = useABSServerStore
     .getState()
     .getAvailableServers()
@@ -349,10 +367,10 @@ export const syncAllAbsServers = async (appService: AppService): Promise<void> =
       await syncAbsServer(appService, server);
     } catch (error) {
       console.error(`[ABS] sync failed for server "${server.name}":`, error);
-      failures.push(error instanceof Error ? error.message : String(error));
+      failures.push(server.name);
     }
   }
-  // Last, so one server's success doesn't hide another's failure.
+  return failures;
 };
 
 /** Tombstone all books belonging to a removed server. */

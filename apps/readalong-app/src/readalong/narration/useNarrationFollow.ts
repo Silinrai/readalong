@@ -79,10 +79,13 @@ export const useNarrationFollow = ({
       setShowBack(false);
       return;
     }
-    holdNextPauseRef.current = true;
     setPlaying(false);
-    // Already stop-paused when the jump stopped playback first (S-2).
-    if (ctrl.state === 'playing') await ctrl.pause();
+    // Already stop-paused when the jump stopped playback first (S-2): no pause
+    // follows then, and holding would swallow the reader's next one.
+    if (ctrl.state === 'playing') {
+      holdNextPauseRef.current = true;
+      await ctrl.pause();
+    }
     setShowBack(true);
     const notice = unnarratedPageNotice(_, ctrl.nextNarratedSection(progress.index));
     const target = notice.target;

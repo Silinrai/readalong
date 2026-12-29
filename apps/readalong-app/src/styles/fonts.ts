@@ -37,9 +37,8 @@ const getAdditionalBasicFontLinks = () => `
     .join('&')}&display=swap" crossorigin="anonymous">
 `;
 
-// CJK bundles Readalong serves itself. The default CDN only answers CORS for
-// readalong.invalid origins, so a self-hosted deployment on a custom domain gets each
-// of these blocked unless it points FONT_BASE_URL at a host it controls (#5550).
+// CJK bundles that only a self-hosted deployment has, on the host its
+// FONT_BASE_URL names (#5550). Without one they can't load.
 const hostedCJKFonts = [
   'Huiwen-MinchoGBK',
   'KingHwa_OldSong',
@@ -47,17 +46,18 @@ const hostedCJKFonts = [
   'GuanKiapTsingKhai-T',
 ];
 
-const DEFAULT_FONT_BASE_URL = 'https://storage.readalong.invalid/public/font/dist';
+const getFontBaseUrl = () => getRuntimeConfig()?.fontBaseUrl?.replace(/\/+$/, '');
 
-const getFontBaseUrl = () =>
-  (getRuntimeConfig()?.fontBaseUrl || DEFAULT_FONT_BASE_URL).replace(/\/+$/, '');
+/** The hosted fonts to offer: those that can load, and one already chosen. */
+export const getHostedCJKFonts = (chosen?: string) =>
+  hostedCJKFonts.filter((family) => !!getFontBaseUrl() || family === chosen);
 
 const getAdditionalCJKFontLinks = () => {
   const fontBaseUrl = getFontBaseUrl();
   return `
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/misans-webfont@1.0.4/misans-l3/misans-l3/result.min.css" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/lxgw-wenkai-screen-web/1.520.0/lxgwwenkaigbscreen/result.css" crossorigin="anonymous" />
-  ${hostedCJKFonts
+  ${(fontBaseUrl ? hostedCJKFonts : [])
     .map(
       (family) =>
         `<link rel='stylesheet' href='${fontBaseUrl}/${encodeURIComponent(family)}/result.css' crossorigin="anonymous" />`,

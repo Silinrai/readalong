@@ -23,6 +23,7 @@ import { liftDarkTextColors } from '@/utils/style';
 import type { DictionaryProvider, ImportedDictionary } from '../types';
 import type { BaseDir } from '@/types/system';
 import { StarDictReader, type StarDictEntry } from '../stardictReader';
+import { createLazyReader } from './lazyReader';
 
 /** Subset of the file API the provider needs. Both `AppService` and `FileSystem` satisfy this. */
 export interface DictionaryFileOpener {
@@ -92,60 +93,45 @@ export const createStarDictProvider = ({
   fs,
   label,
 }: CreateStarDictProviderArgs): DictionaryProvider => {
-  let reader: StarDictReader | null = null;
-  let initPromise: Promise<StarDictReader> | null = null;
-  let initError: Error | null = null;
-
-  const initOnce = async (): Promise<StarDictReader> => {
-    if (reader) return reader;
-    if (initError) throw initError;
-    if (!initPromise) {
-      initPromise = (async () => {
-        if (!dict.files.ifo || !dict.files.idx || !dict.files.dict) {
-          throw new Error('StarDict bundle is missing required files');
-        }
-        // Open every bundle file in parallel. Sidecars are optional —
-        // older imports won't have them; the reader falls back to
-        // scanning the source file when they're missing.
-        const [ifoFile, idxFile, dictFile, synFile, idxOffsetsFile, synOffsetsFile] =
-          await Promise.all([
-            fs.openFile(`${dict.bundleDir}/${dict.files.ifo}`, 'Dictionaries'),
-            fs.openFile(`${dict.bundleDir}/${dict.files.idx}`, 'Dictionaries'),
-            fs.openFile(`${dict.bundleDir}/${dict.files.dict}`, 'Dictionaries'),
-            dict.files.syn
-              ? fs.openFile(`${dict.bundleDir}/${dict.files.syn}`, 'Dictionaries')
-              : Promise.resolve(undefined),
-            dict.files.idxOffsets
-              ? fs
-                  .openFile(`${dict.bundleDir}/${dict.files.idxOffsets}`, 'Dictionaries')
-                  .catch(() => undefined)
-              : Promise.resolve(undefined),
-            dict.files.synOffsets
-              ? fs
-                  .openFile(`${dict.bundleDir}/${dict.files.synOffsets}`, 'Dictionaries')
-                  .catch(() => undefined)
-              : Promise.resolve(undefined),
-          ]);
-
-        const r = new StarDictReader();
-        await r.load({
-          ifo: ifoFile,
-          idx: idxFile,
-          dict: dictFile,
-          syn: synFile,
-          idxOffsets: idxOffsetsFile,
-          synOffsets: synOffsetsFile,
-        });
-        reader = r;
-        return r;
-      })().catch((err) => {
-        initError = err instanceof Error ? err : new Error(String(err));
-        initPromise = null;
-        throw initError;
-      });
+  const initOnce = createLazyReader(async () => {
+    if (!dict.files.ifo || !dict.files.idx || !dict.files.dict) {
+      throw new Error('StarDict bundle is missing required files');
     }
-    return initPromise;
-  };
+    // Open every bundle file in parallel. Sidecars are optional —
+    // older imports won't have them; the reader falls back to
+    // scanning the source file when they're missing.
+    const [ifoFile, idxFile, dictFile, synFile, idxOffsetsFile, synOffsetsFile] = await Promise.all(
+      [
+        fs.openFile(`${dict.bundleDir}/${dict.files.ifo}`, 'Dictionaries'),
+        fs.openFile(`${dict.bundleDir}/${dict.files.idx}`, 'Dictionaries'),
+        fs.openFile(`${dict.bundleDir}/${dict.files.dict}`, 'Dictionaries'),
+        dict.files.syn
+          ? fs.openFile(`${dict.bundleDir}/${dict.files.syn}`, 'Dictionaries')
+          : Promise.resolve(undefined),
+        dict.files.idxOffsets
+          ? fs
+              .openFile(`${dict.bundleDir}/${dict.files.idxOffsets}`, 'Dictionaries')
+              .catch(() => undefined)
+          : Promise.resolve(undefined),
+        dict.files.synOffsets
+          ? fs
+              .openFile(`${dict.bundleDir}/${dict.files.synOffsets}`, 'Dictionaries')
+              .catch(() => undefined)
+          : Promise.resolve(undefined),
+      ],
+    );
+
+    const r = new StarDictReader();
+    await r.load({
+      ifo: ifoFile,
+      idx: idxFile,
+      dict: dictFile,
+      syn: synFile,
+      idxOffsets: idxOffsetsFile,
+      synOffsets: synOffsetsFile,
+    });
+    return r;
+  });
 
   return {
     id: dict.id,

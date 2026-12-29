@@ -1,17 +1,14 @@
 // Readalong: the audiobook-queue dialogs, mounted once on the library page,
 // plus the background import of finished audiobooks.
-import type { SelectedFile } from '@/hooks/useFileSelector';
+import { useEffect } from 'react';
+import { useEnv } from '@/context/EnvContext';
 import AudiobookQueueDialog from './AudiobookQueueDialog';
 import CombineAudiobookDialog from './CombineAudiobookDialog';
 import GenerateAudiobooksDialog from './GenerateAudiobooksDialog';
+import type { ImportBooks } from './importRunner';
 import { useQueueUi } from './queueUi';
+import { removeLeftoverCopies } from './sendFile';
 import { useAudiobookAutoImport, useDriveInboxImport } from './useQueueConnection';
-
-type ImportBooks = (
-  files: SelectedFile[],
-  groupId?: string,
-  options?: { silent?: boolean },
-) => Promise<{ importedCount: number; failedPaths: string[] }>;
 
 const QueueDialogs: React.FC<{
   libraryLoaded: boolean;
@@ -29,6 +26,10 @@ const QueueDialogs: React.FC<{
   } = useQueueUi();
   useAudiobookAutoImport(libraryLoaded, importBooks);
   useDriveInboxImport(libraryLoaded, importBooks);
+  const { appService } = useEnv();
+  useEffect(() => {
+    if (appService) void removeLeftoverCopies(appService);
+  }, [appService]);
   return (
     <>
       <AudiobookQueueDialog isOpen={queueOpen} onClose={closeQueue} />

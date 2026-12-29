@@ -11,7 +11,6 @@ import type { CoverSearchEngine } from '@/services/metadata/coverSearch';
 import type { NotebookTab } from '@/store/notebookStore';
 import type { DictionarySettings, ImportedDictionary } from '@/services/dictionaries/types';
 
-export type ThemeType = 'light' | 'dark' | 'auto';
 export type LibraryViewModeType = 'grid' | 'list';
 export const LibrarySortByType = {
   Custom: 'custom',
@@ -98,8 +97,6 @@ export interface GoogleDriveSettings {
   enabled: boolean;
   /** Connected account's email (or display name), shown in the settings UI. */
   accountLabel?: string;
-  syncProgress?: boolean;
-  syncNotes?: boolean;
   syncBooks?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
@@ -198,7 +195,8 @@ export interface SystemSettings {
   /** Readalong: finished queue jobs already imported, job id -> library book hash. */
   audiobookQueueImported?: Record<string, string>;
   /** Readalong: audiobooks imported from Google Drive's "Audiobook Inbox/Finished",
-   *  Drive file id -> the modified time imported. */
+   *  Drive file id -> the modified time imported. Also the names of finished
+   *  audiobooks imported from Drive or the PC -> when they were made. */
   driveInboxImported?: Record<string, string>;
   openLastBooks: boolean;
   lastOpenBooks: string[];

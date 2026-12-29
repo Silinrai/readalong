@@ -26,6 +26,10 @@ const TOAST_EDGE_GAP = 16;
 // `sm:toast-end` is only active from Tailwind's `sm` breakpoint.
 const TOAST_SM_BREAKPOINT = 640;
 
+// On an action toast the icon and the ✕ stay on the first row when the action
+// wraps below the message.
+const FIRST_ROW = 'flex min-h-11 items-center self-start';
+
 export const Toast = () => {
   const { safeAreaInsets, isIPhoneDuo } = useThemeStore();
   const [toastMessage, setToastMessage] = useState('');
@@ -193,49 +197,57 @@ export const Toast = () => {
           className={clsx(
             'alert ra-floating flex items-center gap-3',
             'min-h-0 rounded-2xl px-5 py-4',
-            toastAction && 'flex-wrap gap-y-2 py-3 pe-3',
+            toastAction && 'py-3 pe-3',
             'text-base-content',
           )}
         >
           {/* Icon */}
-          <div className='shrink-0'>{iconMap[toastType]}</div>
+          <div className={clsx('shrink-0', toastAction && FIRST_ROW)}>{iconMap[toastType]}</div>
 
-          {/* Message */}
-          <span
-            className={clsx(
-              'max-h-[50vh] flex-1 overflow-y-auto',
-              'font-sans text-base font-medium leading-snug sm:text-sm',
+          {/* Message, with the action beside it or, on a phone, below it */}
+          <div
+            className={
               toastAction
-                ? // Room for the action button: the message wraps instead of
-                  // being truncated away.
-                  'min-w-[10rem] whitespace-normal break-words'
-                : toastType === 'info'
-                  ? 'max-w-[70vw] whitespace-normal break-words sm:max-w-80'
-                  : 'min-w-[60vw] max-w-[80vw] whitespace-normal break-words sm:min-w-40 sm:max-w-80',
-              messageClass,
-            )}
+                ? 'flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2'
+                : 'contents'
+            }
           >
-            {toastMessage.split('\n').map((line, idx) => (
-              <React.Fragment key={idx}>
-                {line || <>&nbsp;</>}
-                {idx < toastMessage.split('\n').length - 1 && <br />}
-              </React.Fragment>
-            ))}
-          </span>
-
-          {toastAction && (
-            <button
-              type='button'
-              onClick={handleAction}
+            <span
               className={clsx(
-                'ms-auto shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors',
-                'min-h-11 underline-offset-2 focus-visible:underline',
-                'bg-base-content/10 hover:bg-base-content/20 active:bg-base-content/25',
+                'max-h-[50vh] flex-1 overflow-y-auto',
+                'font-sans text-base font-medium leading-snug sm:text-sm',
+                toastAction
+                  ? // Room for the action button: the message wraps instead of
+                    // being truncated away.
+                    'min-w-[10rem] whitespace-normal break-words'
+                  : toastType === 'info'
+                    ? 'max-w-[70vw] whitespace-normal break-words sm:max-w-80'
+                    : 'min-w-[60vw] max-w-[80vw] whitespace-normal break-words sm:min-w-40 sm:max-w-80',
+                messageClass,
               )}
             >
-              {toastAction.label}
-            </button>
-          )}
+              {toastMessage.split('\n').map((line, idx) => (
+                <React.Fragment key={idx}>
+                  {line || <>&nbsp;</>}
+                  {idx < toastMessage.split('\n').length - 1 && <br />}
+                </React.Fragment>
+              ))}
+            </span>
+
+            {toastAction && (
+              <button
+                type='button'
+                onClick={handleAction}
+                className={clsx(
+                  'ms-auto shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors',
+                  'min-h-11 underline-offset-2 focus-visible:underline',
+                  'bg-base-content/10 hover:bg-base-content/20 active:bg-base-content/25',
+                )}
+              >
+                {toastAction.label}
+              </button>
+            )}
+          </div>
 
           {/* Close button */}
           <button
@@ -243,7 +255,8 @@ export const Toast = () => {
             className={clsx(
               'shrink-0 rounded-lg p-1 transition-colors',
               'hover:bg-base-content/10 active:bg-base-content/20',
-              toastType === 'info' && (toastAction ? 'min-h-11 min-w-11' : 'hidden'),
+              toastAction && FIRST_ROW,
+              toastType === 'info' && (toastAction ? 'min-w-11 justify-center' : 'hidden'),
             )}
             aria-label='Dismiss'
           >

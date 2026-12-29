@@ -6,8 +6,7 @@ import { PiSun, PiMoon } from 'react-icons/pi';
 import { TbSunMoon } from 'react-icons/tb';
 import { MdCloudSync, MdSync, MdSyncProblem, MdOutlineSensors } from 'react-icons/md';
 
-import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
-import { DOWNLOAD_READALONG_URL } from '@/services/constants';
+import { isTauriAppPlatform } from '@/services/environment';
 import { setReadingStatsDialogVisible } from '@/components/stats/ReadingStatsDialog';
 import { setVocabularyDialogVisible } from '@/components/vocabulary/VocabularyDialog';
 import { setBackupDialogVisible } from '@/app/library/components/BackupWindow';
@@ -15,6 +14,7 @@ import { setCacheManagerDialogVisible } from '@/app/library/components/CacheMana
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useLibraryStore } from '@/store/libraryStore';
+import type { Book } from '@/types/book';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useCloudSyncStatus } from '@/hooks/useCloudSyncStatus';
@@ -96,11 +96,6 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
     setIsDropdownOpen?.(false);
   };
 
-  const downloadReadalong = () => {
-    window.open(DOWNLOAD_READALONG_URL, '_blank');
-    setIsDropdownOpen?.(false);
-  };
-
   // Google Drive sign-in lives in Settings > Integrations.
   const openDriveSettings = () => {
     const { setRequestedPanel, setRequestedSubPage } = useSettingsStore.getState();
@@ -164,22 +159,31 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
     setIsRefreshingMetadata(true);
     setRefreshMetadataProgress(_('Loading library...'));
     try {
-      const books = await appService.loadLibraryBooks();
-      const activeBooks = books.filter((b) => !b.deletedAt);
-      let refreshed = 0;
+      const activeBooks = useLibraryStore.getState().getVisibleLibrary();
+      const refreshedBooks = new Map<string, { before: Book; after: Book }>();
       for (let i = 0; i < activeBooks.length; i++) {
         setRefreshMetadataProgress(`${i + 1} / ${activeBooks.length}`);
         try {
-          if (await appService.refreshBookMetadata(activeBooks[i]!)) {
-            refreshed++;
+          const before = activeBooks[i]!;
+          const after = { ...before };
+          if (await appService.refreshBookMetadata(after)) {
+            refreshedBooks.set(before.hash, { before, after });
           }
         } catch {
           // Skip books whose files can't be opened
         }
       }
+      // The library may have changed meanwhile (reading, imports, deletes, an
+      // edit of a book's details): add only the refreshed fields to it as it is now.
+      const books = useLibraryStore.getState().library.map((book) => {
+        const { before, after } = refreshedBooks.get(book.hash) ?? {};
+        if (!before || !after || book.metadata !== before.metadata) return book;
+        const { metadata, metaHash, primaryLanguage, pageCount } = after;
+        return { ...book, metadata, metaHash, primaryLanguage, pageCount };
+      });
       setLibrary(books);
       await appService.saveLibraryBooks(books);
-      setRefreshMetadataProgress(_('{{count}} books refreshed', { count: refreshed }));
+      setRefreshMetadataProgress(_('{{count}} books refreshed', { count: refreshedBooks.size }));
       onPullLibrary(true);
       setTimeout(() => {
         setIsRefreshingMetadata(false);
@@ -395,9 +399,6 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
         </ul>
       </MenuItem>
       <hr aria-hidden='true' className='border-base-200 my-1' />
-      {isWebAppPlatform() && (
-        <MenuItem label={_('Download Readalong')} onClick={downloadReadalong} />
-      )}
       <MenuItem label={_('About Readalong')} onClick={showAboutReadalong} />
     </Menu>
   );

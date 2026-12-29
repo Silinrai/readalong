@@ -38,7 +38,9 @@ def inbox_dir(config_path: Path = TOOL / "config.toml") -> Path:
 
 
 def finished_name(title: str) -> str:
-    return f"{re.sub(r'[\\/:*?\"<>|]+', ' ', title).strip() or 'Audiobook'} (narrated).epub"
+    # Spaces aren't collapsed: that would rename books already delivered.
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", title).strip()[:230].strip()
+    return f"{name or 'Audiobook'} (narrated).epub"
 
 
 def _unique(path: Path) -> Path:
@@ -55,6 +57,7 @@ class Inbox:
         self.store, self.data_dir = store, data_dir
         self.root = Path(root) if root else inbox_dir()
         self.settle, self.every, self.nudge, self.log = settle, every, nudge, log
+        self._undelivered: dict[str, str] = {}   # name -> error, to report each once
         self._seen: dict[Path, tuple[int, float, float]] = {}   # size, mtime, first seen
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -126,12 +129,19 @@ class Inbox:
         notes = []
         for _, src, name in newest.values():
             dest = self.root / "Finished" / name
-            s = src.stat()
-            if dest.exists() and dest.stat().st_size == s.st_size and dest.stat().st_mtime >= s.st_mtime:
-                continue
             tmp = dest.with_name(dest.name + ".part")
-            shutil.copyfile(src, tmp)
-            tmp.replace(dest)
+            try:
+                s = src.stat()
+                if dest.exists() and dest.stat().st_size == s.st_size and dest.stat().st_mtime >= s.st_mtime:
+                    continue
+                shutil.copyfile(src, tmp)
+                tmp.replace(dest)
+            except OSError as e:  # open in a reader, disk full: the others still go
+                if self._undelivered.get(name) != str(e):
+                    self._undelivered[name] = str(e)
+                    notes.append(f"not delivered yet: {name}: {e}")
+                continue
+            self._undelivered.pop(name, None)
             notes.append(f"finished: {dest.name}")
         return notes
 

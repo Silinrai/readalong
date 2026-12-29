@@ -7,18 +7,6 @@ export interface HlcSnapshotStore {
   save(snapshot: HlcSnapshot): void;
 }
 
-export class InMemoryHlcStore implements HlcSnapshotStore {
-  private snapshot: HlcSnapshot | null = null;
-
-  load(): HlcSnapshot | null {
-    return this.snapshot;
-  }
-
-  save(snapshot: HlcSnapshot): void {
-    this.snapshot = snapshot;
-  }
-}
-
 export class LocalStorageHlcStore implements HlcSnapshotStore {
   constructor(private readonly key: string = HLC_LOCAL_STORAGE_KEY) {}
 

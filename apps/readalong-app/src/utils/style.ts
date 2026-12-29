@@ -16,6 +16,7 @@ import {
   generateDarkPalette,
 } from '@/styles/themes';
 import { createFontCSS, CustomFont } from '@/styles/fonts';
+import { getPageTexture } from '@/styles/textures';
 import { isDialogueHighlightActive } from './dialogueHighlight';
 import { readStoredAmbientIsDarkMode } from './ambientLight';
 import { INLINE_FORMATTING_SELECTOR } from './inlineTags';
@@ -1300,7 +1301,8 @@ export const getStyles = (
     viewSettings.overrideColor!,
     viewSettings.invertImgColorInDark!,
     themeCode,
-    viewSettings.backgroundTextureId,
+    // An id of 'none' makes the page engine paint over the texture.
+    getPageTexture(viewSettings, themeCode.isDarkMode).id,
     isFootnote,
     !!viewSettings.transparentImageBackground,
   );

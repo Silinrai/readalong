@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.app.Activity
-import android.content.Context
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -13,6 +12,9 @@ import android.speech.tts.Voice
 import android.util.Log
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.pm.PackageManager
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -24,8 +26,6 @@ import app.tauri.plugin.Plugin
 import app.tauri.plugin.PluginResult
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -34,15 +34,9 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.*
 import java.net.URL
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.Service
 import android.content.Intent
 import android.os.Build
-import android.os.IBinder
 import android.net.Uri
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -92,7 +86,6 @@ class UpdateMediaSessionMetadataArgs {
   var sessionId: String? = null
   var title: String? = null
   var artist: String? = null
-  var album: String? = null
   var artwork: String? = null
 }
 
@@ -100,13 +93,6 @@ class UpdateMediaSessionMetadataArgs {
 class UpdateMediaSessionStateArgs {
   var sessionId: String? = null
   var playing: Boolean? = null
-  var position: Int? = null // in milliseconds
-  var duration: Int? = null // in milliseconds
-}
-
-@InvokeArg
-class UpdateMediaLibraryArgs {
-  var booksJson: String? = null
 }
 
 @InvokeArg
@@ -122,13 +108,8 @@ class SetMediaSessionActiveArgs {
   var active: Boolean? = null
   var sessionId: String? = null
   var ownsAudioFocus: Boolean? = null
-  var notificationTitle: String? = null
-  var notificationText: String? = null
   var foregroundServiceTitle: String? = null
   var foregroundServiceText: String? = null
-  var bookHash: String? = null
-  var bookTitle: String? = null
-  var bookAuthor: String? = null
 }
 
 @InvokeArg
@@ -160,11 +141,10 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
     companion object {
         private const val TAG = "NativeTTSPlugin"
         private const val CHANNEL_NAME = "tts_events"
+        private const val NOTIFICATION_PERMISSION_REQUEST = 1005
         private const val IDLE_TIMEOUT_MS = 30L * 60 * 1000 // 30 minutes
         // Longest sleep between A-B repeat checks.
         private const val LOOP_CHECK_MAX_MS = 200L
-        var NOTIFICATION_TITLE = "Read Aloud"
-        var NOTIFICATION_TEXT = "Ready to read aloud"
         var FOREGROUND_SERVICE_TITLE = "Read Aloud"
         var FOREGROUND_SERVICE_TEXT = "Ready to read aloud"
 
@@ -180,6 +160,8 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private var textToSpeech: TextToSpeech? = null
+    private var initializedEngine: String? = null
+    private var askedToNotify = false
     private var isInitialized = AtomicBoolean(false)
     private var isPaused = AtomicBoolean(false)
     private var isSpeaking = AtomicBoolean(false)
@@ -313,12 +295,24 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
     
-    private suspend fun initializeTTS(): Boolean = suspendCancellableCoroutine { continuation ->
+    // Every narration session initializes the engine: keep the one already
+    // running unless the user picked another in Android's settings, instead of
+    // leaving a bound engine behind each time.
+    private suspend fun initializeTTS(): Boolean {
+        val preferredEngine = Settings.Secure.getString(
+            activity.contentResolver,
+            Settings.Secure.TTS_DEFAULT_SYNTH
+        )
+        if (isInitialized.get()) {
+            if (textToSpeech != null && preferredEngine == initializedEngine) return true
+            isInitialized.set(false)
+            textToSpeech?.shutdown()
+        }
+        return startEngine(preferredEngine).also { if (it) initializedEngine = preferredEngine }
+    }
+
+    private suspend fun startEngine(preferredEngine: String?): Boolean = suspendCancellableCoroutine { continuation ->
         try {
-            val preferredEngine = Settings.Secure.getString(
-                activity.contentResolver,
-                Settings.Secure.TTS_DEFAULT_SYNTH
-            )
             textToSpeech = TextToSpeech(activity, { status ->
                 when (status) {
                     TextToSpeech.SUCCESS -> {
@@ -684,6 +678,17 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    // Without the permission the upload still runs, but unseen. Asked once per
+    // app run; Android itself stops asking after the user refuses.
+    private fun askToShowNotifications() {
+        if (askedToNotify || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        askedToNotify = true
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(activity, arrayOf(permission), NOTIFICATION_PERMISSION_REQUEST)
+        }
+    }
+
     // Readalong: the "Sending to your PC" notification that keeps a Combine
     // Audiobook upload running in the background.
     @Command
@@ -691,6 +696,7 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(UploadNotificationArgs::class.java)
         try {
             if (args.active == true) {
+                askToShowNotifications()
                 UploadService.show(activity, args.title ?: "Sending to your PC", args.text ?: "", args.percent ?: -1)
             } else {
                 UploadService.hide(activity)
@@ -702,23 +708,10 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
-    fun update_media_library(invoke: Invoke) {
-        val args = invoke.parseArgs(UpdateMediaLibraryArgs::class.java)
-        try {
-            // Readalong: there is no car library to publish to.
-            invoke.resolve()
-        } catch (e: Exception) {
-            invoke.reject("Failed to update media library: ${e.message}")
-        }
-    }
-
-    @Command
     fun set_media_session_active(invoke: Invoke) {
         var args = invoke.parseArgs(SetMediaSessionActiveArgs::class.java)
         val active = args.active ?: true
 
-        args.notificationTitle?.let { NOTIFICATION_TITLE = it }
-        args.notificationText?.let { NOTIFICATION_TEXT = it }
         args.foregroundServiceTitle?.let { FOREGROUND_SERVICE_TITLE = it }
         args.foregroundServiceText?.let { FOREGROUND_SERVICE_TEXT = it }
 
@@ -1086,7 +1079,10 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    fun destroy() {
+    override fun onDestroy(activity: AppCompatActivity) {
+        // Tauri keeps this instance when Android recreates the activity for a
+        // configuration change, and would never load it again.
+        if (activity.isChangingConfigurations) return
         try {
             cancelIdleTimer()
             pauseNarrationNow = null

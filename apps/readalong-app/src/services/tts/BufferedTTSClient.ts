@@ -213,6 +213,7 @@ export class BufferedTTSClient implements TTSClient {
   getVoiceIdFromLang = async (lang: string) => {
     // A multilingual voice is remembered under its own language and reads any.
     const preferredVoiceId =
+      this.controller?.getSessionVoice?.(this.name, lang) ??
       TTSUtils.getPreferredVoice(this.name, lang) ??
       TTSUtils.getPreferredVoice(this.name, MULTILINGUAL_LANG);
     // A voice the plan lacks (listed, disabled) is never spoken with.

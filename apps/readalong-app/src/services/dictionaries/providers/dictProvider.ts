@@ -9,6 +9,7 @@
 import type { DictionaryProvider, ImportedDictionary } from '../types';
 import type { DictionaryFileOpener } from './starDictProvider';
 import { DictReader } from '../dictReader';
+import { createLazyReader } from './lazyReader';
 
 const renderEntry = (container: HTMLElement, word: string, text: string): void => {
   const h1 = document.createElement('h1');
@@ -34,35 +35,19 @@ export const createDictProvider = ({
   fs,
   label,
 }: CreateDictProviderArgs): DictionaryProvider => {
-  let reader: DictReader | null = null;
-  let initPromise: Promise<DictReader> | null = null;
-  let initError: Error | null = null;
-
-  const initOnce = async (): Promise<DictReader> => {
-    if (reader) return reader;
-    if (initError) throw initError;
-    if (!initPromise) {
-      initPromise = (async () => {
-        if (!dict.files.index || !dict.files.dict) {
-          throw new Error('DICT bundle is missing required files');
-        }
-        const [indexFile, dictFile] = await Promise.all([
-          fs.openFile(`${dict.bundleDir}/${dict.files.index}`, 'Dictionaries'),
-          fs.openFile(`${dict.bundleDir}/${dict.files.dict}`, 'Dictionaries'),
-        ]);
-
-        const r = new DictReader();
-        await r.load({ index: indexFile, dict: dictFile });
-        reader = r;
-        return r;
-      })().catch((err) => {
-        initError = err instanceof Error ? err : new Error(String(err));
-        initPromise = null;
-        throw initError;
-      });
+  const initOnce = createLazyReader(async () => {
+    if (!dict.files.index || !dict.files.dict) {
+      throw new Error('DICT bundle is missing required files');
     }
-    return initPromise;
-  };
+    const [indexFile, dictFile] = await Promise.all([
+      fs.openFile(`${dict.bundleDir}/${dict.files.index}`, 'Dictionaries'),
+      fs.openFile(`${dict.bundleDir}/${dict.files.dict}`, 'Dictionaries'),
+    ]);
+
+    const r = new DictReader();
+    await r.load({ index: indexFile, dict: dictFile });
+    return r;
+  });
 
   return {
     id: dict.id,

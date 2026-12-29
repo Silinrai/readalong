@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 
 import type { Book, BookConfig } from '@/types/book';
-import type { SystemSettings } from '@/types/settings';
 import type { TTSSession } from '@/services/tts/TTSSessionManager';
 
 const h = vi.hoisted(() => {
@@ -184,7 +183,7 @@ describe('ReaderContent closing the last book while Read Aloud is live', () => {
   });
 
   const renderReader = async () => {
-    render(<ReaderContent settings={{} as SystemSettings} />);
+    render(<ReaderContent />);
     await waitFor(() => expect(h.captured.onCloseBook).toBeDefined());
   };
 

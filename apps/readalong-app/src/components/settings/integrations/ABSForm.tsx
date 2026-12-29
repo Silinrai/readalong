@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { MdCloudSync } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { isWebAppPlatform, type EnvConfigType } from '@/services/environment';
-import { useTranslation } from '@/hooks/useTranslation';
+import { useTranslation, type TranslationFunc } from '@/hooks/useTranslation';
 import { useABSServerStore } from '@/store/absServerStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { ABSClient } from '@/services/audiobookshelf/client';
@@ -14,6 +14,7 @@ import type { ABSLibrary, ABSServer } from '@/types/audiobookshelf';
 import type { AppService } from '@/types/system';
 import { parseAbsFilePath } from '@/utils/audiobook';
 import { eventDispatcher } from '@/utils/event';
+import { runABSSync } from '@/hooks/useABSSync';
 import SubPageHeader from '../SubPageHeader';
 import { useSettingsSubPageBack } from '../settingsSubPageBack';
 import { BoxedList, NavigationRow, SectionTitle, SettingsSwitchRow, Tips } from '../primitives';
@@ -25,6 +26,24 @@ interface ABSFormProps {
 }
 
 const normalizeAbsUrl = (url: string): string => url.trim().replace(/\/+$/, '');
+
+/** Sync now, and say so when a server could not be reached. */
+const syncNow = async (
+  appService: AppService | null,
+  envConfig: EnvConfigType,
+  _: TranslationFunc,
+) => {
+  if (!appService) return;
+  const failed = await runABSSync(appService, envConfig).catch((error) => {
+    console.error('ABS sync error:', error);
+    return ['Audiobookshelf'];
+  });
+  if (failed.length === 0) return;
+  eventDispatcher.dispatch('toast', {
+    type: 'error',
+    message: `${failed.join(', ')}: ${_('Sync failed.')}`,
+  });
+};
 
 const isValidAbsUrl = (url: string): boolean => /^https?:\/\//i.test(url);
 
@@ -97,7 +116,7 @@ const ABSForm: React.FC<ABSFormProps> = ({ onBack }) => {
         libraryIds: syncableLibraryIds,
       });
       void useABSServerStore.getState().saveABSServers(envConfig);
-      void eventDispatcher.dispatch('sync-abs-servers', {});
+      void syncNow(appService, envConfig, _);
 
       setUrl('');
       setUsername('');
@@ -352,7 +371,7 @@ const ABSServerDetail: React.FC<ABSServerDetailProps> = ({
   };
 
   const handleSyncNow = () => {
-    void eventDispatcher.dispatch('sync-abs-servers', {});
+    void syncNow(appService, envConfig, _);
   };
 
   const handleRemove = async () => {

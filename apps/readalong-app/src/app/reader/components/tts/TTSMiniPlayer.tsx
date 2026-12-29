@@ -71,6 +71,10 @@ type TTSMiniPlayerProps = {
   // Playing, but nothing audible yet — the play/pause button wears a ring.
   buffering: boolean;
   visible: boolean;
+  /** Readalong: the card was pressed; it stays up a while longer. */
+  onActivity?: () => void;
+  /** Readalong: true while a menu of the card is open; it stays up meanwhile. */
+  onHold?: (held: boolean) => void;
   hasTimeline: boolean;
   // A paired audiobook has no sentences to step by: the small step is the
   // audiobook player's 30s forward / 15s back skip and the large step moves
@@ -106,6 +110,8 @@ const TTSMiniPlayer = ({
   isPlaying,
   buffering,
   visible,
+  onActivity,
+  onHold,
   hasTimeline,
   audioTransport,
   timeoutTimestamp,
@@ -248,6 +254,7 @@ const TTSMiniPlayer = ({
       }}
       onMouseEnter={() => !appService?.isMobile && setHoveredBookKey('')}
       onTouchStart={() => !appService?.isMobile && setHoveredBookKey('')}
+      onPointerDown={onActivity}
     >
       {/* Readalong: no overflow-hidden on the card itself, so the sleep timer
           menu can open above it; the progress line is clipped by its own
@@ -277,7 +284,9 @@ const TTSMiniPlayer = ({
           </div>
         )}
         {playerStyle === 'full' ? (
-          <div className='text-base-content flex h-16 items-center gap-1 px-3'>
+          // Tighter under 400px, or the buttons squeeze out the cover (the way
+          // into the full player).
+          <div className='text-base-content flex h-16 items-center px-2 min-[400px]:gap-1 min-[400px]:px-3'>
             <div
               role='button'
               tabIndex={0}
@@ -318,6 +327,7 @@ const TTSMiniPlayer = ({
                 timerLabel={timerLabel}
                 onSelect={onSelectTimeout}
                 visible={visible}
+                onOpenChange={onHold}
               />
             ) : (
               timerLabel && (

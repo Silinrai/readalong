@@ -125,12 +125,14 @@ def render(book: Epub, chapter, tts, cfg, out_dir: Path, log=print, max_sentence
     docs = []  # (item, wrapped xhtml, sentences)
     last_id = blocks = 0
     for item in chapter.items:
-        w = wrap_chapter(book.read(item.path), lang=book.language, start=last_id, block_offset=blocks)
+        w = wrap_chapter(book.read(item.path), start=last_id, block_offset=blocks)
         last_id, blocks = w.last_id, blocks + w.blocks
         docs.append((item, w.xhtml, w.sentences))
     plan = [(item, s) for item, _, sents in docs for s in sents]
     if max_sentences:
         plan = plan[:max_sentences]
+    if not plan:
+        raise TTSError("no text to read in this chapter")
     gaps, acfg = cfg["gaps"], cfg["audio"]
     engine = getattr(tts, "engine", None)
     log(f"Chapter {chapter.key} ({chapter.title}): {len(plan)} sentences in {len(docs)} file(s), "
@@ -176,7 +178,7 @@ def render(book: Epub, chapter, tts, cfg, out_dir: Path, log=print, max_sentence
     ms = lambda samples: round(samples * 1000 / sr)
     for j, r in enumerate(rows):
         r["end"] = rows[j + 1]["start"] if j + 1 < len(rows) else total
-    stem = f"ch{chapter.key:02d}"
+    stem = chapter.stem
     timings = {
         "version": 2,
         "book": book.title,

@@ -14,25 +14,12 @@ import {
   computeParagraphHighlightOffsets,
   decideParagraphTtsHighlight,
 } from '@/app/reader/components/paragraph/paragraphTts';
+import type { TtsSyncStatus } from '../components/tts/TTSFollowIndicator';
 
 interface UseParagraphModeProps {
   bookKey: string;
   viewRef: React.RefObject<FoliateView | null>;
 }
-
-// Derived state for the TTS-sync indicator (later slice renders it).
-//  - 'unsupported': fixed-layout book; sync can never engage.
-//  - 'idle':        TTS not playing / not engaged.
-//  - 'following':   actively following the spoken position.
-//  - 'syncing':     a cross-section position is pending a re-init.
-//  - 'decoupled':   was following, user took manual control (TTS still playing).
-export type TtsSyncStatus =
-  | 'unsupported'
-  | 'idle'
-  | 'following'
-  | 'syncing'
-  | 'decoupled'
-  | 'paused';
 
 export interface ParagraphState {
   isActive: boolean;
@@ -44,7 +31,7 @@ export interface ParagraphState {
 
 export const useParagraphMode = ({ bookKey, viewRef }: UseParagraphModeProps) => {
   const { envConfig } = useEnv();
-  const { getViewSettings, setViewSettings, getProgress } = useReaderStore();
+  const { getView, getViewSettings, setViewSettings, getProgress } = useReaderStore();
 
   // Fixed-layout gate (D7): paragraph mode must never engage TTS sync for a
   // fixed-layout book. Mirrors how other reader code reads the flag.
@@ -59,6 +46,8 @@ export const useParagraphMode = ({ bookKey, viewRef }: UseParagraphModeProps) =>
   const pendingNavigationRef = useRef<'next' | 'prev' | null>(null);
   const initPromiseRef = useRef<Promise<boolean> | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The iterator whose paragraph was last sent to the overlay.
+  const shownIteratorRef = useRef<ParagraphIterator | null>(null);
   const isFirstMountRef = useRef(true);
   const toggleInFlightRef = useRef(false);
   // The paragraph focused when paragraph mode was last exited, so re-entering
@@ -315,6 +304,7 @@ export const useParagraphMode = ({ bookKey, viewRef }: UseParagraphModeProps) =>
 
       const range = iterator.current();
       if (!range) return;
+      shownIteratorRef.current = iterator;
 
       await new Promise((r) => requestAnimationFrame(r));
 
@@ -371,6 +361,7 @@ export const useParagraphMode = ({ bookKey, viewRef }: UseParagraphModeProps) =>
 
       const range = iterator.goTo(index);
       if (!range) return;
+      shownIteratorRef.current = iterator;
       updateStateFromIterator();
 
       await new Promise((r) => requestAnimationFrame(r));
@@ -639,22 +630,6 @@ export const useParagraphMode = ({ bookKey, viewRef }: UseParagraphModeProps) =>
     eventDispatcher.dispatch('tts-speak', detail);
   }, [getPrimaryContent]);
 
-  const goToParagraph = useCallback(
-    (index: number) => {
-      const iterator = iteratorRef.current;
-      if (!iterator) return false;
-
-      const range = iterator.goTo(index);
-      if (range) {
-        updateStateFromIterator();
-        focusCurrentParagraph();
-        return true;
-      }
-      return false;
-    },
-    [updateStateFromIterator, focusCurrentParagraph],
-  );
-
   const toggleParagraphMode = useCallback(async () => {
     const settings = getViewSettings(bookKeyRef.current);
     if (!settings) return;
@@ -733,8 +708,10 @@ export const useParagraphMode = ({ bookKey, viewRef }: UseParagraphModeProps) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // viewRef is filled after this mounts, so follow the store: a book reopened in
+  // paragraph mode gets its first paragraph from the view's first relocate.
+  const view = viewRef.current ?? getView(bookKey);
   useEffect(() => {
-    const view = viewRef.current;
     if (!view) return;
 
     const executeRelocateHandler = async () => {
@@ -744,7 +721,11 @@ export const useParagraphMode = ({ bookKey, viewRef }: UseParagraphModeProps) =>
         !pendingNavigationRef.current &&
         !iteratorRef.current
       ) {
-        await initIterator();
+        const success = await initIterator();
+        // A pending TTS sync may have shown its own paragraph by now.
+        if (success && shownIteratorRef.current !== iteratorRef.current) {
+          await focusCurrentParagraph(false);
+        }
       }
     };
 
@@ -766,7 +747,7 @@ export const useParagraphMode = ({ bookKey, viewRef }: UseParagraphModeProps) =>
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [viewRef, paragraphConfig.enabled, initIterator]);
+  }, [view, paragraphConfig.enabled, initIterator, focusCurrentParagraph]);
 
   useEffect(() => {
     const handleToggle = (event: CustomEvent) => {
@@ -923,10 +904,7 @@ export const useParagraphMode = ({ bookKey, viewRef }: UseParagraphModeProps) =>
     toggleParagraphMode,
     goToNextParagraph,
     goToPrevParagraph,
-    goToParagraph,
     toggleTtsAudio,
     reengageTtsFollow,
-    focusCurrentParagraph,
-    initIterator,
   };
 };

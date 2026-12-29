@@ -69,7 +69,6 @@
       </LinearLayout>
     </LinearLayout>
   </LinearLayout>
-  <include layout="@layout/widget_tts_bar" />
   <TextView android:id="@+id/reading_empty"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:gravity="center" android:visibility="gone" android:textSize="12sp"

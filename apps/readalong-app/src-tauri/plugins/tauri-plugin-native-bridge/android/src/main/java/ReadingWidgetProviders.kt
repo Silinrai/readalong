@@ -105,9 +105,6 @@ class ReadingWidgetProvider : AppWidgetProvider() {
                     bookPendingIntent(context, hash, id + REQUEST_CODE_OFFSET)
                 )
             }
-
-            val tts = snapshot.optJSONObject("tts")
-            bindTtsBar(context, views, if (settings.showTtsBar) tts else null)
             return views
         }
     }

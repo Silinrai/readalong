@@ -119,8 +119,15 @@ export const searchCommands = (query: string, items: CommandItem[]): CommandSear
   });
 
   const results = fzf.find(query);
+  // fzf also matches letters scattered across the keywords ("cache" in "column
+  // height page"). Keep those only when nothing contains the words themselves.
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const literal = results.filter((entry) => {
+    const text = getSearchableText(entry.item).toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
 
-  return results.map((entry) => ({
+  return (literal.length ? literal : results).map((entry) => ({
     item: entry.item,
     score: entry.score,
     positions: entry.positions,
@@ -183,6 +190,18 @@ const fontPanelItems = [
     id: 'settings.font.fontWeight',
     labelKey: _('Font Weight'),
     keywords: ['font', 'weight', 'bold', 'light', 'thickness'],
+    section: 'Font Weight',
+  },
+  {
+    id: 'settings.font.textStrokePx',
+    labelKey: _('Extra Boldness'),
+    keywords: ['font', 'bold', 'boldness', 'stroke', 'thickness'],
+    section: 'Font Weight',
+  },
+  {
+    id: 'settings.font.textShadowLevel',
+    labelKey: _('Text Shadow'),
+    keywords: ['font', 'text', 'shadow'],
     section: 'Font Weight',
   },
   {
@@ -396,16 +415,44 @@ const colorPanelItems = [
     section: 'Theme',
   },
   {
+    id: 'settings.color.nightTexture',
+    labelKey: _('Night Texture'),
+    keywords: ['night', 'dark', 'texture', 'background', 'image', 'paper'],
+    section: 'Theme',
+  },
+  {
     id: 'settings.color.highlightColors',
     labelKey: _('Highlight Colors'),
     keywords: ['highlight', 'color', 'annotation', 'marker'],
     section: 'Highlight',
   },
   {
+    id: 'settings.color.readingRuler',
+    labelKey: _('Reading Ruler'),
+    keywords: ['reading', 'ruler', 'line', 'guide', 'focus'],
+    section: 'Reading',
+  },
+  {
+    id: 'settings.color.codeHighlighting',
+    labelKey: _('Code Highlighting'),
+    keywords: ['code', 'highlighting', 'syntax', 'programming'],
+    section: 'Code',
+  },
+  {
+    id: 'settings.color.dialogueHighlight',
+    labelKey: _('Dialogue Highlighting'),
+    keywords: ['dialogue', 'dialog', 'speech', 'quote', 'highlight', 'theme'],
+    section: 'Theme',
+  },
+];
+
+// TTS panel items
+const ttsPanelItems = [
+  {
     id: 'settings.tts.ttsHighlightStyle',
     labelKey: _('TTS Highlighting'),
     keywords: ['tts', 'highlight', 'style', 'speech', 'read', 'aloud'],
-    section: 'Highlight',
+    section: 'TTS',
   },
   {
     id: 'settings.tts.mediaMetadata',
@@ -432,22 +479,10 @@ const colorPanelItems = [
     section: 'TTS',
   },
   {
-    id: 'settings.color.readingRuler',
-    labelKey: _('Reading Ruler'),
-    keywords: ['reading', 'ruler', 'line', 'guide', 'focus'],
-    section: 'Reading',
-  },
-  {
-    id: 'settings.color.codeHighlighting',
-    labelKey: _('Code Highlighting'),
-    keywords: ['code', 'highlighting', 'syntax', 'programming'],
-    section: 'Code',
-  },
-  {
-    id: 'settings.color.dialogueHighlight',
-    labelKey: _('Dialogue Highlighting'),
-    keywords: ['dialogue', 'dialog', 'speech', 'quote', 'highlight', 'theme'],
-    section: 'Theme',
+    id: 'settings.tts.audioCache',
+    labelKey: _('Audio Cache'),
+    keywords: ['tts', 'cache', 'storage', 'offline', 'speech'],
+    section: 'TTS',
   },
 ];
 
@@ -470,6 +505,36 @@ const controlPanelItems = [
     labelKey: _('Overlap Pixels'),
     keywords: ['overlap', 'pixels', 'scroll', 'offset'],
     section: 'Scroll',
+  },
+  {
+    id: 'settings.control.scroll.hideScrollbar',
+    labelKey: _('Hide Scrollbar'),
+    keywords: ['scroll', 'scrollbar', 'hide'],
+    section: 'Scroll',
+  },
+  {
+    id: 'settings.control.swipeToPaginate',
+    labelKey: _('Swipe to Paginate'),
+    keywords: ['swipe', 'paginate', 'page', 'turn', 'gesture'],
+    section: 'Pagination',
+  },
+  {
+    id: 'settings.control.pageTurner',
+    labelKey: _('Page Turner'),
+    keywords: ['page', 'turner', 'remote', 'key', 'keyboard', 'button'],
+    section: 'Page Turner',
+  },
+  {
+    id: 'settings.control.pageTurnStyle',
+    labelKey: _('Animation Style'),
+    keywords: ['animation', 'page', 'turn', 'push', 'slide', 'curl'],
+    section: 'Animation',
+  },
+  {
+    id: 'settings.control.customizeToolbar',
+    labelKey: _('Customize Toolbar'),
+    keywords: ['annotation', 'toolbar', 'selection', 'tools'],
+    section: 'Annotation Tools',
   },
   {
     id: 'settings.control.clickToPaginate',
@@ -586,6 +651,12 @@ const languagePanelItems = [
     keywords: ['interface', 'language', 'locale', 'ui', 'translation'],
     section: 'Language',
   },
+  {
+    id: 'settings.language.dictionaries',
+    labelKey: _('Manage Dictionaries'),
+    keywords: ['dictionary', 'dictionaries', 'lookup', 'word', 'definition'],
+    section: 'Dictionaries',
+  },
 ];
 
 // custom panel items
@@ -601,6 +672,28 @@ const customPanelItems = [
     labelKey: _('Custom Reader UI CSS'),
     keywords: ['custom', 'css', 'reader', 'ui', 'interface'],
     section: 'Custom CSS',
+  },
+];
+
+// Readalong: miscellaneous panel items
+const miscPanelItems = [
+  {
+    id: 'settings.misc.hideStatusBar',
+    labelKey: _('Hide the Status Bar While Reading'),
+    keywords: ['status', 'bar', 'clock', 'battery', 'hide'],
+    section: 'Reading',
+  },
+  {
+    id: 'settings.misc.tapZones',
+    labelKey: _('Tap Zones'),
+    keywords: ['tap', 'touch', 'zone', 'custom', 'page', 'turn'],
+    section: 'Tap Zones',
+  },
+  {
+    id: 'settings.misc.margins',
+    labelKey: _('Margins'),
+    keywords: ['margin', 'left', 'right', 'top', 'bottom', 'inner', 'screen', 'gap'],
+    section: 'Margins',
   },
 ];
 
@@ -698,6 +791,11 @@ export const buildCommandRegistry = (options: CommandRegistryOptions): CommandIt
     items.push(createSettingsItem(def, 'Control', 'Behavior'));
   }
 
+  // add TTS panel items
+  for (const def of ttsPanelItems) {
+    items.push(createSettingsItem(def, 'TTS'));
+  }
+
   // add language panel items
   for (const def of languagePanelItems) {
     items.push(createSettingsItem(def, 'Language'));
@@ -706,6 +804,11 @@ export const buildCommandRegistry = (options: CommandRegistryOptions): CommandIt
   // add custom panel items
   for (const def of customPanelItems) {
     items.push(createSettingsItem(def, 'Custom'));
+  }
+
+  // add miscellaneous panel items
+  for (const def of miscPanelItems) {
+    items.push(createSettingsItem(def, 'Misc', 'Miscellaneous'));
   }
 
   // add action items

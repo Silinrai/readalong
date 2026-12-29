@@ -9,7 +9,7 @@ from urllib.parse import unquote
 
 from lxml import etree
 
-from sentence_wrap import EPUB_TYPE, HEADING_TAGS, local
+from sentence_wrap import EPUB_TYPE, HEADING_TAGS, local, parse_xhtml
 
 OPF_NS = "http://www.idpf.org/2007/opf"
 DC_NS = "http://purl.org/dc/elements/1.1/"
@@ -38,6 +38,7 @@ class Chapter:
     number: int | None             # the book's own chapter number ("38. Fanboy" -> 38)
     items: list[ManifestItem]      # spine documents, in order (Calibre splits chapters)
     title: str
+    stem: str = ""                 # its files' name ("ch38"), unique in the book
 
     @property
     def item(self) -> ManifestItem:
@@ -79,7 +80,7 @@ class Epub:
         entries: list[tuple[str, str]] = []
         nav = next((i for i in self.manifest.values() if "nav" in i.properties.split()), None)
         if nav is not None:
-            root = etree.fromstring(self.read(nav.path))
+            root = parse_xhtml(self.read(nav.path))
             for n in root.iter():
                 if isinstance(n.tag, str) and local(n.tag) == "nav" and "toc" in (n.get(EPUB_TYPE) or ""):
                     for a in n.iter():
@@ -90,7 +91,7 @@ class Epub:
         if not entries:
             ncx = next((i for i in self.manifest.values() if i.media_type == "application/x-dtbncx+xml"), None)
             if ncx is not None:
-                root = etree.fromstring(self.read(ncx.path))
+                root = parse_xhtml(self.read(ncx.path))
                 for pt in root.iter():
                     if isinstance(pt.tag, str) and local(pt.tag) == "navPoint":
                         label = next((e for e in pt.iter() if isinstance(e.tag, str) and local(e.tag) == "text"), None)
@@ -116,14 +117,25 @@ class Epub:
         for j, (k, title) in enumerate(starts):
             end = starts[j + 1][0] if j + 1 < len(starts) else len(spine_items)
             items = [it for it in spine_items[k:end] if "html" in it.media_type]
-            words = sum(len(" ".join(etree.fromstring(self.read(it.path)).itertext()).split()) for it in items)
-            if words < 300 or title.strip().lower() in NON_CHAPTER_TITLES:
+            words = sum(len(" ".join(parse_xhtml(self.read(it.path)).itertext()).split()) for it in items)
+            number = _title_number(title)
+            # Few words is front matter, unless the title says it's a chapter.
+            if words < (300 if number is None else 1) or title.strip().lower() in NON_CHAPTER_TITLES:
                 continue
-            chapters.append(Chapter(0, _title_number(title), items, title))
+            chapters.append(Chapter(0, number, items, title))
         if len(chapters) < 2:
             chapters = self._chapters_by_document()
         for n, ch in enumerate(chapters, 1):
             ch.index = n
+        # A prologue (position 1) and "Chapter 1" have the same key, as do the
+        # parts of an omnibus. The numbered chapter gets the plain name.
+        used: set[str] = set()
+        for ch in sorted(chapters, key=lambda c: c.number is None):
+            stem, n = f"ch{ch.key:02d}", 2
+            while stem in used:
+                stem, n = f"ch{ch.key:02d}-{n}", n + 1
+            used.add(stem)
+            ch.stem = stem
         return chapters
 
     def find(self, key: int) -> Chapter | None:
@@ -138,7 +150,7 @@ class Epub:
             item = self.manifest.get(idref)
             if item is None or "html" not in item.media_type:
                 continue
-            root = etree.fromstring(self.read(item.path))
+            root = parse_xhtml(self.read(item.path))
             types: set[str] = set()
             roles: set[str] = set()
             for el in root.iter():

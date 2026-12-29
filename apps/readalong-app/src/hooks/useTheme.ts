@@ -90,13 +90,6 @@ export const useTheme = ({
   );
 
   useEffect(() => {
-    if (appService?.isMobileApp) {
-      handleSystemUIVisibility();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handleSystemUIVisibility]);
-
-  useEffect(() => {
     if (!appService?.isMobileApp) return;
 
     handleSystemUIVisibility();
@@ -175,6 +168,4 @@ export const useTheme = ({
       isDarkMode ? 'lighten' : 'multiply',
     );
   }, [themeColor, isDarkMode, highlightOpacity]);
-
-  return { onUpdateInsets };
 };

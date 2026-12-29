@@ -1,12 +1,3 @@
-/** MIME types converted to EPUB before import. */
-export type ConvertibleMime =
-  | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' // .docx
-  | 'application/rtf'
-  | 'text/rtf'
-  | 'text/html'
-  | 'application/xhtml+xml'
-  | 'text/plain';
-
 export interface ConvertedBook {
   /** The generated `.epub` file, ready for the normal import pipeline. */
   file: File;
@@ -18,14 +9,6 @@ export interface ConvertedBook {
 export interface EpubChapter {
   title: string;
   html: string;
-}
-
-/** An image resource embedded directly in the EPUB. Path is relative to
- *  `OEBPS/` and must match the rewritten `<img src>` in the chapter HTML. */
-export interface EpubImage {
-  path: string;
-  bytes: ArrayBuffer;
-  mime: string;
 }
 
 export interface EpubBuildMetadata {

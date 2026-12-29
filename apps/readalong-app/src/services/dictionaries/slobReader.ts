@@ -465,11 +465,6 @@ export class SlobReader {
     const contentType = this.header.contentTypes[ctId] ?? '';
     return { contentType, data };
   }
-
-  /** Number of refs — exposed for tests. */
-  get refsCount(): number {
-    return this.refCount;
-  }
 }
 
 /** Strip trailing NULs from header tag values (slob editable-padding). */

@@ -90,36 +90,6 @@ export const createProgressThrottle = (
   };
 };
 
-export const webUpload = (file: File, uploadUrl: string, onProgress?: ProgressHandler) => {
-  return new Promise<void>((resolve, reject) => {
-    const startTime = Date.now();
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', uploadUrl, true);
-
-    xhr.upload.onprogress = (event) => {
-      if (onProgress && event.lengthComputable) {
-        onProgress({
-          progress: event.loaded,
-          total: event.total,
-          transferSpeed: event.loaded / ((Date.now() - startTime) / 1000),
-        });
-      }
-    };
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve();
-      } else {
-        reject(new Error(`Upload failed with status ${xhr.status}`));
-      }
-    };
-
-    xhr.onerror = () => reject(new Error('Upload failed'));
-
-    xhr.send(file);
-  });
-};
-
 export const webDownload = async (
   downloadUrl: string,
   onProgress?: ProgressHandler,
@@ -174,6 +144,7 @@ export const tauriUpload = async (
   method: UploadMethod,
   progressHandler?: ProgressHandler,
   headers?: Map<string, string>,
+  signal?: AbortSignal,
 ): Promise<string> => {
   const ids = new Uint32Array(1);
   window.crypto.getRandomValues(ids);
@@ -184,14 +155,21 @@ export const tauriUpload = async (
     onProgress.onmessage = progressHandler;
   }
 
-  return await invoke('upload_file', {
-    id,
-    url,
-    filePath,
-    method,
-    headers: headers ?? {},
-    onProgress,
-  });
+  // The upload then rejects.
+  const cancel = () => void invoke('cancel_upload', { id });
+  signal?.addEventListener('abort', cancel);
+  try {
+    return await invoke('upload_file', {
+      id,
+      url,
+      filePath,
+      method,
+      headers: headers ?? {},
+      onProgress,
+    });
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+  }
 };
 
 export const tauriDownload = async (

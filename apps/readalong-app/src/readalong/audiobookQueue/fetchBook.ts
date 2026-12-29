@@ -6,11 +6,18 @@ import type { QueueJob } from './types';
 
 export type NativeFiles = Pick<AppService, 'createDir' | 'resolveFilePath'>;
 
-/** A finished job's narrated EPUB, ready for importBooks. Natively it is
- *  streamed to the cache folder and imported by path: these books are
- *  hundreds of MB (book 6: 566 MB), and held in the WebView as an
- *  ArrayBuffer plus a File copy they ran out of memory and failed silently.
- *  `tempPath` (base 'Cache') is the file to delete after the import. */
+export const QUEUE_CACHE = 'readalong-queue';
+
+/** Where a job's audiobook so far is downloaded to (base 'Cache'). */
+export const queueTempPath = (job: Pick<QueueJob, 'id'>, step: number) =>
+  `${QUEUE_CACHE}/${job.id}-${step}.epub`;
+
+/** The name the PC gives the finished audiobook (inbox.py, audiosync). */
+export const finishedFileName = ({ title, kind }: Pick<QueueJob, 'title' | 'kind'>): string => {
+  const name = title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Audiobook';
+  return kind === 'sync' ? `${name.replace(/\s+/g, ' ')} (synced).epub` : `${name} (narrated).epub`;
+};
+
 const NOT_AN_EPUB = "The PC sent something that isn't an audiobook EPUB; it will be tried again";
 
 /** An EPUB is a zip whose first entry is "mimetype" = application/epub+zip. */
@@ -31,28 +38,29 @@ export const headersLookLikeEpub = (headers: unknown): boolean => {
   return !type || type.toLowerCase().includes('epub') || type.includes('octet-stream');
 };
 
+/** A finished job's narrated EPUB, ready for importBooks. Natively it is
+ *  streamed to `tempPath` and imported by path: these books are hundreds of
+ *  MB (book 6: 566 MB), and held in the WebView as an ArrayBuffer plus a File
+ *  copy they ran out of memory and failed silently. */
 export const fetchQueueBook = async (
   client: Pick<QueueClient, 'download' | 'downloadUrl'>,
-  job: Pick<QueueJob, 'id' | 'title'>,
+  job: Pick<QueueJob, 'id' | 'title' | 'kind'>,
+  tempPath: string,
   native: NativeFiles | null,
   download: (url: string, dst: string) => Promise<unknown>,
   signal?: AbortSignal,
-): Promise<{ selected: SelectedFile; tempPath: string }> => {
-  const name = `${job.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Audiobook'} (narrated).epub`;
+): Promise<SelectedFile> => {
+  const name = finishedFileName(job);
   if (!native) {
     const data = await client.download(job.id, { signal });
     if (!looksLikeEpub(new Uint8Array(data, 0, Math.min(64, data.byteLength)))) {
       throw new QueueError(NOT_AN_EPUB);
     }
-    return {
-      selected: { file: new File([data], name, { type: 'application/epub+zip' }) },
-      tempPath: '',
-    };
+    return { file: new File([data], name, { type: 'application/epub+zip' }) };
   }
-  const tempPath = `readalong-queue/${job.id}.epub`;
-  await native.createDir('readalong-queue', 'Cache', true);
+  await native.createDir(QUEUE_CACHE, 'Cache', true);
   const dst = await native.resolveFilePath(tempPath, 'Cache');
   const headers = await download(client.downloadUrl(job.id), dst);
   if (!headersLookLikeEpub(headers)) throw new QueueError(NOT_AN_EPUB);
-  return { selected: { path: dst, name }, tempPath };
+  return { path: dst, name };
 };

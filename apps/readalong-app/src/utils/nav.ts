@@ -1,11 +1,10 @@
-import { redirect, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { getCurrentWindow, ScrollBarStyle } from '@tauri-apps/api/window';
 import { getAllWebviewWindows, WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { isPWA, isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import { BOOK_IDS_SEPARATOR } from '@/services/constants';
 import { AppService } from '@/types/system';
 import { windowNeedsClientOutline } from '@/utils/window';
-import { transitionAway } from '@/utils/viewTransition';
 
 // Labels handed out whose windows are not created yet, so two overlapping
 // launches that read the same window list do not pick the same label.
@@ -154,52 +153,6 @@ export const navigateToReader = (
   }
 };
 
-export const navigateToLogin = (router: ReturnType<typeof useRouter>) => {
-  const pathname = window.location.pathname;
-  const search = window.location.search;
-  const currentPath = pathname !== '/auth' ? pathname + search : '/';
-  router.push(`/auth?redirect=${encodeURIComponent(currentPath)}`);
-};
-
-export const navigateToHardcoverConnect = (router: ReturnType<typeof useRouter>) => {
-  const redirect = encodeURIComponent(window.location.pathname + window.location.search);
-  router.push(`/hardcover/connect?redirect=${redirect}`);
-};
-
-// Remember the opener so leaving the profile returns to it, e.g. the book
-// being read when Plans was opened from the reader settings (#6607). The
-// direction picks the slide of the route view transition (useAppRouter).
-export const navigateToProfile = (router: ReturnType<typeof useRouter>) => {
-  const { pathname, search } = window.location;
-  document.documentElement.setAttribute('data-nav-direction', 'forward');
-  router.push(`/user?redirect=${encodeURIComponent(pathname + search)}`);
-};
-
-export const navigateBackFromProfile = (
-  router: ReturnType<typeof useRouter>,
-  redirect: string | null | undefined,
-  readerBeneath = false,
-) => {
-  document.documentElement.setAttribute('data-nav-direction', 'back');
-  // Go back to a book still open beneath. Replacing /user with a second reader
-  // entry stranded the first: the Android back key closed the book and landed
-  // on it, stuck on a spinner (#7567). The slide waits for the book to show.
-  if (redirect && readerBeneath) {
-    void transitionAway(
-      async () => router.back(),
-      () => !!document.querySelector('foliate-view'),
-      'back',
-    );
-    return;
-  }
-  // Browsers read a backslash as '/', so a redirect like '/\host' leaves the app.
-  if (redirect?.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\')) {
-    router.replace(redirect);
-  } else {
-    navigateToLibrary(router);
-  }
-};
-
 export const navigateToLibrary = (
   router: ReturnType<typeof useRouter>,
   queryParams?: string,
@@ -240,22 +193,4 @@ export const closeReaderWindowOrGoToLibrary = async (
     }
   }
   navigateToLibrary(router, '', undefined, true);
-};
-
-export const redirectToLibrary = () => {
-  redirect('/library');
-};
-
-export const navigateToResetPassword = (router: ReturnType<typeof useRouter>) => {
-  const pathname = window.location.pathname;
-  const search = window.location.search;
-  const currentPath = pathname !== '/auth' ? pathname + search : '/';
-  router.push(`/auth/recovery?redirect=${encodeURIComponent(currentPath)}`);
-};
-
-export const navigateToUpdatePassword = (router: ReturnType<typeof useRouter>) => {
-  const pathname = window.location.pathname;
-  const search = window.location.search;
-  const currentPath = pathname !== '/auth' ? pathname + search : '/';
-  router.push(`/auth/update?redirect=${encodeURIComponent(currentPath)}`);
 };

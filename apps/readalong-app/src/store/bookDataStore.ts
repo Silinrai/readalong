@@ -21,15 +21,14 @@ import { useLibraryStore } from './libraryStore';
 // The library array itself is updated immutably via setLibrary on every save
 // (see `setLibrary(newLibrary)` below) so in-memory state and zustand
 // subscribers see the change immediately. Disk persistence can be deferred:
-// progress is also stored in each book's own config.json (which we still
-// write every time), so even if the app dies between throttle ticks the
-// shelf will reconstruct correct progress from those per-book files on
-// next launch.
+// the position is also stored in each book's own config.json (which we still
+// write every time), so the book reopens in the right place even if the app
+// dies between throttle ticks; only the shelf's copy would be behind.
 //
 // LIBRARY_SAVE_THROTTLE_MS=30s: long enough to collapse a swipe burst into a
 // single IPC, short enough that a user who closes the book within half a
 // minute still sees the shelf update without a follow-up flush. Force-flush
-// happens via flushPendingLibrarySave() on hook unmount + window blur.
+// happens via flushPendingLibrarySave() when the app is hidden and on book close.
 const LIBRARY_SAVE_THROTTLE_MS = 30_000;
 let librarySaveTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let librarySaveAppService: { saveLibraryBooks: (books: Book[]) => Promise<void> } | null = null;

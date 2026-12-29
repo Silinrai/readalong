@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
+import { useSaveOnChange } from '@/hooks/useSaveOnChange';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useDeviceControlStore } from '@/store/deviceStore';
@@ -119,12 +120,11 @@ const PageTurnerSettings: React.FC<PageTurnerSettingsProps> = ({ bookKey, onRegi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listening]);
 
-  useEffect(() => {
+  useSaveOnChange(volumeKeysToFlip, () => {
     // The reader and library pagination hooks own the volume-key interception
     // and follow this setting; taking it here too left it held (#7119).
     saveViewSettings(envConfig, bookKey, 'volumeKeysToFlip', volumeKeysToFlip, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [volumeKeysToFlip]);
+  });
 
   useEffect(() => {
     onRegisterReset?.(() => resetToDefaults({ volumeKeysToFlip: setVolumeKeysToFlip }));

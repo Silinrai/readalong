@@ -89,6 +89,8 @@ export interface NativeParsedEpub {
   bookDoc: BookDoc;
 }
 
+type StubSection = Pick<SectionItem, 'size' | 'linear' | 'mediaOverlay'>;
+
 const OPF_NS = 'http://www.idpf.org/2007/opf';
 
 // foliate-js's resolveURL: manifest hrefs are relative to the OPF and
@@ -107,27 +109,33 @@ const resolveOpfHref = (href: string, opfPath: string): string => {
 
 /**
  * The spine as foliate-js builds it (itemrefs whose manifest item exists),
- * reduced to the `size` / `linear` the page count reads. Sizes come from
- * the zip central directory, like `getSize()` on the open path.
+ * reduced to what the importer reads: `size` / `linear` for the page count,
+ * and `mediaOverlay` to tell a narrated book. Sizes come from the zip central
+ * directory, like `getSize()` on the open path.
  */
-const parseSpineSizes = (
+const parseSpine = (
   opfXml: string,
   opfPath: string,
   sizes: Record<string, number>,
-): Pick<SectionItem, 'size' | 'linear'>[] => {
+): StubSection[] => {
   const opf = new DOMParser().parseFromString(opfXml, 'application/xml');
   // Like foliate's childGetter: ignore the namespace if the OPF never declares it.
   const useNS = opf.lookupNamespaceURI(null) === OPF_NS || !!opf.lookupPrefix(OPF_NS);
   const elements = (name: string) =>
     useNS ? opf.getElementsByTagNameNS(OPF_NS, name) : opf.getElementsByTagName(name);
-  const hrefs = new Map(
-    Array.from(elements('item'), (item) => [item.getAttribute('id'), item.getAttribute('href')]),
-  );
+  const items = new Map(Array.from(elements('item'), (item) => [item.getAttribute('id'), item]));
   return Array.from(elements('itemref')).flatMap((itemref) => {
-    const href = hrefs.get(itemref.getAttribute('idref'));
-    if (href == null) return [];
+    const item = items.get(itemref.getAttribute('idref'));
+    const href = item?.getAttribute('href');
+    if (!item || href == null) return [];
     const linear = itemref.getAttribute('linear') ?? '';
-    return [{ size: sizes[resolveOpfHref(href, opfPath)] ?? 0, linear }];
+    const size = sizes[resolveOpfHref(href, opfPath)] ?? 0;
+    const overlayId = item.getAttribute('media-overlay');
+    const overlayHref = overlayId && items.get(overlayId)?.getAttribute('href');
+    if (!overlayHref) return [{ size, linear }];
+    return [
+      { size, linear, mediaOverlay: { id: overlayId, href: resolveOpfHref(overlayHref, opfPath) } },
+    ];
   });
 };
 
@@ -136,14 +144,15 @@ const parseSpineSizes = (
  *
  * `metadata` is whatever foliate-js's `parseEpubMetadataFromXML` returns
  * for the OPF Rust handed us — byte-stable against the reader path.
- * `getCover()` returns the Rust-downscaled blob; `sections` carry only the
- * spine sizes the page count reads. Everything else is the minimum the
+ * `getCover()` returns the Rust-downscaled blob; `sections` carry only what
+ * `parseSpine` reads. The loaders only mark the file as an EPUB container, which
+ * `hasMediaOverlays` asks for; the importer never calls them. Everything else is the minimum the
  * importer reads (it never touches `toc` / `splitTOCHref`).
  */
 const buildBookDocStub = (
   metadata: BookMetadata,
   rendition: BookDoc['rendition'] | undefined,
-  sections: Pick<SectionItem, 'size' | 'linear'>[],
+  sections: StubSection[],
   coverBlob: Blob | null,
 ): BookDoc => {
   const stub = {
@@ -154,6 +163,8 @@ const buildBookDocStub = (
     sections,
     splitTOCHref: () => [null, null],
     getCover: async () => coverBlob,
+    loadText: async () => null,
+    loadBlob: async () => new Blob(),
   } as unknown as BookDoc;
   return stub;
 };
@@ -200,7 +211,7 @@ export const tryNativeParseEpub = async (
     };
     const opfXml = bytesArrayToString(rust.opfBytes);
     const { metadata, rendition } = epubModule.parseEpubMetadataFromXML(opfXml);
-    const sections = parseSpineSizes(opfXml, rust.opfPath, rust.sizes ?? {});
+    const sections = parseSpine(opfXml, rust.opfPath, rust.sizes ?? {});
 
     let coverBlob: Blob | null = null;
     if (rust.cover && rust.coverMime) {

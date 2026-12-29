@@ -51,10 +51,6 @@ interface DictionaryStoreState {
   dictionaries: ImportedDictionary[];
   settings: DictionarySettings;
 
-  /** Imported entries currently visible (not soft-deleted, sorted by addedAt desc). */
-  getAvailableDictionaries(): ImportedDictionary[];
-  getDictionary(id: string): ImportedDictionary | undefined;
-
   /** Add (or revive) an imported dictionary. New entries are appended to providerOrder + enabled. */
   addDictionary(dict: ImportedDictionary): void;
   /**
@@ -82,8 +78,6 @@ interface DictionaryStoreState {
   reorder(ids: string[]): void;
   /** Toggle a provider's enabled flag. Both builtin and imported ids are accepted. */
   setEnabled(id: string, enabled: boolean): void;
-  /** Persist the last-used tab id so the popup re-opens on it. */
-  setDefaultProviderId(id: string | undefined): void;
   /** Set the dictionary popup font-size multiplier (#4443). */
   setFontScale(scale: number): void;
   /** Auto-play a looked-up word's bundled pronunciation audio (#6265). */
@@ -114,33 +108,9 @@ function toSettingsDict(dict: ImportedDictionary): ImportedDictionary {
   return rest;
 }
 
-/**
- * Look up a dict by its cross-device contentId, falling back to the
- * persisted `settings.customDictionaries` when the in-memory store is
- * empty. The pull-side orchestrator runs at app boot — earlier than
- * Annotator/CustomDictionaries mount, so loadCustomDictionaries hasn't
- * hydrated the zustand store yet. Without the fallback every refresh
- * looks like a brand-new device, mints a fresh bundleDir per row, and
- * re-downloads all binaries.
- */
-export const findDictionaryByContentId = (contentId: string): ImportedDictionary | undefined => {
-  if (!contentId) return undefined;
-  const inMemory = useCustomDictionaryStore.getState().findByContentId(contentId);
-  if (inMemory) return inMemory;
-  const persisted = useSettingsStore.getState().settings?.customDictionaries ?? [];
-  return persisted.find((d) => d.contentId === contentId && !d.deletedAt);
-};
-
 export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) => ({
   dictionaries: [],
   settings: { ...DEFAULT_DICTIONARY_SETTINGS },
-
-  getAvailableDictionaries: () =>
-    get()
-      .dictionaries.filter((d) => !d.deletedAt)
-      .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)),
-
-  getDictionary: (id) => get().dictionaries.find((d) => d.id === id),
 
   addDictionary: (dict) => {
     set((state) => {
@@ -288,12 +258,6 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
         settings: { ...state.settings, providerEnabled: next },
       };
     });
-  },
-
-  setDefaultProviderId: (id) => {
-    set((state) => ({
-      settings: { ...state.settings, defaultProviderId: id },
-    }));
   },
 
   setFontScale: (scale) => {

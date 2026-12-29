@@ -9,16 +9,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isDev = process.env['NODE_ENV'] === 'development';
 const appPlatform = process.env['NEXT_PUBLIC_APP_PLATFORM'];
 
-if (isDev) {
-  const { initOpenNextCloudflareForDev } = await import('@opennextjs/cloudflare');
-  initOpenNextCloudflareForDev();
-}
-
 const exportOutput = appPlatform !== 'web' && !isDev;
 // Opt-in standalone output, set only by the Docker production build
 // (Dockerfile). Every other path keeps the original behavior: Tauri `export`,
-// local `build-web` (output undefined), dev, and the Cloudflare/OpenNext
-// deploy — which forces standalone itself via NEXT_PRIVATE_STANDALONE.
+// local `build-web` (output undefined) and dev.
 const standaloneOutput = !exportOutput && process.env['BUILD_STANDALONE'] === 'true';
 
 /** @type {import('next').NextConfig} */

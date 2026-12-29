@@ -15,8 +15,6 @@ interface BookRow extends DatabaseRow {
   pages: number;
 }
 
-type CursorKey = 'push' | 'pull' | 'bookorbit-push' | `grimmory-push:${string}`;
-
 // Readalong caps one page visit at this, so a longer event spans several pages
 // (a CrossPoint session recorded in whole percents) and says nothing about pace.
 const MAX_PAGE_SECONDS = DEFAULT_STATS_TRACKING_CONFIG.maxEventSeconds;
@@ -341,10 +339,6 @@ export class StatisticsDb {
   }
 
   /**
-   * Move every event of `source` onto `target` (a key both hold keeps the
-   * longer duration), then delete `source`.
-   */
-  /**
    * Record a book's page events and refresh its totals, after any merge,
    * deletion or pull in progress: run between them, the events could go to a
    * row that is then deleted, or be deleted without being merged.
@@ -360,6 +354,10 @@ export class StatisticsDb {
     });
   }
 
+  /**
+   * Move every event of `source` onto `target` (a key both hold keeps the
+   * longer duration), then delete `source`.
+   */
   async mergeBook(source: string, target: StatBook): Promise<void> {
     await this.exclusive(async () => {
       await this.db.execute('BEGIN');
@@ -426,21 +424,5 @@ export class StatisticsDb {
         throw err;
       }
     });
-  }
-
-  async getCursor(key: CursorKey): Promise<number> {
-    const rows = await this.db.select<{ value: number }>(
-      `SELECT value FROM readalong_stat_sync_state WHERE key = ?`,
-      [key],
-    );
-    return rows[0]?.value ?? 0;
-  }
-
-  async setCursor(key: CursorKey, value: number): Promise<void> {
-    await this.db.execute(
-      `INSERT INTO readalong_stat_sync_state (key, value) VALUES (?, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      [key, value],
-    );
   }
 }

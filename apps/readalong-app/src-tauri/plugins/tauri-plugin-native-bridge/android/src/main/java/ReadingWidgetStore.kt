@@ -17,7 +17,6 @@ data class ReadingWidgetInstanceSettings(
     val showPercent: Boolean = true,
     val fontSize: Int = DEFAULT_TEXT_SIZE,
     val headerSize: Int = DEFAULT_HEADER_SIZE,
-    val showTtsBar: Boolean = true,
     val referencePages: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
@@ -28,7 +27,6 @@ data class ReadingWidgetInstanceSettings(
         .put("showPercent", showPercent)
         .put("fontSize", fontSize)
         .put("headerSize", headerSize)
-        .put("showTtsBar", showTtsBar)
         .put("referencePages", referencePages)
 
     companion object {
@@ -42,7 +40,6 @@ data class ReadingWidgetInstanceSettings(
                 showPercent = json.optBoolean("showPercent", defaults.showPercent),
                 fontSize = json.optInt("fontSize", defaults.fontSize),
                 headerSize = json.optInt("headerSize", defaults.headerSize),
-                showTtsBar = json.optBoolean("showTtsBar", defaults.showTtsBar),
                 referencePages = json.optBoolean("referencePages", defaults.referencePages),
             )
         }

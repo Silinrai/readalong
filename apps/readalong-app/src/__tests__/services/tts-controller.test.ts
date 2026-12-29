@@ -735,20 +735,6 @@ describe('TTSController', () => {
       controller.error(new Error('Aborted'));
       expect(controller.state).toBe('playing');
     });
-
-    test('play calls start when not playing', () => {
-      controller.state = 'stopped';
-      const startSpy = vi.spyOn(controller, 'start').mockResolvedValue();
-      controller.play();
-      expect(startSpy).toHaveBeenCalled();
-    });
-
-    test('play calls pause when playing', () => {
-      controller.state = 'playing';
-      const pauseSpy = vi.spyOn(controller, 'pause').mockResolvedValue();
-      controller.play();
-      expect(pauseSpy).toHaveBeenCalled();
-    });
   });
 
   describe('dispatchSpeakMark', () => {

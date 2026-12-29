@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest';
 import {
   isCfiInLocation,
   findNearestCfi,
-  isMalformedLocationCfi,
   createCfiLocationMatcher,
   getCfiSpinePrefix,
 } from '@/utils/cfi';
@@ -162,27 +161,5 @@ describe('getCfiSpinePrefix', () => {
   it('returns null for non-CFI strings', () => {
     expect(getCfiSpinePrefix('not a cfi')).toBeNull();
     expect(getCfiSpinePrefix('/6/24')).toBeNull();
-  });
-});
-
-describe('isMalformedLocationCfi', () => {
-  it('flags an empty-start range CFI', () => {
-    // Produced by the cfi-inert skip-link bug: the visible-range start anchored
-    // on the injected a11y skip-link, foliate dropped that inert step, and the
-    // range start went empty (the `,,`). Resolving it spans the whole section
-    // and jumps to the wrong end, so the location must be discarded.
-    expect(isMalformedLocationCfi('epubcfi(/6/24!/4,,/20/1:58)')).toBe(true);
-  });
-
-  it('flags an empty-end range CFI', () => {
-    expect(isMalformedLocationCfi('epubcfi(/6/24!/4,/18/1:0,)')).toBe(true);
-  });
-
-  it('does not flag a well-formed range CFI', () => {
-    expect(isMalformedLocationCfi('epubcfi(/6/6!/4/4/54,/1:4,/1:15)')).toBe(false);
-  });
-
-  it('does not flag a point CFI', () => {
-    expect(isMalformedLocationCfi('epubcfi(/6/24!/4/20/1:58)')).toBe(false);
   });
 });

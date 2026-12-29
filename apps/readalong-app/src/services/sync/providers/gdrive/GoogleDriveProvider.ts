@@ -130,6 +130,17 @@ const RATE_LIMIT_REASONS = new Set([
   'backendError',
 ]);
 
+/** The limits among them that clear within seconds, so worth waiting out. */
+const SHORT_RATE_LIMIT_REASONS = new Set([
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+  'sharingRateLimitExceeded',
+  'backendError',
+]);
+
+/** The user's Drive has no room left. */
+const STORAGE_FULL_REASON = 'storageQuotaExceeded';
+
 /** Request-name for error messages; names which operation/path failed. */
 type DriveOperation =
   | 'list'
@@ -181,7 +192,7 @@ class DriveHttpError extends Error {
 
 /**
  * Translate any Drive failure into the engine's neutral {@link FileSyncError}.
- * 401 → AUTH_FAILED; 403 → AUTH_FAILED unless its `reason` is a rate/quota limit
+ * 401 → AUTH_FAILED; 403 → QUOTA_EXCEEDED when the Drive is full, else AUTH_FAILED unless its `reason` is a rate/quota limit
  * (then NETWORK); 404 → NOT_FOUND; 408/429/5xx → NETWORK; 409 → CONFLICT; a
  * thrown `fetch` (TypeError) → NETWORK; anything else → UNKNOWN.
  */
@@ -191,6 +202,8 @@ const mapDriveError = (e: unknown): FileSyncError => {
     let code: FileSyncErrorCode;
     if (e.status === HTTP_UNAUTHORIZED) {
       code = 'AUTH_FAILED';
+    } else if (e.status === HTTP_FORBIDDEN && e.reason === STORAGE_FULL_REASON) {
+      code = 'QUOTA_EXCEEDED';
     } else if (e.status === HTTP_FORBIDDEN) {
       code = RATE_LIMIT_REASONS.has(e.reason ?? '') ? 'NETWORK' : 'AUTH_FAILED';
     } else if (e.status === HTTP_NOT_FOUND) {
@@ -743,6 +756,9 @@ class DriveProviderImpl {
       return true;
     } catch (e) {
       console.warn('GoogleDriveProvider.uploadStream failed', remotePath, e);
+      // Say why: the user has to make room before any retry can work.
+      const error = mapDriveError(e);
+      if (error.code === 'QUOTA_EXCEEDED') throw error;
       return false;
     }
   }
@@ -840,7 +856,7 @@ class DriveProviderImpl {
   }
 
   /**
-   * Retry `fn` on a 429 / 5xx response — OR a thrown transport error — with
+   * Retry `fn` on a 429 / 5xx / rate-limit 403 response — OR a thrown transport error — with
    * `Retry-After`-aware exponential backoff. A first full-sync of a large library
    * at concurrency 4 multiplies Drive calls (per-segment resolution + per-file
    * creates), so a 429 is expected, not exceptional.
@@ -864,7 +880,12 @@ class DriveProviderImpl {
         continue;
       }
       const transient =
-        res.status === HTTP_TOO_MANY_REQUESTS || res.status >= HTTP_SERVER_ERROR_FLOOR;
+        res.status === HTTP_TOO_MANY_REQUESTS ||
+        res.status >= HTTP_SERVER_ERROR_FLOOR ||
+        // Drive sends most of its rate limits as a 403. Read a clone: the
+        // caller still needs the body.
+        (res.status === HTTP_FORBIDDEN &&
+          SHORT_RATE_LIMIT_REASONS.has((await readDriveErrorReason(res.clone())) ?? ''));
       if (!transient || attempt >= MAX_BACKOFF_RETRIES) return res;
       const retryAfter = parseRetryAfterMs(res.headers.get('Retry-After'));
       await this.sleep(retryAfter ?? BASE_BACKOFF_MS * 2 ** attempt);

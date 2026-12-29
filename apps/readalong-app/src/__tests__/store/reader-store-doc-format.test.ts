@@ -43,9 +43,13 @@ import { DocumentLoader } from '@/libs/document';
 
 const book = { hash: 'stub', format: 'ABS', title: 'Streamed' };
 
-const open = async (libraryBook: object = book, file = new File([], 'streamed.epub')) => {
+const open = async (
+  libraryBook: object = book,
+  file = new File([], 'streamed.epub'),
+  docFields: object = {},
+) => {
   vi.mocked(DocumentLoader).mockImplementation(function () {
-    const bookDoc = { metadata: { title: 'Streamed' }, sections: [], toc: [] };
+    const bookDoc = { metadata: { title: 'Streamed' }, sections: [], toc: [], ...docFields };
     return { open: async () => ({ book: bookDoc, format: 'EPUB' }) };
   } as never);
   vi.mocked(useLibraryStore.getState().getBookByHash).mockReturnValue(libraryBook as never);
@@ -76,6 +80,17 @@ describe('readerStore records the parsed document format', () => {
     await open();
     expect(DocumentLoader).not.toHaveBeenCalled();
     expect(bookData().docFormat).toBe('EPUB');
+  });
+
+  // Books imported before the native import recognised narration have no flag.
+  test('marks a narrated book in the library when it is opened', async () => {
+    const narrated: typeof book & { hasNarration?: boolean } = { ...book };
+    await open(narrated, undefined, {
+      sections: [{ mediaOverlay: { id: 's1', href: 'c1.smil' } }],
+      loadText: async () => null,
+      loadBlob: async () => new Blob(),
+    });
+    expect(narrated.hasNarration).toBe(true);
   });
 
   // KOReader Sync needs the id KOReader computes for the same file (#7088).

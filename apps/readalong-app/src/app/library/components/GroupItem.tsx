@@ -116,7 +116,13 @@ const GroupItem: React.FC<GroupItemProps> = ({
   };
 
   return (
-    <div className={clsx('group-item', appService?.hasContextMenu ? 'cursor-pointer' : '')}>
+    <div
+      className={clsx(
+        'group-item',
+        mode === 'grid' && 'group-grid-item',
+        appService?.hasContextMenu ? 'cursor-pointer' : '',
+      )}
+    >
       <div
         title={coverOnly ? groupLabel : undefined}
         className={clsx(
@@ -227,7 +233,7 @@ const GroupItem: React.FC<GroupItemProps> = ({
         {isSelectMode && <SelectionMark selected={groupSelected} />}
       </div>
       {mode === 'grid' && !coverOnly && (
-        <div className={clsx('flex w-full flex-col pt-2')}>
+        <div className='group-item-label flex w-full flex-col pt-2'>
           <div className='min-w-0 flex-1'>
             <h4
               title={groupLabel}

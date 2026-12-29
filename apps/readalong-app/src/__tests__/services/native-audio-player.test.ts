@@ -147,7 +147,7 @@ describe('NativeAudioPlayer', () => {
     player.abortSession();
     await expect(pending).resolves.toBe(false);
     await Promise.resolve();
-    expect(controlCalls.some((c) => c.action === 'abort')).toBe(true);
+    expect(controlCalls).toContainEqual({ action: 'abort', session: 7 });
     // A dead generation never schedules.
     const durationSec = await player.scheduleRawChunk(generation, 3, new ArrayBuffer(4), {
       gapSec: 0,
@@ -161,7 +161,7 @@ describe('NativeAudioPlayer', () => {
     const { player } = await startedPlayer(events);
     await player.pauseContext();
     expect(player.isUserPaused()).toBe(true);
-    expect(controlCalls.some((c) => c.action === 'pause')).toBe(true);
+    expect(controlCalls).toContainEqual({ action: 'pause', session: 7 });
     await player.resumeContext();
     expect(player.isUserPaused()).toBe(false);
     expect(controlCalls.some((c) => c.action === 'resume')).toBe(true);

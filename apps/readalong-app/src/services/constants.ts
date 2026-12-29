@@ -30,12 +30,9 @@ import {
   DEFAULT_MARKER_WIDTH,
 } from './handwriting/model';
 import { DEFAULT_ANNOTATION_TOOLBAR_ITEMS } from '@/utils/annotationToolbar';
-import { DEFAULT_PARAGRAPH_GAP_SEC, DEFAULT_SENTENCE_GAP_SEC } from './tts/gap';
 
 export const DATA_SUBDIR = 'Readalong';
 export const LOCAL_BOOKS_SUBDIR = `${DATA_SUBDIR}/Books`;
-export const CLOUD_BOOKS_SUBDIR = `${DATA_SUBDIR}/Books`;
-export const CLOUD_REPLICAS_SUBDIR = `${DATA_SUBDIR}/Replicas`;
 export const LOCAL_FONTS_SUBDIR = `${DATA_SUBDIR}/Fonts`;
 export const LOCAL_IMAGES_SUBDIR = `${DATA_SUBDIR}/Images`;
 export const LOCAL_DICTIONARIES_SUBDIR = `${DATA_SUBDIR}/Dictionaries`;
@@ -68,13 +65,8 @@ export const BOOK_ACCEPT_FORMATS = SUPPORTED_BOOK_EXTS.map((ext) => `.${ext}`).j
 export const BOOK_UNGROUPED_NAME = '';
 export const BOOK_UNGROUPED_ID = '';
 
-export const SUPPORTED_IMAGE_EXTS = ['png', 'jpg', 'jpeg'];
-export const IMAGE_ACCEPT_FORMATS = SUPPORTED_IMAGE_EXTS.map((ext) => `.${ext}`).join(', ');
-
 export const DEFAULT_GOOGLE_DRIVE_SETTINGS = {
   enabled: false,
-  syncProgress: true,
-  syncNotes: true,
   syncBooks: false,
   strategy: 'silent',
   deviceId: '',
@@ -359,8 +351,6 @@ export const DEFAULT_VIEW_CONFIG: ViewConfig = {
 export const DEFAULT_TTS_CONFIG: TTSConfig = {
   // Readalong: recorded narration plays at its own pace by default.
   ttsRate: 1.0,
-  ttsSentenceGap: DEFAULT_SENTENCE_GAP_SEC,
-  ttsParagraphGap: DEFAULT_PARAGRAPH_GAP_SEC,
   ttsVoice: '',
   ttsUseNarration: true,
   ttsLocation: '',
@@ -385,10 +375,6 @@ export const DEFAULT_NOTE_EXPORT_CONFIG: NoteExportConfig = {
   includePageNumber: true,
   includeTimestamp: false,
   includeChapterSeparator: false,
-  // Default to the app deeplink in the native app and the universal web link on
-  // the web. Inlined platform check avoids a circular import with
-  // environment.ts, which imports from this module.
-  linkType: process.env['NEXT_PUBLIC_APP_PLATFORM'] === 'tauri' ? 'app' : 'web',
   noteSeparator: '\n\n',
   useCustomTemplate: false,
   customTemplate: '',
@@ -440,14 +426,7 @@ export const SERIF_FONTS = [
 
 export const NON_FREE_FONTS = ['Georgia', 'Times New Roman'];
 
-export const CJK_SERIF_FONTS = [
-  _('LXGW WenKai GB Screen'),
-  _('LXGW WenKai TC'),
-  _('GuanKiapTsingKhai-T'),
-  _('Source Han Serif CN'),
-  _('Huiwen-MinchoGBK'),
-  _('KingHwa_OldSong'),
-];
+export const CJK_SERIF_FONTS = [_('LXGW WenKai GB Screen'), _('LXGW WenKai TC')];
 
 export const CJK_SANS_SERIF_FONTS = ['Noto Sans SC', 'Noto Sans TC'];
 
@@ -698,117 +677,9 @@ export const IOS_FONTS = [
   'XiHeiti',
 ];
 
-export const ANDROID_FONTS = [
-  'Arial',
-  'Droid Sans',
-  'Droid Serif',
-  'FangSong',
-  'FZLanTingHei',
-  'Georgia',
-  'Heiti',
-  'Kaiti',
-  'LXGW WenKai GB Screen',
-  'LXGW WenKai TC',
-  'Noto Sans',
-  'Noto Sans CJK',
-  'Noto Sans JP',
-  'Noto Serif',
-  'Noto Serif CJK',
-  'Noto Serif JP',
-  'PingFang SC',
-  'Roboto',
-  'Source Han Sans',
-  'Source Han Serif',
-  'STHeiti',
-  'STSong',
-  'Tahoma',
-  'Verdana',
-  'XiHeiti',
-];
-
-export const CJK_EXCLUDE_PATTENS = new RegExp(
-  ['AlBayan', 'STIX', 'Kailasa', 'ITCTT', 'Luminari', 'Myanmar'].join('|'),
-  'i',
-);
-export const CJK_FONTS_PATTENS = new RegExp(
-  [
-    'CJK',
-    'TC$',
-    'SC$',
-    'HK',
-    'JP',
-    'TW',
-    'Sim',
-    'Kai',
-    'Hei',
-    'Yan',
-    'Min',
-    'Khai',
-    'Yuan',
-    'Song',
-    'Ming',
-    'FZ',
-    'Huiwen',
-    'KingHwa',
-    'FangZheng',
-    'WenQuanYi',
-    'PingFang',
-    'Hiragino',
-    'Meiryo',
-    'Source\\s?Han',
-    'Yu\\s?Gothic',
-    'Yu\\s?Mincho',
-    'Mincho',
-    'Nanum',
-    'Malgun',
-    'Gulim',
-    'Dotum',
-    'Batang',
-    'Gungsuh',
-    'OPPO sans',
-    'MiSans',
-    'Fallback',
-  ].join('|'),
-  'i',
-);
-
 export const BOOK_IDS_SEPARATOR = '+';
 
-export const DOWNLOAD_READALONG_URL = 'https://readalong.invalid?utm_source=readalong_web';
-
-export const READALONG_WEB_BASE_URL = 'https://web.readalong.invalid';
-
-const LATEST_DOWNLOAD_BASE_URL = 'https://download.readalong.invalid/releases';
-
-export const READALONG_UPDATER_FILE = `${LATEST_DOWNLOAD_BASE_URL}/latest.json`;
-
-export const READALONG_CHANGELOG_FILE = `${LATEST_DOWNLOAD_BASE_URL}/release-notes.json`;
-
-export const READALONG_NIGHTLY_UPDATER_FILE =
-  'https://download.readalong.invalid/nightly/latest.json';
-
-// Public (verification) key, identical to src-tauri/tauri.conf.json `updater.pubkey`.
-// Used to verify nightly artifacts in the custom install flows (portable /
-// AppImage / Android). Safe to embed — it is a public key.
-export const READALONG_UPDATER_PUBKEY =
-  'dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJFMEQ1QjE2OEU1NEIzNTEKUldSUnMxU09GbHNOdmpEaWFMT1crRFpEV2VORzQ2MklxaFc0M1R0ci9xY2c1bENXS0xhM1R1L2sK';
-
-export const READALONG_PUBLIC_STORAGE_BASE_URL = 'https://storage.readalong.invalid';
-// Custom domain serving the readalong-public bucket; durable media assets
-// (e.g. published book covers) are linked through this host.
-export const READALONG_PUBLIC_ASSETS_BASE_URL = 'https://assets.readalong.invalid';
-
-// Readalong: what catalogue (OPDS) servers are told this app is.
-export const READALONG_OPDS_USER_AGENT = 'Readalong/1.0 (OPDS Browser)';
-
 export const SYNC_PROGRESS_INTERVAL_SEC = 3;
-export const SYNC_NOTES_INTERVAL_SEC = 5;
-export const SYNC_BOOKS_INTERVAL_SEC = 5;
-export const CHECK_UPDATE_INTERVAL_SEC = 24 * 60 * 60;
-// A manual update check that hasn't answered by then reports an error, which
-// shows for UPDATE_ERROR_DISPLAY_MS before the Check Update button returns.
-export const CHECK_UPDATE_TIMEOUT_MS = 15_000;
-export const UPDATE_ERROR_DISPLAY_MS = 5_000;
 
 export const MAX_ZOOM_LEVEL = 500;
 export const MIN_ZOOM_LEVEL = 50;
@@ -836,7 +707,6 @@ export const SHOW_UNREAD_STATUS_BADGE = false;
 export const READALONG_VOICE_PREVIEW_MAX_CHARS = 400;
 
 export const DOUBLE_CLICK_INTERVAL_THRESHOLD_MS = 250;
-export const DISABLE_DOUBLE_CLICK_ON_MOBILE = true;
 export const LONG_HOLD_THRESHOLD = 500;
 
 export const SIZE_PER_LOC = 1500;
@@ -879,21 +749,6 @@ export const CUSTOM_THEME_TEMPLATES = [
       primary: '#26a69a',
     },
   },
-];
-
-export const MIGHT_BE_RTL_LANGS = [
-  'zh',
-  'ja',
-  'ko',
-  'ar',
-  'he',
-  'fa',
-  'ur',
-  'dv',
-  'ps',
-  'sd',
-  'yi',
-  '',
 ];
 
 export const TRANSLATED_LANGS = {

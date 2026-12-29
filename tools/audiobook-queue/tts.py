@@ -46,12 +46,30 @@ class CachedTTS:
     def synthesize(self, text: str, context: dict | None = None) -> tuple[np.ndarray, int]:
         context = context or {}
         path = self.cache_dir / f"{self.cache_key(text, context)}.wav"
-        if path.exists():
-            audio, sr = sf.read(path, dtype="float32", always_2d=True)
-            return audio.mean(axis=1), sr
+        cached = _read_cached(path)
+        if cached:
+            return cached
         audio, sr = self._synthesize(text, context)
-        sf.write(path, audio, sr, subtype="PCM_16")
+        # Whole or not at all: the Voicing shortcut kills the service at any time.
+        tmp = path.with_suffix(".tmp")
+        sf.write(tmp, audio, sr, subtype="PCM_16", format="WAV")
+        tmp.replace(path)
         return audio, sr
+
+
+def _read_cached(path: Path) -> tuple[np.ndarray, int] | None:
+    """A cached clip, or None if there is none or it was cut off mid-write."""
+    if not path.exists():
+        return None
+    with open(path, "rb") as f:
+        head = f.read(8)
+    if len(head) < 8 or path.stat().st_size < int.from_bytes(head[4:], "little") + 8:
+        return None
+    try:
+        audio, sr = sf.read(path, dtype="float32", always_2d=True)
+    except sf.LibsndfileError:
+        return None
+    return (audio.mean(axis=1), sr) if len(audio) else None
 
 
 def _to_mono_float(data: bytes) -> tuple[np.ndarray, int]:

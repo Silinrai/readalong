@@ -92,11 +92,5 @@ describe('pack messages in English', () => {
     expect(_('{{count}} book(s) omitted (file not available locally)', { count: 2 })).toBe(
       '2 books omitted (files not available locally)',
     );
-    expect(
-      _('Restored collection "{{name}}" ({{count}} books)', { name: 'Classics', count: 1 }),
-    ).toBe('Restored collection "Classics" (1 book)');
-    expect(
-      _('Restored collection "{{name}}" ({{count}} books)', { name: 'Classics', count: 3 }),
-    ).toBe('Restored collection "Classics" (3 books)');
   });
 });

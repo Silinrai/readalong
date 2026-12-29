@@ -115,15 +115,6 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
               </button>
             </div>
           </div>
-
-          <div className='border-base-300 mt-8 border-t pt-6'>
-            <p className='text-base-content/60 text-sm'>
-              {_('Need help?')}{' '}
-              <a href='mailto:support@readalong.invalid' className='link link-primary'>
-                {_('Contact Support')}
-              </a>
-            </p>
-          </div>
         </div>
       </div>
     </div>

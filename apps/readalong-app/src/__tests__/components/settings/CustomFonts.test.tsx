@@ -40,7 +40,6 @@ vi.mock('@/services/sync/replicaPublish', () => ({
 import CustomFonts from '@/components/settings/CustomFonts';
 import { useCustomFontStore } from '@/store/customFontStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { useTransferStore } from '@/store/transferStore';
 import { saveViewSettings } from '@/helpers/settings';
 import { runFileFontDownload } from '@/services/sync/file/runLibrarySync';
 import type { CustomFont } from '@/styles/fonts';
@@ -63,7 +62,6 @@ beforeEach(() => {
       globalViewSettings: { defaultFont: 'Sans-serif', serifFont: '', sansSerifFont: '' },
     } as unknown as SystemSettings,
   });
-  useTransferStore.setState({ transfers: {} });
 });
 
 afterEach(() => {
@@ -79,15 +77,6 @@ describe('CustomFonts download on demand', () => {
     render(<CustomFonts bookKey='' onBack={vi.fn()} />);
 
     expect(screen.getByRole('img', { name: 'Download from Cloud' })).not.toBeNull();
-  });
-
-  it('shows progress while the family is downloading', () => {
-    useCustomFontStore.setState({ fonts: [cloudFont()] });
-    useTransferStore.getState().addReplicaTransfer('font', 'hash-regular', 'Inter', 'download');
-    render(<CustomFonts bookKey='' onBack={vi.fn()} />);
-
-    expect(screen.getByRole('status', { name: 'Downloading…' })).not.toBeNull();
-    expect(screen.queryByRole('img', { name: 'Download from Cloud' })).toBeNull();
   });
 
   it('shows progress while a file sync backend downloads the family', async () => {

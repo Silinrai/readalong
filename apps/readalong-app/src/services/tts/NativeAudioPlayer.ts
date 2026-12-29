@@ -152,9 +152,16 @@ export class NativeAudioPlayer implements TTSAudioPlayer {
     for (const waiter of session.waiters) waiter(false);
     session.waiters = [];
     this.#stopPolling();
-    void invoke('plugin:native-tts|playout_control', { payload: { action: 'abort' } }).catch(
-      () => {},
-    );
+    // Scoped to this session: the one native player may already be on newer audio.
+    const abort = (nativeSession: number) =>
+      invoke('plugin:native-tts|playout_control', {
+        payload: { action: 'abort', session: nativeSession },
+      });
+    void (
+      session.resolvedNativeSession !== null
+        ? abort(session.resolvedNativeSession)
+        : session.nativeSession.then(abort)
+    ).catch(() => {});
   }
 
   async waitUntilReady(generation: number): Promise<boolean> {
@@ -173,7 +180,13 @@ export class NativeAudioPlayer implements TTSAudioPlayer {
       this.#cache.mediaSec += ((now - this.#cache.at) / 1000) * this.#rate;
     }
     this.#cache = { ...this.#cache, playing: false, at: now };
-    await invoke('plugin:native-tts|playout_control', { payload: { action: 'pause' } });
+    const session = this.#session;
+    if (!session) return;
+    const nativeSession = session.resolvedNativeSession ?? (await session.nativeSession);
+    if (!this.#userPaused || this.#session !== session) return;
+    await invoke('plugin:native-tts|playout_control', {
+      payload: { action: 'pause', session: nativeSession },
+    });
   }
 
   async resumeContext(): Promise<void> {

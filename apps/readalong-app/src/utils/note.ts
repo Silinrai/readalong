@@ -280,32 +280,3 @@ export function renderNoteTemplate(template: string, data: object): string {
     return `[Template Error: ${errorMessage}]\n\n${template}`;
   }
 }
-
-/**
- * Validates a template string by attempting to compile it
- * @param template The template string to validate
- * @returns An object with isValid flag and optional error message
- */
-export function validateNoteTemplate(template: string): { isValid: boolean; error?: string } {
-  try {
-    env.renderString(template, {
-      title: '',
-      author: '',
-      exportDate: '',
-      chapters: [],
-    });
-    return { isValid: true };
-  } catch (error) {
-    return {
-      isValid: false,
-      error: error instanceof Error ? error.message : 'Unknown template error',
-    };
-  }
-}
-
-/**
- * Get the nunjucks environment instance for advanced use cases
- */
-export function getNunjucksEnv(): nunjucks.Environment {
-  return env;
-}

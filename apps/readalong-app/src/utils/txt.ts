@@ -2,6 +2,7 @@ import { partialMD5 } from './md5';
 import { getBaseFilename } from './path';
 import { detectLanguage, LANGUAGE_SAMPLE_MAX_CHARS } from './lang';
 import { configureZip } from './zip';
+import { escapeXml } from './xml';
 
 interface Metadata {
   bookTitle: string;
@@ -110,16 +111,6 @@ const HEADER_TEXT_MAX_CHARS = 1024;
 const HEADER_TEXT_MAX_BYTES = 128 * 1024;
 const ENCODING_HEAD_SAMPLE_BYTES = 64 * 1024;
 const ENCODING_MID_SAMPLE_BYTES = 8192;
-
-const escapeXml = (str: string) => {
-  if (!str) return '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-};
 
 // Characters that can spell a chapter number after 第. Beyond the plain
 // 一二三…, 两/兩 is the colloquial "two" web novels use for hundreds
@@ -1113,20 +1104,3 @@ export class TxtToEpubConverter {
     return 'utf-8';
   }
 }
-
-// First non-empty line of pasted or shared text, as a book title.
-export const getTextTitle = (text: string): string =>
-  (text.split('\n').find((line) => line.trim()) ?? '').trim().slice(0, 80);
-
-// Wrap pasted or shared text as a .txt file for the normal import path. The
-// TXT importer titles the book after the file name, so a blank title falls
-// back to the text's first line, then to `fallbackTitle`.
-export const createTextBookFile = (text: string, title: string, fallbackTitle: string): File => {
-  // "Briefing: today" -> "Briefing - today"; trailing dots and spaces are
-  // not allowed in Windows file names.
-  const name = (title.trim() || getTextTitle(text))
-    .replace(/\s*[<>:"/\\|?*\x00-\x1f]+\s*/g, ' - ')
-    .slice(0, 80)
-    .replace(/^[\s-]+|[\s.-]+$/g, '');
-  return new File([text], `${name || fallbackTitle}.txt`, { type: 'text/plain' });
-};

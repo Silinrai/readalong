@@ -23,7 +23,6 @@ data class BookshelfWidgetInstanceSettings(
     val showTitles: Boolean = false,
     val showShelfName: Boolean = false,
     val headerSize: Int = DEFAULT_HEADER_SIZE,
-    val showTtsBar: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("shelfId", shelfId)
@@ -32,7 +31,6 @@ data class BookshelfWidgetInstanceSettings(
         .put("showTitles", showTitles)
         .put("showShelfName", showShelfName)
         .put("headerSize", headerSize)
-        .put("showTtsBar", showTtsBar)
 
     companion object {
         fun fromJson(json: JSONObject): BookshelfWidgetInstanceSettings {
@@ -44,7 +42,6 @@ data class BookshelfWidgetInstanceSettings(
                 showTitles = json.optBoolean("showTitles", defaults.showTitles),
                 showShelfName = json.optBoolean("showShelfName", defaults.showShelfName),
                 headerSize = json.optInt("headerSize", defaults.headerSize),
-                showTtsBar = json.optBoolean("showTtsBar", defaults.showTtsBar),
             )
         }
     }

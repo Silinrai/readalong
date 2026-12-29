@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
+import { useSaveOnChange } from '@/hooks/useSaveOnChange';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -27,6 +28,7 @@ import AnnotationToolbarCustomizer from './AnnotationToolbarCustomizer';
 import { DEFAULT_ANNOTATION_TOOLBAR_ITEMS } from '@/utils/annotationToolbar';
 import { canShareText } from '@/utils/share';
 import { applyReduceMotion, pagesAnimate } from '@/utils/motion';
+import { DEFAULT_SYSTEM_SETTINGS } from '@/services/constants';
 
 const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }) => {
   const _ = useTranslation();
@@ -130,6 +132,16 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
       false,
       true,
     );
+    // Unset by default, so resetToDefaults has no value to give for these.
+    setAnnotationQuickAction(null);
+    void saveViewSettings(envConfig, bookKey, 'annotationQuickAction', null, false, true);
+    setImageViewerGesture(resolveImageViewerGesture({}, !!bookData?.isFixedLayout));
+    void saveViewSettings(envConfig, bookKey, 'imageViewerGesture', undefined, false, false);
+    saveReduceMotion(!!DEFAULT_SYSTEM_SETTINGS.reduceMotion);
+    setAlwaysShowStatusBar(DEFAULT_SYSTEM_SETTINGS.alwaysShowStatusBar!);
+    setAutoScreenBrightness(DEFAULT_SYSTEM_SETTINGS.autoScreenBrightness!);
+    setSwipeBrightnessGesture(DEFAULT_SYSTEM_SETTINGS.swipeBrightnessGesture!);
+    setScreenWakeLock(DEFAULT_SYSTEM_SETTINGS.screenWakeLock!);
     pageTurnerResetRef.current();
   };
 
@@ -138,8 +150,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (isScrolledMode === viewSettings.scrolled) return;
+  useSaveOnChange(isScrolledMode, () => {
     saveViewSettings(envConfig, bookKey, 'scrolled', isScrolledMode);
     getView(bookKey)?.renderer.setAttribute('flow', isScrolledMode ? 'scrolled' : 'paginated');
     getView(bookKey)?.renderer.setAttribute(
@@ -153,32 +164,26 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
     // animates the swipe itself while the interceptor — which recomputes
     // eligibility live — runs a captured turn over the top: three pages slide.
     applyTurnAttributes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isScrolledMode]);
+  });
 
-  useEffect(() => {
-    if (noContinuousScroll === viewSettings.noContinuousScroll) return;
+  useSaveOnChange(noContinuousScroll, () => {
     saveViewSettings(envConfig, bookKey, 'noContinuousScroll', noContinuousScroll);
     if (noContinuousScroll) {
       getView(bookKey)?.renderer.setAttribute('no-continuous-scroll', '');
     } else {
       getView(bookKey)?.renderer.removeAttribute('no-continuous-scroll');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [noContinuousScroll]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(hideScrollbar, () => {
     saveViewSettings(envConfig, bookKey, 'hideScrollbar', hideScrollbar, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hideScrollbar]);
+  });
 
-  useEffect(() => {
-    if (scrollingOverlap === viewSettings.scrollingOverlap) return;
+  useSaveOnChange(scrollingOverlap, () => {
     saveViewSettings(envConfig, bookKey, 'scrollingOverlap', scrollingOverlap, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollingOverlap]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(showPaginationButtons, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -187,19 +192,15 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showPaginationButtons]);
+  });
 
-  useEffect(() => {
-    if (stablePageNumbers === (viewSettings.stablePageNumbers ?? true)) return;
+  useSaveOnChange(stablePageNumbers, () => {
     saveViewSettings(envConfig, bookKey, 'stablePageNumbers', stablePageNumbers, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stablePageNumbers]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(isDisableClick, () => {
     saveViewSettings(envConfig, bookKey, 'disableClick', isDisableClick, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDisableClick]);
+  });
 
   // The renderer reads `turn-style`/`no-swipe` at touchmove/touchend time, so
   // settings changes have to push the attributes through immediately rather
@@ -212,30 +213,29 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
     }
   };
 
-  const applyAnimated = () => {
-    if (pagesAnimate({ animated })) {
+  const applyAnimated = (value = animated) => {
+    if (pagesAnimate({ animated: value })) {
       getView(bookKey)?.renderer.setAttribute('animated', '');
     } else {
       getView(bookKey)?.renderer.removeAttribute('animated');
     }
   };
 
-  const handleReduceMotion = () => {
-    const next = !reduceMotion;
+  const saveReduceMotion = (next: boolean) => {
     setReduceMotion(next);
     applyReduceMotion(next);
     void saveSysSettings(envConfig, 'reduceMotion', next);
-    applyAnimated();
+    // Reset calls this from the first render, so read the setting as it is now.
+    applyAnimated(getViewSettings(bookKey)?.animated);
     applyTurnAttributes();
   };
 
-  useEffect(() => {
+  useSaveOnChange(isDisableSwipe, () => {
     saveViewSettings(envConfig, bookKey, 'disableSwipe', isDisableSwipe, false, false);
     applyTurnAttributes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDisableSwipe]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(disablePullDownToBookmark, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -244,75 +244,59 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [disablePullDownToBookmark]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(isDisableDoubleClick, () => {
     saveViewSettings(envConfig, bookKey, 'disableDoubleClick', isDisableDoubleClick, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDisableDoubleClick]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(fullscreenClickArea, () => {
     saveViewSettings(envConfig, bookKey, 'fullscreenClickArea', fullscreenClickArea, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullscreenClickArea]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(swapClickArea, () => {
     saveViewSettings(envConfig, bookKey, 'swapClickArea', swapClickArea, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [swapClickArea]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(animated, () => {
     saveViewSettings(envConfig, bookKey, 'animated', animated, false, false);
     // Mesh-curl eligibility depends on `animated`.
     applyTurnAttributes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [animated]);
+  });
 
   useEffect(() => {
     applyAnimated();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [animated]);
 
-  useEffect(() => {
+  useSaveOnChange(pageTurnStyle, () => {
     saveViewSettings(envConfig, bookKey, 'pageTurnStyle', pageTurnStyle, false, false);
     applyTurnAttributes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageTurnStyle]);
+  });
 
-  useEffect(() => {
-    if (alwaysShowStatusBar === settings.alwaysShowStatusBar) return;
+  useSaveOnChange(alwaysShowStatusBar, () => {
     saveSysSettings(envConfig, 'alwaysShowStatusBar', alwaysShowStatusBar);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alwaysShowStatusBar]);
+  });
 
-  useEffect(() => {
-    if (autoScreenBrightness === settings.autoScreenBrightness) return;
+  useSaveOnChange(autoScreenBrightness, () => {
     saveSysSettings(envConfig, 'autoScreenBrightness', autoScreenBrightness);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoScreenBrightness]);
+  });
 
-  useEffect(() => {
-    if (swipeBrightnessGesture === settings.swipeBrightnessGesture) return;
+  useSaveOnChange(swipeBrightnessGesture, () => {
     saveSysSettings(envConfig, 'swipeBrightnessGesture', swipeBrightnessGesture);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [swipeBrightnessGesture]);
+  });
 
-  useEffect(() => {
-    if (screenWakeLock === settings.screenWakeLock) return;
+  useSaveOnChange(screenWakeLock, () => {
     saveSysSettings(envConfig, 'screenWakeLock', screenWakeLock);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenWakeLock]);
+  });
 
-  useEffect(() => {
-    if (viewSettings.allowScript === allowScript) return;
+  useSaveOnChange(allowScript, () => {
     saveViewSettings(envConfig, bookKey, 'allowScript', allowScript, true, false).then(() => {
       recreateViewer(envConfig, bookKey);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowScript]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(enableAnnotationQuickActions, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -321,10 +305,9 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enableAnnotationQuickActions]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(keepSelectionAfterLookup, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -333,13 +316,11 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keepSelectionAfterLookup]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(copyToNotebook, () => {
     saveViewSettings(envConfig, bookKey, 'copyToNotebook', copyToNotebook, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [copyToNotebook]);
+  });
 
   const getQuickActionOptions = () => {
     return [
@@ -553,7 +534,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
           label={_('Reduce Motion')}
           description={_('No slides, page curls or scaling.')}
           checked={reduceMotion}
-          onChange={handleReduceMotion}
+          onChange={() => saveReduceMotion(!reduceMotion)}
           data-setting-id='settings.control.reduceMotion'
         />
       </BoxedList>

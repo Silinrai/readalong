@@ -18,10 +18,6 @@ fn deserializes_book_and_group_items_in_order() {
     assert_eq!(req.app_widget_id, 42);
     assert_eq!(req.shelf_id, "recent");
     assert_eq!(req.section_title, "Continue reading");
-    assert!(
-        req.tts.is_none(),
-        "tts should be absent when the key is missing"
-    );
     assert_eq!(req.items.len(), 2);
     match &req.items[0] {
         BookshelfWidgetItem::Group(group) => {
@@ -37,22 +33,6 @@ fn deserializes_book_and_group_items_in_order() {
         }
         other => panic!("expected a book, got {other:?}"),
     }
-
-    // Same request shape, plus the optional tts field.
-    let json_with_tts = r#"{
-      "appWidgetId": 42,
-      "shelfId": "recent",
-      "items": [],
-      "sectionTitle": "S",
-      "emptyTitle": "E",
-      "tts": {"active": true, "playing": false}
-    }"#;
-    let req_with_tts: UpdateBookshelfWidgetRequest = serde_json::from_str(json_with_tts).unwrap();
-    let tts = req_with_tts
-        .tts
-        .expect("tts should be Some when the key is present");
-    assert!(tts.active);
-    assert!(!tts.playing);
 }
 
 #[test]
@@ -69,7 +49,7 @@ fn deserializes_the_configure_screen_catalog() {
     let json = r#"{
       "shelves": [{"id":"recent","name":"Recently read"}],
       "labels": {"title":"Bookshelf","rows":"Rows","columns":"Columns","showTitles":"Book Title",
-                 "showShelfName":"Show Header","headerSize":"Header Size","showTtsBar":"Text to Speech","cancel":"Cancel","save":"Save","edit":"Edit",
+                 "showShelfName":"Show Header","headerSize":"Header Size","cancel":"Cancel","save":"Save","edit":"Edit",
                  "openApp":"Open Readalong"}
     }"#;
     let catalog: BookshelfWidgetCatalog = serde_json::from_str(json).unwrap();

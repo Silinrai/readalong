@@ -23,8 +23,6 @@ export interface CreateProofreadRuleOptions {
 }
 
 interface ProofreadStoreState {
-  getBookRules: (bookKey: string) => ProofreadRule[];
-  getGlobalRules: () => ProofreadRule[];
   getMergedRules: (bookKey: string) => ProofreadRule[];
 
   addRule: (
@@ -92,17 +90,6 @@ function mergeRules(
 }
 
 export const useProofreadStore = create<ProofreadStoreState>(() => ({
-  getBookRules: (bookKey: string) => {
-    const { getViewSettings } = useReaderStore.getState();
-    const viewSettings = getViewSettings(bookKey);
-    return (viewSettings?.proofreadRules || []).filter((r) => !r.deletedAt);
-  },
-
-  getGlobalRules: () => {
-    const { settings } = useSettingsStore.getState();
-    return (settings.globalViewSettings.proofreadRules || []).filter((r) => !r.deletedAt);
-  },
-
   getMergedRules: (bookKey: string) => {
     const { settings } = useSettingsStore.getState();
     const { getViewSettings } = useReaderStore.getState();
@@ -191,6 +178,17 @@ export const useProofreadStore = create<ProofreadStoreState>(() => ({
   },
 }));
 
+// What a rule added again for the same pattern changes on the one already there.
+const readdedRule = (rule: ProofreadRule): Partial<ProofreadRule> => ({
+  replacement: rule.replacement,
+  enabled: rule.enabled,
+  order: rule.order,
+  caseSensitive: rule.caseSensitive,
+  wholeWord: rule.wholeWord,
+  onlyForTTS: rule.onlyForTTS,
+  updatedAt: Date.now(),
+});
+
 async function addBookRule(
   envConfig: EnvConfigType,
   bookKey: string,
@@ -220,12 +218,7 @@ async function addBookRule(
     );
 
     if (existing) {
-      Object.assign(existing, {
-        replacement: rule.replacement,
-        enabled: rule.enabled,
-        order: rule.order,
-        updatedAt: Date.now(),
-      });
+      Object.assign(existing, readdedRule(rule));
     } else {
       existingRules.push(rule);
     }
@@ -322,12 +315,7 @@ async function addGlobalRule(envConfig: EnvConfigType, rule: ProofreadRule): Pro
   );
 
   if (existing) {
-    Object.assign(existing, {
-      replacement: rule.replacement,
-      enabled: rule.enabled,
-      order: rule.order,
-      updatedAt: Date.now(),
-    });
+    Object.assign(existing, readdedRule(rule));
     await updateGlobalSettings(envConfig, globalRules);
   } else {
     await updateGlobalSettings(envConfig, [...globalRules, rule]);

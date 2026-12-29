@@ -20,7 +20,7 @@ const useBooksManager = () => {
   const { setBookKeys, initViewState } = useReaderStore();
   const { sideBarBookKey, setSideBarBookKey } = useSidebarStore();
   const [shouldUpdateSearchParams, setShouldUpdateSearchParams] = useState(false);
-  const { setParallel } = useParallelViewStore();
+  const { setParallel, unsetParallel } = useParallelViewStore();
 
   useEffect(() => {
     if (shouldUpdateSearchParams) {
@@ -131,6 +131,7 @@ const useBooksManager = () => {
     }
     const newKey = `${bookHash}-${uniqueId()}`;
     initViewState(envConfig, bookHash, newKey, true).catch(handleOpenError);
+    unsetParallel(bookKeys);
     setBookKeys([newKey]);
     setSideBarBookKey(newKey);
     setShouldUpdateSearchParams(true);

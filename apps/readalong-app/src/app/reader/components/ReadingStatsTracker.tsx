@@ -84,7 +84,8 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
   };
 
   const openPageAt = (info: { current?: number; total: number } | undefined) => {
-    if (!info) return;
+    // A hidden page isn't being read, e.g. when narration stops with the screen off.
+    if (!info || document.visibilityState === 'hidden') return;
     void persist(coreRef.current.onPage((info.current ?? 0) + 1, info.total || 1, nowSec()));
     armIdle();
   };
@@ -126,6 +127,8 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
       if (document.visibilityState === 'hidden') {
         if (idleRef.current) clearTimeout(idleRef.current);
         void persist(coreRef.current.onHide(nowSec()));
+      } else if (!ttsPlayingRef.current) {
+        openPageAt(getBookProgress(bookKey)?.pageinfo);
       }
     };
     document.addEventListener('visibilitychange', onVis);

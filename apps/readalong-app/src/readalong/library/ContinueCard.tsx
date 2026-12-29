@@ -7,7 +7,7 @@ import type { Book } from '@/types/book';
 import BookCover from '@/components/BookCover';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useOpenBook } from '@/app/library/hooks/useOpenBook';
-import { coverProgressPercent } from './CoverProgress';
+import { getProgressPercentage } from '@/app/library/utils/libraryUtils';
 import { continueReadingBook } from './continueReading';
 
 type Props = {
@@ -28,7 +28,7 @@ export const ContinueCard = ({ books, handleBookDownload, isSelectMode = false }
   const book = useMemo(() => continueReadingBook(books), [books]);
   const { openBook } = useOpenBook({ setLoading: noop, handleBookDownload });
   if (!book) return null;
-  const percent = coverProgressPercent(book) ?? 0;
+  const percent = getProgressPercentage(book) ?? 0;
   return (
     <button
       type='button'

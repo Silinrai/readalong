@@ -53,7 +53,6 @@ export abstract class BaseAppService implements AppService {
   isMobileApp = false;
   isPortableApp = false;
   isDesktopApp = false;
-  isAppImage = false;
   hasTrafficLight = false;
   hasWindow = false;
   hasWindowBar = false;
@@ -64,7 +63,6 @@ export abstract class BaseAppService implements AppService {
   hasOrientationLock = false;
   hasScreenBrightness = false;
   hasAmbientLightSensor = false;
-  hasIAP = false;
   canCustomizeRootDir = false;
   canReadExternalDir = false;
   supportsCoverThumbnailOptimization = false;
@@ -72,8 +70,6 @@ export abstract class BaseAppService implements AppService {
   supportsViewTransitionsAPI = false;
   supportsViewTransitionGroup = false;
   distChannel = 'readalong' as DistChannel;
-  storefrontRegionCode: string | null = null;
-  isOnlineCatalogsAccessible = true;
 
   protected CURRENT_MIGRATION_VERSION = 20260706;
 

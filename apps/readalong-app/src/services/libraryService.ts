@@ -35,7 +35,19 @@ export async function loadLibraryBooks(
   return books;
 }
 
-export async function saveLibraryBooks(
+let librarySaves: Promise<void> = Promise.resolve();
+/** Saves run in call order, or an older snapshot could land over a newer one. */
+export function saveLibraryBooks(
+  fs: FileSystem,
+  books: Book[],
+  options?: SaveLibraryBooksOptions,
+): Promise<void> {
+  const save = librarySaves.catch(() => {}).then(() => writeLibraryBooks(fs, books, options));
+  librarySaves = save;
+  return save;
+}
+
+async function writeLibraryBooks(
   fs: FileSystem,
   books: Book[],
   options?: SaveLibraryBooksOptions,

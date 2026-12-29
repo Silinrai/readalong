@@ -433,7 +433,10 @@ export const useAutoScroll = (
     };
     // A tap on the page pauses/resumes the session; consuming the click keeps
     // it from also turning the page or toggling the header/footer bars.
-    const onSingleClick = () => {
+    const onSingleClick = (event: CustomEvent) => {
+      // A tap on another open book. The section title sends no book key.
+      const detail = event.detail as { bookKey?: string } | undefined;
+      if (detail?.bookKey && detail.bookKey !== bookKey) return false;
       // Narration holds the page while it plays: the paused session gives
       // the tap back (it shows the bars), rather than restarting itself.
       if (!scroller.active || (scroller.paused && narrationPlayingRef.current)) return false;

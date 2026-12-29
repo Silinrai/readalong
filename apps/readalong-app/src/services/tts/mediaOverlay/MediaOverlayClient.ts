@@ -298,7 +298,9 @@ export class MediaOverlayClient implements TTSClient {
   // each built its own element, and each one's #releaseAudio() revoked the
   // previous URL while it was still loading.
   async #ensureAudio(href: string): Promise<NarrationClock> {
-    if (this.#audio && this.#audioHref === href) {
+    // A native player that rolled on into the next file no longer holds this one.
+    const rolledOn = this.#audio === this.#player && this.#player?.href !== href;
+    if (this.#audio && this.#audioHref === href && !rolledOn) {
       this.#leaveLoadBehind(href);
       return this.#audio;
     }
@@ -546,7 +548,9 @@ export class MediaOverlayClient implements TTSClient {
           if (time >= until + NATIVE_LOOP_FALLBACK_SEC) return finish('reached');
           return;
         }
-        if (audio.currentTime >= until) finish('reached');
+        // Paused right at the end, the clip ends once it plays again: ending it
+        // here would leave nothing to resume.
+        if (audio.currentTime >= until && this.controller?.state !== 'paused') finish('reached');
       };
       const onEnded = () => finish('ended');
       const onError = () => finish('error');
@@ -568,6 +572,15 @@ export class MediaOverlayClient implements TTSClient {
     if (!player || audio !== player) return null;
     const loop = player.loop;
     return loop && loop.href === href ? loop : null;
+  }
+
+  // Whether `par` is the last one heard or one before it: going there is a
+  // step back, not a stalled cursor catching up.
+  #isBehindPlayed(par: NarrationPar): boolean {
+    const played = this.#playedPar;
+    if (!played) return false;
+    if (played.audioHref === par.audioHref) return par.clipBegin <= played.clipBegin;
+    return !!this.#player?.isAfter(played.audioHref, par.audioHref);
   }
 
   #playedPast(audio: NarrationClock, href: string): boolean {
@@ -610,10 +623,11 @@ export class MediaOverlayClient implements TTSClient {
 
       // The native player may have played on through this file and into the
       // next one while the WebView was suspended: its clips were heard, so
-      // skip them rather than seeking into the file now playing.
+      // skip them rather than seeking into the file now playing. Not when the
+      // listener went back to them.
       if (this.#player && this.#audio === this.#player) {
         await this.#player.sync().catch(() => undefined);
-        if (this.#player.playedPast(run.audioHref)) continue;
+        if (this.#player.playedPast(run.audioHref) && !this.#isBehindPlayed(run.pars[0]!)) continue;
       }
 
       const playbackSignal = this.#playback.signal;

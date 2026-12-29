@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 import re
 from dataclasses import dataclass, field
+from html.entities import html5
 
 from lxml import etree
 
@@ -42,6 +43,32 @@ SILENT_ROLES = {"doc-noteref", "doc-pagebreak"}
 
 def local(tag) -> str:
     return etree.QName(tag).localname if isinstance(tag, str) else ""
+
+
+_XML_ENTITIES = {b"amp", b"lt", b"gt", b"quot", b"apos"}
+_NAMED = re.compile(rb"&([A-Za-z][A-Za-z0-9]*);")
+_VOID_OPEN = re.compile(rb"<(br|hr|img|wbr|input|meta|link|col)\b([^<>]*?)\s*/?>(?:\s*</\1\s*>)?", re.I)
+_BARE_AMP = re.compile(rb"&(?!(?:#\d+|#[xX][0-9A-Fa-f]+|amp|lt|gt|quot|apos);)")
+
+
+def _numeric(m: re.Match) -> bytes:
+    chars = None if m[1] in _XML_ENTITIES else html5.get(m[1].decode() + ";")
+    return "".join(f"&#{ord(c)};" for c in chars).encode() if chars else m[0]
+
+
+def parse_xhtml(data: bytes) -> etree._Element:
+    """A book's document, parsed as forgivingly as a reader would show it.
+    XML only knows five named entities, so &nbsp; or &rsquo; made the whole
+    book fail; so did an unclosed <br> or a bare "&"."""
+    data = _NAMED.sub(_numeric, data)
+    try:
+        return etree.fromstring(data)
+    except etree.XMLSyntaxError:
+        root = etree.fromstring(_BARE_AMP.sub(b"&amp;", _VOID_OPEN.sub(rb"<\1\2/>", data)),
+                                etree.XMLParser(recover=True))
+        if root is None:
+            raise
+        return root
 
 
 @dataclass
@@ -86,7 +113,7 @@ _BOUNDARY = re.compile(rf"[.!?…]+[{_CLOSE}]*(?=\s*[{_OPEN}—]*[A-Z0-9])")
 _TOKEN_BEFORE = re.compile(rf"[{_OPEN}]*([\w.]+)$")
 
 
-def split_sentences(text: str, lang: str = "en", breaks: frozenset = frozenset()) -> list[tuple[int, int]]:
+def split_sentences(text: str, breaks: frozenset = frozenset()) -> list[tuple[int, int]]:
     """Return (start, end) character ranges of the sentences in ``text``.
 
     Rule-based, tuned for fiction: a sentence ends at . ! ? or an ellipsis
@@ -198,6 +225,47 @@ def _is_leaf_block(el) -> bool:
     return True
 
 
+def _wrap_loose_text(body) -> set:
+    """Text beside a nested block ("<li>Fruit<ul>...</ul></li>") belongs to no
+    leaf block, so it was never read. Put each such run in a <span> of its own,
+    which then counts as a block. Returns those spans."""
+    def has_block(el):
+        return any(local(d.tag) in BLOCK_TAGS for d in el.iterdescendants())
+
+    def ends_run(el):
+        name = local(el.tag)
+        return name in BLOCK_TAGS or name in SKIP_TAGS or name == "hr" or has_block(el)
+
+    loose = set()
+    for el in list(body.iter()):
+        if not isinstance(el.tag, str) or not has_block(el):
+            continue
+        if any(local(a.tag) in SKIP_TAGS or _is_silent(a) for a in (el, *el.iterancestors())):
+            continue
+        runs = [(None, el.text or "", [])]   # (element before the run, its first text, its elements)
+        for child in el:
+            if ends_run(child):
+                runs.append((child, child.tail or "", []))
+            else:
+                runs[-1][2].append(child)
+        for before, text, members in runs:
+            words = text + "".join(("".join(m.itertext()) if isinstance(m.tag, str) else "") + (m.tail or "")
+                                   for m in members)
+            if not re.search(r"\w", words):
+                continue
+            span = etree.Element(f"{{{XHTML_NS}}}span")
+            span.text = text
+            if before is None:
+                el.text = None
+                el.insert(0, span)
+            else:
+                before.tail = None
+                before.addnext(span)
+            span.extend(members)
+            loose.add(span)
+    return loose
+
+
 def _flatten(block) -> list[_Seg]:
     segs: list[_Seg] = []
 
@@ -215,7 +283,10 @@ def _flatten(block) -> list[_Seg]:
             elif name in SKIP_TAGS:
                 segs.append(_Seg("", chain, void=child, silent=True))
             else:
+                before = len(segs)
                 walk(child, chain + (child,), silent or _is_silent(child))
+                if len(segs) == before:  # empty: a link target (<a id="p9"/>); keep it
+                    segs.append(_Seg("", chain, void=child, silent=silent))
             if child.tail:
                 segs.append(_Seg(child.tail, chain, silent=silent))
 
@@ -265,26 +336,25 @@ class _Builder:
         self._sync(chain)
         c = copy.deepcopy(el)
         c.tail = None
+        if len(c) == 0 and not c.text and local(c.tag) not in VOID_TAGS | SKIP_TAGS:
+            c.text = ""  # <a></a>, not <a/>: an HTML parser reads that as an open tag
         self._parent().append(c)
 
 
-def wrap_chapter(xhtml: bytes, id_prefix: str = "s", lang: str | None = None,
-                 start: int = 0, block_offset: int = 0) -> WrapResult:
+def wrap_chapter(xhtml: bytes, id_prefix: str = "s", start: int = 0, block_offset: int = 0) -> WrapResult:
     """Wrap every sentence of a chapter document in an id'd span.
 
     ``start``/``block_offset`` continue numbering when one chapter spans several
     documents (Calibre-split EPUBs), so ids and paragraph numbers stay unique.
     """
-    parser = etree.XMLParser(remove_blank_text=False, resolve_entities=False)
-    root = etree.fromstring(xhtml, parser)
+    root = parse_xhtml(xhtml)
     tree = root.getroottree()
-    if lang is None:
-        lang = root.get("{http://www.w3.org/XML/1998/namespace}lang") or root.get("lang") or "en"
     body = next((e for e in root.iter() if local(e.tag) == "body"), None)
     if body is None:
         return WrapResult(etree.tostring(tree, xml_declaration=True, encoding="utf-8"))
 
     existing_ids = {e.get("id") for e in root.iter() if isinstance(e.tag, str) and e.get("id")}
+    loose = _wrap_loose_text(body)
     blocks = []
     pending_break = False
     skip_until = None
@@ -302,7 +372,7 @@ def wrap_chapter(xhtml: bytes, id_prefix: str = "s", lang: str | None = None,
         if name == "hr":
             pending_break = True
             continue
-        if _is_leaf_block(el):
+        if el in loose or _is_leaf_block(el):
             blocks.append((el, pending_break))
             pending_break = False
             skip_until = set(el.iterdescendants())
@@ -322,7 +392,7 @@ def wrap_chapter(xhtml: bytes, id_prefix: str = "s", lang: str | None = None,
             if s.void is not None and local(s.void.tag) == "br":
                 breaks.add(off)
             off += len(s.text)
-        ranges = split_sentences(probe, lang, frozenset(breaks))
+        ranges = split_sentences(probe, frozenset(breaks))
         if not ranges:
             continue
 

@@ -47,8 +47,36 @@ export const importedStep = (
 export const importRecord = (job: Pick<QueueJob, 'checksum'>, step: ImportStep): string =>
   `${job.checksum}#${step}`;
 
-/** Jobs with a step the library doesn't have yet. */
+// The PC puts each finished audiobook in Google Drive too, so a phone connected
+// to both is offered it twice (hundreds of MB). Whichever way it came in, its
+// file name and time are recorded with the Drive imports. The times (finished
+// on the PC, file written) differ by the time it takes to copy it.
+const SAME_FILE_MS = 10 * 60 * 1000;
+
+export const isSameFinishedFile = (
+  driveImported: Record<string, string> | undefined,
+  fileName: string,
+  time: number,
+): boolean => Math.abs(Date.parse(driveImported?.[fileName] ?? '') - time) <= SAME_FILE_MS;
+
+/** The library has the complete audiobook of this job's book from another job:
+ *  the same book in another voice. */
+const hasCompleteFromAnother = (imported: Record<string, string> | undefined, job: QueueJob) =>
+  Object.entries(imported ?? {}).some(
+    ([id, value]) =>
+      id !== job.id && (value === job.checksum || value === importRecord(job, COMPLETE)),
+  );
+
+/** Jobs with a step the library doesn't have yet. A book voiced again comes in
+ *  only when complete: its first chapters would replace the whole audiobook. */
 export const jobsToImport = (
   jobs: QueueJob[],
   imported: Record<string, string> | undefined,
-): QueueJob[] => jobs.filter((job) => reachedStep(job) > importedStep(imported, job));
+): QueueJob[] =>
+  jobs.filter((job) => {
+    const step = reachedStep(job);
+    return (
+      step > importedStep(imported, job) &&
+      (step === COMPLETE || !hasCompleteFromAnother(imported, job))
+    );
+  });

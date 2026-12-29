@@ -35,20 +35,8 @@ vi.mock('@/app/reader/components/footerbar/NavigationPanel', () => ({
     return null;
   },
 }));
-vi.mock('@/app/reader/components/footerbar/FontLayoutPanel', () => ({
-  FontLayoutPanel: () => {
-    counts.panels++;
-    return null;
-  },
-}));
 vi.mock('@/app/reader/components/footerbar/ColorPanel', () => ({
   ColorPanel: () => {
-    counts.panels++;
-    return null;
-  },
-}));
-vi.mock('@/app/reader/components/footerbar/NavigationBar', () => ({
-  NavigationBar: () => {
     counts.panels++;
     return null;
   },

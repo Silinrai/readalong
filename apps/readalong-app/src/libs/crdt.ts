@@ -1,4 +1,4 @@
-import type { FieldEnvelope, FieldsObject, Hlc, ReplicaRow } from '@/types/replica';
+import type { FieldEnvelope, FieldsObject, Hlc } from '@/types/replica';
 
 const MAX_PHYSICAL_MS = 0xfffffffffffff;
 const MAX_COUNTER = 0xffffffff;
@@ -122,81 +122,4 @@ export const mergeFields = (local: FieldsObject, remote: FieldsObject): FieldsOb
     out[key] = lo ? pickWinner(lo, re) : re;
   }
   return out;
-};
-
-const computeUpdatedAt = (fields: FieldsObject, deletedAt: Hlc | null): Hlc => {
-  let max: Hlc | null = deletedAt;
-  for (const key of Object.keys(fields)) {
-    const env = fields[key]!;
-    max = hlcMax(max, env.t);
-  }
-  return (max ?? hlcPack(0, 0, '')) as Hlc;
-};
-
-export const removeReplica = (row: ReplicaRow, hlc: Hlc): ReplicaRow => {
-  const deletedAt = hlcMax(row.deleted_at_ts, hlc) ?? hlc;
-  return {
-    ...row,
-    deleted_at_ts: deletedAt,
-    updated_at_ts: hlcMax(row.updated_at_ts, hlc) ?? hlc,
-  };
-};
-
-export const withReincarnation = (row: ReplicaRow, token: string): ReplicaRow => ({
-  ...row,
-  reincarnation: token,
-  deleted_at_ts: null,
-  fields_jsonb: {},
-});
-
-export const mergeReplica = (local: ReplicaRow, remote: ReplicaRow): ReplicaRow => {
-  if (
-    local.user_id !== remote.user_id ||
-    local.kind !== remote.kind ||
-    local.replica_id !== remote.replica_id
-  ) {
-    throw new Error('mergeReplica: identity mismatch');
-  }
-  const fields = mergeFields(local.fields_jsonb, remote.fields_jsonb);
-  const deleted_at_ts = hlcMax(local.deleted_at_ts, remote.deleted_at_ts);
-
-  const reincarnationCandidates = [
-    local.reincarnation ? { token: local.reincarnation, t: local.updated_at_ts } : null,
-    remote.reincarnation ? { token: remote.reincarnation, t: remote.updated_at_ts } : null,
-  ].filter((c): c is { token: string; t: Hlc } => c !== null);
-  const winningReincarnation =
-    reincarnationCandidates.length === 0
-      ? null
-      : reincarnationCandidates.reduce((a, b) => (hlcCompare(a.t, b.t) >= 0 ? a : b));
-  const reincarnation =
-    winningReincarnation &&
-    (!deleted_at_ts || hlcCompare(winningReincarnation.t, deleted_at_ts) > 0)
-      ? winningReincarnation.token
-      : null;
-
-  const manifest_jsonb =
-    remote.manifest_jsonb === null
-      ? local.manifest_jsonb
-      : local.manifest_jsonb === null
-        ? remote.manifest_jsonb
-        : hlcCompare(remote.updated_at_ts, local.updated_at_ts) > 0
-          ? remote.manifest_jsonb
-          : local.manifest_jsonb;
-
-  const schema_version = Math.max(local.schema_version, remote.schema_version);
-  const contentUpdatedAt = computeUpdatedAt(fields, deleted_at_ts);
-  const rowUpdatedAt = hlcMax(local.updated_at_ts, remote.updated_at_ts);
-  const updated_at_ts = hlcMax(contentUpdatedAt, rowUpdatedAt) ?? contentUpdatedAt;
-
-  return {
-    user_id: local.user_id,
-    kind: local.kind,
-    replica_id: local.replica_id,
-    fields_jsonb: fields,
-    manifest_jsonb,
-    deleted_at_ts,
-    reincarnation,
-    updated_at_ts,
-    schema_version,
-  };
 };

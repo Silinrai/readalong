@@ -43,7 +43,6 @@ vi.mock('@/helpers/updater', () => ({
 }));
 
 vi.mock('@/services/constants', () => ({
-  CHECK_UPDATE_TIMEOUT_MS: 15_000,
   UPDATE_ERROR_DISPLAY_MS: 5_000,
 }));
 
@@ -75,8 +74,6 @@ vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <span>{alt}</span>,
 }));
 
-vi.mock('@/components/SupportLinks', () => ({ default: () => null }));
-vi.mock('@/components/LegalLinks', () => ({ default: () => null }));
 vi.mock('@/components/Link', () => ({
   default: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));

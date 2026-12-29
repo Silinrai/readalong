@@ -723,7 +723,7 @@ describe('narration mark source and timeline', () => {
     expect(timeline!.length).toBe(2);
     // 3s + 4s of narration, reported as fully measured.
     expect(timeline!.getDuration()).toBeCloseTo(7, 5);
-    expect(timeline!.getMeasuredFraction()).toBeCloseTo(1, 5);
+    expect(timeline!.getBufferedFraction(0)).toBeCloseTo(1, 5);
   });
 
   test('seeks inside the active narration clip instead of restarting it', async () => {

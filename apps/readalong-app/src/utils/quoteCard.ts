@@ -52,12 +52,8 @@ export interface QuoteCardInput {
   coverAspect?: number;
   shape: QuoteCardShape;
   fontFamily: string;
-  // Link to the passage; when set, the card carries it as a QR code.
-  qrUrl?: string;
   // The quote as styled runs (bold / italic); `text` is used when absent.
   runs?: QuoteCardRun[];
-  // The signature beside the QR code, e.g. a translated "via Readalong".
-  brand?: string;
 }
 
 export type QuoteCardElement =
@@ -91,14 +87,6 @@ export type QuoteCardElement =
       w: number;
       h: number;
       radius?: number;
-    }
-  | {
-      type: 'qr';
-      value: string;
-      x: number;
-      y: number;
-      w: number;
-      h: number;
     };
 
 export interface QuoteCardLayout {
@@ -150,9 +138,6 @@ export const splitRuns = (runs: QuoteCardRun[]): QuoteCardRun[][] => {
     })
     .filter((paragraph) => paragraph.length > 0);
 };
-
-export const splitParagraphs = (text: string): string[] =>
-  splitRuns([{ text }]).map((paragraph) => paragraph.map((run) => run.text).join(''));
 
 // CJK text breaks between any two characters, so word segments are split up.
 const CJK_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -221,16 +206,6 @@ export const wrapRuns = (
   push();
   return lines;
 };
-
-export const wrapText = (
-  paragraph: string,
-  font: string,
-  maxWidth: number,
-  measure: MeasureText,
-): string[] =>
-  wrapRuns([{ text: paragraph }], () => font, maxWidth, measure).map((pieces) =>
-    pieces.map((piece) => piece.text).join(''),
-  );
 
 export const ellipsize = (
   text: string,

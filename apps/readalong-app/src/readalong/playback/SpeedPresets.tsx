@@ -1,10 +1,9 @@
 // Readalong: one-tap listening speeds above Readalong's speed ruler (the ruler
 // stays for any other speed, 0.5x to 3x in 0.05 steps).
 import clsx from 'clsx';
+import { formatRate } from '@/app/reader/components/tts/SpeedRuler';
 import { useTranslation } from '@/hooks/useTranslation';
 import { SPEED_PRESETS } from './profile';
-
-const label = (rate: number) => `${parseFloat(rate.toFixed(2))}×`;
 
 const SpeedPresets: React.FC<{ rate: number; onSelect: (rate: number) => void }> = ({
   rate,
@@ -34,7 +33,7 @@ const SpeedPresets: React.FC<{ rate: number; onSelect: (rate: number) => void }>
                 : 'border-base-content/20 text-base-content/85 hover:bg-base-content/5',
             )}
           >
-            {label(p)}
+            {formatRate(p)}
           </button>
         );
       })}

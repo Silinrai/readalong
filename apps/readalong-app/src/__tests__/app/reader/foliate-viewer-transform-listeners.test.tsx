@@ -52,6 +52,7 @@ vi.mock('@/types/view', () => ({
         await openGate.pending;
       },
       init: async () => {},
+      close: () => {},
       goToFraction: async () => {},
       renderer: anyCall,
     });

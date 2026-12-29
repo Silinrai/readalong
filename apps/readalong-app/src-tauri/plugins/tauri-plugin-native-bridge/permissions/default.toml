@@ -6,7 +6,6 @@ permissions = [
   "allow-copy-uri-to-path",
   "allow-save-image-to-gallery",
   "allow-use-background-audio",
-  "allow-install-package",
   "allow-set-system-ui-visibility",
   "allow-get-status-bar-height",
   "allow-get-sys-fonts-list",

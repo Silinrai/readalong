@@ -12,7 +12,7 @@ import { uniqueId } from '@/utils/misc';
 import { nextBooknoteStamp } from '@/utils/booknoteStamp';
 import { SystemSettings } from '@/types/settings';
 import { FoliateView, NOTE_PREFIX } from '@/types/view';
-import { Point, snapRangeToWords } from '@/utils/sel';
+import { Point } from '@/utils/sel';
 import { toWindowPoint } from './crossDocSelection';
 import {
   isSyntheticGlobalValue,
@@ -174,75 +174,6 @@ export function getHandlePositionsFromRange(
   const end = inFrame ? toWindowPoint(doc, endPoint) : endPoint;
   if (!start || !end) return null;
   return { start, end };
-}
-
-/**
- * Build a word-snapped Range between two window-coordinate points by
- * hit-testing every rendered section document. Returns the document and
- * section index the range landed in, or `null` when neither point maps
- * into the same document.
- */
-export function buildRangeFromPoints(
-  view: FoliateView | null,
-  startPoint: Point,
-  endPoint: Point,
-): { range: Range; index: number; doc: Document } | null {
-  const contents = view?.renderer.getContents();
-  if (!contents || contents.length === 0) return null;
-
-  // the point is from viewport, need to adjust to each content's coordinate
-  const findPositionAtPoint = (doc: Document, x: number, y: number) => {
-    const frameElement = doc.defaultView?.frameElement;
-    const frameRect = frameElement?.getBoundingClientRect() ?? { top: 0, left: 0 };
-    const adjustedX = x - frameRect.left;
-    const adjustedY = y - frameRect.top;
-
-    if (doc.caretPositionFromPoint) {
-      const pos = doc.caretPositionFromPoint(adjustedX, adjustedY);
-      if (pos) return { node: pos.offsetNode, offset: pos.offset };
-    }
-    if (doc.caretRangeFromPoint) {
-      const range = doc.caretRangeFromPoint(adjustedX, adjustedY);
-      if (range) return { node: range.startContainer, offset: range.startOffset };
-    }
-    return null;
-  };
-
-  for (const content of contents) {
-    const { doc, index } = content;
-    if (!doc) continue;
-
-    const startPos = findPositionAtPoint(doc, startPoint.x, startPoint.y);
-    const endPos = findPositionAtPoint(doc, endPoint.x, endPoint.y);
-    if (!startPos || !endPos) continue;
-
-    const range = doc.createRange();
-    try {
-      const positionComparison = startPos.node.compareDocumentPosition(endPos.node);
-      const needsSwap =
-        positionComparison & Node.DOCUMENT_POSITION_PRECEDING ||
-        (startPos.node === endPos.node && startPos.offset > endPos.offset);
-
-      if (needsSwap) {
-        range.setStart(endPos.node, endPos.offset);
-        range.setEnd(startPos.node, startPos.offset);
-      } else {
-        range.setStart(startPos.node, startPos.offset);
-        range.setEnd(endPos.node, endPos.offset);
-      }
-
-      if (range.collapsed) {
-        return null;
-      }
-
-      snapRangeToWords(range);
-    } catch (e) {
-      console.warn('Failed to create range:', e);
-      return null;
-    }
-    return { range, index: index ?? 0, doc };
-  }
-  return null;
 }
 
 /**
@@ -452,17 +383,6 @@ export function resolveAnnotationClick(
   if (isCopy && candidates.some((b) => b.note?.trim())) isNote = true;
   const annotation = candidates.find((b) => (!isNote && b.style) || (isNote && b.note));
   return annotation ? { annotation, cfi, isNote, isCopy } : undefined;
-}
-
-/**
- * Index of the live (`!deletedAt`) annotation record at `cfi`, or -1. Used when
- * adding a note so it attaches to the existing highlight instead of creating a
- * second record at the same position.
- */
-export function findAnnotationAtCfi(booknotes: BookNote[], cfi: string): number {
-  return booknotes.findIndex(
-    (note) => note.type === 'annotation' && note.cfi === cfi && !note.deletedAt,
-  );
 }
 
 /**

@@ -135,7 +135,7 @@ describeIf('real Media Overlays EPUB (Moby-Dick MO)', () => {
     const timeline = new SectionTimeline(section.timelineSentences(), 'en-US', 'media-overlay');
 
     expect(timeline.length).toBe(section.pars.length);
-    expect(timeline.getMeasuredFraction()).toBeCloseTo(1, 6);
+    expect(timeline.getBufferedFraction(0)).toBeCloseTo(1, 6);
     // Narration of chapter 1 runs to media:duration 0:14:20.500 = 860.5s. The
     // pars cover from the heading's clipBegin to the last clipEnd, so the
     // timeline is that span minus the unnarrated lead-in.

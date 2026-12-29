@@ -93,7 +93,12 @@ export const useProgressAutoSave = (bookKey: string) => {
   // FoliateViewer commits the relocate synchronously once the page is hidden.
   useEffect(() => {
     const flush = () => {
-      void persistProgressRef.current();
+      // The shelf's copy too: its write otherwise waits on a timer that a
+      // killed app never reaches.
+      persistProgressRef
+        .current()
+        .then(flushPendingLibrarySave)
+        .catch((err) => console.warn('Saving the reading position failed:', err));
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flush();
@@ -126,8 +131,7 @@ export const useProgressAutoSave = (bookKey: string) => {
   useEffect(() => {
     return () => {
       flushPendingLibrarySave().catch(() => {
-        // Best-effort on teardown — failures fall through to next launch's
-        // reconstruction from per-book config.json files.
+        // Best-effort on teardown: the book's own config.json has the position.
       });
     };
   }, []);

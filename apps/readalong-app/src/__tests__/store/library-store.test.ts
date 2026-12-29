@@ -37,8 +37,6 @@ describe('libraryStore', () => {
     useLibraryStore.setState({
       library: [],
       libraryLoaded: false,
-      isSyncing: false,
-      syncProgress: 0,
       currentBookshelf: [],
       selectedBooks: new Set(),
       groups: {},
@@ -326,23 +324,6 @@ describe('libraryStore', () => {
 
       expect(useLibraryStore.getState().library).toHaveLength(1);
       expect(useLibraryStore.getState().getBookByHash('a')).toBeDefined();
-    });
-  });
-
-  describe('rebuildHashIndex', () => {
-    test('rebuilds index after manual array mutation', () => {
-      const books = [makeBook({ hash: 'a' }), makeBook({ hash: 'b' })];
-      useLibraryStore.getState().setLibrary(books);
-
-      // Simulate manual splice + unshift (like saveConfig does)
-      const { library } = useLibraryStore.getState();
-      const [book] = library.splice(1, 1);
-      library.unshift(book!);
-      useLibraryStore.getState().rebuildHashIndex();
-
-      const state = useLibraryStore.getState();
-      expect(state.hashIndex.get('b')).toBe(0);
-      expect(state.hashIndex.get('a')).toBe(1);
     });
   });
 

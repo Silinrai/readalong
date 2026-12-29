@@ -141,6 +141,9 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
     setPixelPerfectScale(null);
     setFitSize(null);
     setRenderScale(1);
+    // The next picture opens fitted, not at this one's zoom and offset.
+    setScale(1);
+    setPosition({ x: 0, y: 0 });
     measureFit();
     window.addEventListener('resize', measureFit);
     return () => window.removeEventListener('resize', measureFit);
@@ -450,6 +453,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
 
       requestAnimationFrame(() => {
         const newScale = Math.min(Math.max(scale * distanceChange, MIN_SCALE), maxScale);
+        lastTouchDistance.current = currentDistance;
 
         if (newScale <= 1) {
           setPosition({ x: 0, y: 0 });
@@ -467,8 +471,6 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
         });
 
         setScale(newScale);
-
-        lastTouchDistance.current = currentDistance;
         hideZoomLabelAfterDelay();
       });
     }

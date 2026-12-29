@@ -75,6 +75,7 @@ const syncOneBackend = async (
   envConfig: EnvConfigType,
   kind: FileSyncBackendKind,
   _: TranslationFunc,
+  fullSync: boolean,
 ): Promise<SyncLibraryResult | null> => {
   const appService = await envConfig.getAppService();
   const current = useSettingsStore.getState().settings;
@@ -95,16 +96,17 @@ const syncOneBackend = async (
   const result = await engine.syncLibrary(useLibraryStore.getState().library, {
     strategy,
     syncBooks: ps?.syncBooks ?? false,
-    fullSync: false,
+    fullSync,
     concurrency: 6,
     deviceId,
-    onProgress: ({ index, total, action }) => {
+    onProgress: ({ book, index, total, action }) => {
       const label = action === 'downloading' ? _('Downloading') : _('Uploading');
       useFileSyncStore
         .getState()
         .updateProgress(
           kind,
           _('{{action}} {{n}} / {{total}}', { action: label, n: index + 1, total }),
+          book.title || book.hash.slice(0, 8),
         );
     },
   });
@@ -125,10 +127,13 @@ const syncOneBackend = async (
   return result;
 };
 
+/** The library changed, or a sync was asked for, while a pass held the lock. */
+let rerunWanted = false;
+
 /**
  * Run one library-wide sync PASS across every enabled third-party backend
  * (#5062) — the shared execution owner for surfaces outside the auto-sync hooks
- * (the SettingsMenu sync row, pull to refresh).
+ * (the SettingsMenu sync row, pull to refresh, Settings' "Sync now").
  *
  * The backends run one after another, in a fixed order, against the SAME local
  * library — which is the merge point, so backend N sees everything backends
@@ -142,11 +147,14 @@ const syncOneBackend = async (
  * Failure is isolated per backend. An expired Drive token throws a terminal
  * AUTH_FAILED, and the pass records it and moves on — redundancy is worthless
  * if a dead mirror takes the live one down with it. Returns the summed result
- * of the backends that succeeded, or null when none did.
+ * of the backends that succeeded, or null when none did. A call made while a
+ * pass runs starts another one after it: the running pass works from the
+ * library as it was when it began.
  */
 export const runFileLibrarySyncPass = async (
   envConfig: EnvConfigType,
   _: TranslationFunc,
+  { fullSync = false, onError }: { fullSync?: boolean; onError?: (error: unknown) => void } = {},
 ): Promise<SyncLibraryResult | null> => {
   // Paused means paused (#4959): a downgraded account's still-enabled backends
   // must not sync, and must not fall back to Readalong Cloud either.
@@ -157,7 +165,10 @@ export const runFileLibrarySyncPass = async (
   // would clobber the remote.
   if (!useLibraryStore.getState().libraryLoaded) return null;
 
-  if (!useFileSyncStore.getState().beginSync(backends[0]!, _('Syncing…'))) return null;
+  if (!useFileSyncStore.getState().beginSync(backends[0]!, _('Syncing…'))) {
+    rerunWanted = true;
+    return null;
+  }
 
   let merged: SyncLibraryResult | null = null;
   try {
@@ -165,7 +176,7 @@ export const runFileLibrarySyncPass = async (
       const kind = backends[i]!;
       if (i > 0) useFileSyncStore.getState().switchSync(kind, _('Syncing…'));
       try {
-        const result = await syncOneBackend(envConfig, kind, _);
+        const result = await syncOneBackend(envConfig, kind, _, fullSync);
         if (result) {
           useFileSyncStore.getState().setLastError(kind, formatSyncFailure(result, _));
           // Spread the latest counters, but ACCUMULATE everything that reports
@@ -185,11 +196,16 @@ export const runFileLibrarySyncPass = async (
         const message = e instanceof Error ? e.message : String(e);
         useFileSyncStore.getState().setLastError(kind, message);
         console.warn('[cloudSync] library file sync failed', kind, e);
+        onError?.(e);
       }
     }
   } finally {
     const held = useFileSyncStore.getState().activeKind;
     useFileSyncStore.getState().endSync(held ?? backends[0]!);
+    if (rerunWanted) {
+      rerunWanted = false;
+      void runFileLibrarySyncPass(envConfig, _);
+    }
   }
   return merged;
 };

@@ -29,6 +29,8 @@ interface SettingsState {
   requestedSubPage: string | null;
   setSettings: (settings: SystemSettings) => void;
   saveSettings: (envConfig: EnvConfigType, settings: SystemSettings) => Promise<void>;
+  /** Change some settings on top of the latest ones, then save. */
+  patchSettings: (envConfig: EnvConfigType, patch: Partial<SystemSettings>) => Promise<void>;
   setSettingsDialogBookKey: (bookKey: string) => void;
   setSettingsDialogOpen: (open: boolean) => void;
   setFontPanelView: (view: FontPanelView) => void;
@@ -39,7 +41,7 @@ interface SettingsState {
   applyUILanguage: (uiLanguage?: string) => void;
 }
 
-export const useSettingsStore = create<SettingsState>((set) => ({
+export const useSettingsStore = create<SettingsState>((set, get) => ({
   settings: {} as SystemSettings,
   settingsDialogBookKey: '',
   isSettingsDialogOpen: false,
@@ -63,6 +65,11 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   saveSettings: async (envConfig: EnvConfigType, settings: SystemSettings) => {
     const appService = await envConfig.getAppService();
     await appService.saveSettings(settings);
+  },
+  patchSettings: async (envConfig, patch) => {
+    // A new object: subscribers compare references.
+    get().setSettings({ ...get().settings, ...patch });
+    await get().saveSettings(envConfig, get().settings);
   },
   setSettingsDialogBookKey: (bookKey) => set({ settingsDialogBookKey: bookKey }),
   setSettingsDialogOpen: (open) => set({ isSettingsDialogOpen: open }),

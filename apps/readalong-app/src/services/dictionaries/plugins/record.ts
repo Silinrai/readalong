@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { ImportedDictionary } from '../types';
 
 export const pluginDictionaryMetadataSchema = z.strictObject({
   recordVersion: z.literal(1),
@@ -25,10 +24,3 @@ export const pluginDictionaryMetadataSchema = z.strictObject({
     sha256: z.string().regex(/^[0-9a-f]{64}$/u),
   }),
 });
-
-export const parsePluginDictionaryMetadata = (
-  value: unknown,
-): ImportedDictionary['plugin'] | undefined => {
-  const parsed = pluginDictionaryMetadataSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-};

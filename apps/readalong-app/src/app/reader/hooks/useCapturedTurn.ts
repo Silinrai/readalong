@@ -891,6 +891,7 @@ export const useCapturedTurn = (bookKey: string, viewRef: React.RefObject<Foliat
         if (programmaticTurnsInFlightRef.current.size === 0) {
           view.renderer.removeAttribute(NATIVE_PROGRAMMATIC_TURN_ATTRIBUTE);
         }
+        endBarsHiddenForTurn(bookKey);
         schedulePreparedCapture();
       }
     };
@@ -1010,6 +1011,7 @@ export const useCapturedTurn = (bookKey: string, viewRef: React.RefObject<Foliat
     ending
       .finally(() => {
         forgetEdgeTurn(state);
+        endBarsHiddenForTurn(bookKey);
         schedulePreparedCaptureRef.current?.();
       })
       .catch(() => {});

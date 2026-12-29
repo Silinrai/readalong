@@ -228,7 +228,7 @@ class RenderBackend(Backend):
         # The same wrapping render() does, so the counts match what it voices.
         sizes, last_id, blocks = [], 0, 0
         for item in chapter.items:
-            w = wrap_chapter(book.read(item.path), lang=book.language, start=last_id, block_offset=blocks)
+            w = wrap_chapter(book.read(item.path), start=last_id, block_offset=blocks)
             last_id, blocks = w.last_id, blocks + w.blocks
             sizes.extend(len(s.tts_text) for s in w.sentences)
         return sizes

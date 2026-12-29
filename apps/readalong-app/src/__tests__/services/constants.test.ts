@@ -14,7 +14,6 @@ vi.mock('@/utils/misc', () => ({
 import {
   DATA_SUBDIR,
   LOCAL_BOOKS_SUBDIR,
-  CLOUD_BOOKS_SUBDIR,
   LOCAL_FONTS_SUBDIR,
   LOCAL_IMAGES_SUBDIR,
   SETTINGS_FILENAME,
@@ -22,8 +21,6 @@ import {
   BOOK_ACCEPT_FORMATS,
   BOOK_UNGROUPED_NAME,
   BOOK_UNGROUPED_ID,
-  SUPPORTED_IMAGE_EXTS,
-  IMAGE_ACCEPT_FORMATS,
   DEFAULT_SYSTEM_SETTINGS,
   DEFAULT_MOBILE_SYSTEM_SETTINGS,
   HIGHLIGHT_COLOR_HEX,
@@ -55,31 +52,17 @@ import {
   MACOS_FONTS,
   LINUX_FONTS,
   IOS_FONTS,
-  ANDROID_FONTS,
-  CJK_EXCLUDE_PATTENS,
-  CJK_FONTS_PATTENS,
   BOOK_IDS_SEPARATOR,
-  DOWNLOAD_READALONG_URL,
-  READALONG_WEB_BASE_URL,
-  READALONG_UPDATER_FILE,
-  READALONG_CHANGELOG_FILE,
-  READALONG_PUBLIC_STORAGE_BASE_URL,
-  READALONG_OPDS_USER_AGENT,
   SYNC_PROGRESS_INTERVAL_SEC,
-  SYNC_NOTES_INTERVAL_SEC,
-  SYNC_BOOKS_INTERVAL_SEC,
-  CHECK_UPDATE_INTERVAL_SEC,
   MAX_ZOOM_LEVEL,
   MIN_ZOOM_LEVEL,
   ZOOM_STEP,
   SHOW_UNREAD_STATUS_BADGE,
   DOUBLE_CLICK_INTERVAL_THRESHOLD_MS,
-  DISABLE_DOUBLE_CLICK_ON_MOBILE,
   LONG_HOLD_THRESHOLD,
   SIZE_PER_LOC,
   SIZE_PER_TIME_UNIT,
   CUSTOM_THEME_TEMPLATES,
-  MIGHT_BE_RTL_LANGS,
   TRANSLATED_LANGS,
   TRANSLATOR_LANGS,
   SUPPORTED_LANGS,
@@ -98,10 +81,6 @@ describe('services/constants', () => {
 
     it('LOCAL_BOOKS_SUBDIR contains DATA_SUBDIR', () => {
       expect(LOCAL_BOOKS_SUBDIR).toContain(DATA_SUBDIR);
-    });
-
-    it('CLOUD_BOOKS_SUBDIR contains DATA_SUBDIR', () => {
-      expect(CLOUD_BOOKS_SUBDIR).toContain(DATA_SUBDIR);
     });
 
     it('LOCAL_FONTS_SUBDIR contains DATA_SUBDIR', () => {
@@ -151,23 +130,6 @@ describe('services/constants', () => {
     it('BOOK_UNGROUPED_NAME and BOOK_UNGROUPED_ID are empty strings', () => {
       expect(BOOK_UNGROUPED_NAME).toBe('');
       expect(BOOK_UNGROUPED_ID).toBe('');
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Image formats
-  // ---------------------------------------------------------------------------
-  describe('image format constants', () => {
-    it('SUPPORTED_IMAGE_EXTS is a non-empty array', () => {
-      expect(Array.isArray(SUPPORTED_IMAGE_EXTS)).toBe(true);
-      expect(SUPPORTED_IMAGE_EXTS.length).toBeGreaterThan(0);
-      expect(SUPPORTED_IMAGE_EXTS).toContain('png');
-      expect(SUPPORTED_IMAGE_EXTS).toContain('jpg');
-    });
-
-    it('IMAGE_ACCEPT_FORMATS corresponds to SUPPORTED_IMAGE_EXTS', () => {
-      expect(typeof IMAGE_ACCEPT_FORMATS).toBe('string');
-      expect(IMAGE_ACCEPT_FORMATS.split(', ').length).toBe(SUPPORTED_IMAGE_EXTS.length);
     });
   });
 
@@ -551,8 +513,6 @@ describe('services/constants', () => {
       expect(typeof DEFAULT_TTS_CONFIG).toBe('object');
       expect(typeof DEFAULT_TTS_CONFIG.ttsRate).toBe('number');
       expect(DEFAULT_TTS_CONFIG.ttsRate).toBeGreaterThan(0);
-      expect(typeof DEFAULT_TTS_CONFIG.ttsSentenceGap).toBe('number');
-      expect(DEFAULT_TTS_CONFIG.ttsSentenceGap).toBeGreaterThan(0);
       expect(typeof DEFAULT_TTS_CONFIG.ttsVoice).toBe('string');
       expect(typeof DEFAULT_TTS_CONFIG.ttsLocation).toBe('string');
       expect(typeof DEFAULT_TTS_CONFIG.ttsMediaMetadata).toBe('string');
@@ -700,7 +660,6 @@ describe('services/constants', () => {
       { name: 'MACOS_FONTS', value: MACOS_FONTS },
       { name: 'LINUX_FONTS', value: LINUX_FONTS },
       { name: 'IOS_FONTS', value: IOS_FONTS },
-      { name: 'ANDROID_FONTS', value: ANDROID_FONTS },
     ];
 
     for (const { name, value } of platformFontArrays) {
@@ -728,73 +687,12 @@ describe('services/constants', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // CJK regex patterns
-  // ---------------------------------------------------------------------------
-  describe('CJK regex patterns', () => {
-    it('CJK_EXCLUDE_PATTENS is a RegExp', () => {
-      expect(CJK_EXCLUDE_PATTENS).toBeInstanceOf(RegExp);
-    });
-
-    it('CJK_EXCLUDE_PATTENS matches known exclude terms', () => {
-      expect(CJK_EXCLUDE_PATTENS.test('AlBayan')).toBe(true);
-      expect(CJK_EXCLUDE_PATTENS.test('STIX')).toBe(true);
-      expect(CJK_EXCLUDE_PATTENS.test('Myanmar')).toBe(true);
-    });
-
-    it('CJK_EXCLUDE_PATTENS is case-insensitive', () => {
-      expect(CJK_EXCLUDE_PATTENS.flags).toContain('i');
-    });
-
-    it('CJK_FONTS_PATTENS is a RegExp', () => {
-      expect(CJK_FONTS_PATTENS).toBeInstanceOf(RegExp);
-    });
-
-    it('CJK_FONTS_PATTENS matches CJK font names', () => {
-      expect(CJK_FONTS_PATTENS.test('Noto Sans CJK SC')).toBe(true);
-      expect(CJK_FONTS_PATTENS.test('PingFang SC')).toBe(true);
-      expect(CJK_FONTS_PATTENS.test('Hiragino Sans')).toBe(true);
-      expect(CJK_FONTS_PATTENS.test('Source Han Sans')).toBe(true);
-    });
-
-    it('CJK_FONTS_PATTENS is case-insensitive', () => {
-      expect(CJK_FONTS_PATTENS.flags).toContain('i');
-    });
-  });
-
-  // ---------------------------------------------------------------------------
   // URL constants
   // ---------------------------------------------------------------------------
   describe('URL constants', () => {
     it('BOOK_IDS_SEPARATOR is a single character', () => {
       expect(typeof BOOK_IDS_SEPARATOR).toBe('string');
       expect(BOOK_IDS_SEPARATOR.length).toBe(1);
-    });
-
-    it('DOWNLOAD_READALONG_URL is a valid URL', () => {
-      expect(DOWNLOAD_READALONG_URL).toMatch(/^https:\/\//);
-    });
-
-    it('READALONG_WEB_BASE_URL is a valid URL', () => {
-      expect(READALONG_WEB_BASE_URL).toMatch(/^https:\/\//);
-    });
-
-    it('READALONG_UPDATER_FILE is a URL ending with .json', () => {
-      expect(READALONG_UPDATER_FILE).toMatch(/^https:\/\//);
-      expect(READALONG_UPDATER_FILE).toMatch(/\.json$/);
-    });
-
-    it('READALONG_CHANGELOG_FILE is a URL ending with .json', () => {
-      expect(READALONG_CHANGELOG_FILE).toMatch(/^https:\/\//);
-      expect(READALONG_CHANGELOG_FILE).toMatch(/\.json$/);
-    });
-
-    it('READALONG_PUBLIC_STORAGE_BASE_URL is a valid URL', () => {
-      expect(READALONG_PUBLIC_STORAGE_BASE_URL).toMatch(/^https:\/\//);
-    });
-
-    it('READALONG_OPDS_USER_AGENT is a non-empty string', () => {
-      expect(typeof READALONG_OPDS_USER_AGENT).toBe('string');
-      expect(READALONG_OPDS_USER_AGENT.length).toBeGreaterThan(0);
     });
   });
 
@@ -805,21 +703,6 @@ describe('services/constants', () => {
     it('SYNC_PROGRESS_INTERVAL_SEC is a positive number', () => {
       expect(typeof SYNC_PROGRESS_INTERVAL_SEC).toBe('number');
       expect(SYNC_PROGRESS_INTERVAL_SEC).toBeGreaterThan(0);
-    });
-
-    it('SYNC_NOTES_INTERVAL_SEC is a positive number', () => {
-      expect(typeof SYNC_NOTES_INTERVAL_SEC).toBe('number');
-      expect(SYNC_NOTES_INTERVAL_SEC).toBeGreaterThan(0);
-    });
-
-    it('SYNC_BOOKS_INTERVAL_SEC is a positive number', () => {
-      expect(typeof SYNC_BOOKS_INTERVAL_SEC).toBe('number');
-      expect(SYNC_BOOKS_INTERVAL_SEC).toBeGreaterThan(0);
-    });
-
-    it('CHECK_UPDATE_INTERVAL_SEC is at least one hour', () => {
-      expect(typeof CHECK_UPDATE_INTERVAL_SEC).toBe('number');
-      expect(CHECK_UPDATE_INTERVAL_SEC).toBeGreaterThanOrEqual(3600);
     });
   });
 
@@ -853,10 +736,6 @@ describe('services/constants', () => {
       expect(typeof DOUBLE_CLICK_INTERVAL_THRESHOLD_MS).toBe('number');
       expect(DOUBLE_CLICK_INTERVAL_THRESHOLD_MS).toBeGreaterThan(0);
       expect(DOUBLE_CLICK_INTERVAL_THRESHOLD_MS).toBeLessThanOrEqual(1000);
-    });
-
-    it('DISABLE_DOUBLE_CLICK_ON_MOBILE is a boolean', () => {
-      expect(typeof DISABLE_DOUBLE_CLICK_ON_MOBILE).toBe('boolean');
     });
 
     it('LONG_HOLD_THRESHOLD is a positive number', () => {
@@ -899,25 +778,6 @@ describe('services/constants', () => {
           expect(variant.primary).toMatch(/^#[0-9a-fA-F]{6}$/);
         }
       }
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // RTL languages
-  // ---------------------------------------------------------------------------
-  describe('MIGHT_BE_RTL_LANGS', () => {
-    it('is a non-empty array of strings', () => {
-      expect(Array.isArray(MIGHT_BE_RTL_LANGS)).toBe(true);
-      expect(MIGHT_BE_RTL_LANGS.length).toBeGreaterThan(0);
-      for (const lang of MIGHT_BE_RTL_LANGS) {
-        expect(typeof lang).toBe('string');
-      }
-    });
-
-    it('includes common RTL language codes', () => {
-      expect(MIGHT_BE_RTL_LANGS).toContain('ar');
-      expect(MIGHT_BE_RTL_LANGS).toContain('he');
-      expect(MIGHT_BE_RTL_LANGS).toContain('fa');
     });
   });
 

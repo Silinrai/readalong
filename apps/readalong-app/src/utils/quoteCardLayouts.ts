@@ -18,9 +18,6 @@ import {
 
 type LayoutFn = (input: QuoteCardInput, measure: MeasureText) => QuoteCardLayout;
 
-// Brand mark, never translated.
-const LOGO_TEXT = 'Readalong';
-
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const createFrame = (input: QuoteCardInput, measure: MeasureText) => {
@@ -143,48 +140,6 @@ const drawRows = (
   });
 };
 
-// The signature that accompanies the QR code (an app icon would be too small
-// to read at card scale).
-const wordmark = (fr: Frame) => {
-  // Set like the chapter and date line it ends.
-  const font = fr.font(24 * fr.s);
-  const label = fr.input.brand ?? LOGO_TEXT;
-  const at = (x: number, y: number, align: 'left' | 'right' | 'center'): QuoteCardElement => ({
-    type: 'text',
-    text: label,
-    x,
-    y,
-    font,
-    color: 'accent',
-    align,
-    dir: 'ltr',
-  });
-  return { width: fr.measure(label, font), height: 36 * fr.s, at };
-};
-
-// QR codes are as tall as the Classic footer's cover thumbnail.
-const QR_SIZE = 150;
-
-// The brand block: the passage QR code captioned with the signature. A card
-// without a QR code carries no branding and reserves no room for it. `place`
-// positions it by its top edge and horizontal anchor.
-const brand = (fr: Frame) => {
-  const word = wordmark(fr);
-  const qr = fr.input.qrUrl ? QR_SIZE * fr.s : 0;
-  const gap = 12 * fr.s;
-  const width = qr ? Math.max(qr, word.width) : 0;
-  const height = qr ? qr + gap + word.height : 0;
-  const place = (x: number, top: number, align: 'left' | 'right' | 'center') => {
-    if (!fr.input.qrUrl) return [];
-    const cx = align === 'left' ? x + width / 2 : align === 'right' ? x - width / 2 : x;
-    return [
-      { type: 'qr', value: fr.input.qrUrl, x: cx - qr / 2, y: top, w: qr, h: qr },
-      word.at(cx, top + qr + gap + word.height / 2, 'center'),
-    ] as QuoteCardElement[];
-  };
-  return { width, height, place };
-};
-
 const mirror = (width: number, el: QuoteCardElement): QuoteCardElement => {
   if (el.type !== 'text') return { ...el, x: width - el.x - el.w };
   const align = el.align === 'left' ? 'right' : el.align === 'right' ? 'left' : 'center';
@@ -209,7 +164,6 @@ const classic: LayoutFn = (input, measure) => {
   const contentW = W - 2 * P;
   const markH = 110 * s;
   const quoteTop = P + markH + 10 * s;
-  const word = wordmark(fr);
 
   const rows: Row[] = [];
   if (info.title) rows.push({ text: info.title, font: fr.font(34 * s, 600), h: 48 * s });
@@ -218,18 +172,12 @@ const classic: LayoutFn = (input, measure) => {
   if (meta) rows.push({ text: meta, font: fr.font(24 * s), h: 36 * s, color: 'accent' });
   const coverH = input.showBookInfo && input.coverAspect ? 150 * s : 0;
   const coverW = coverH ? coverH * clamp(input.coverAspect!, 0.5, 1) : 0;
-  const qrSize = input.qrUrl ? QR_SIZE * s : 0;
   const hasInfo = rows.length > 0 || coverH > 0;
   // The footer ends the card, centered between the rule and the bottom edge:
-  // cover and book info, then (with the QR code) the signature on the last
-  // line and the QR code at the end.
-  const footerH = Math.max(coverH, rowsHeight(rows), qrSize);
+  // cover, then book info.
+  const footerH = Math.max(coverH, rowsHeight(rows));
   const gap = 64 * s;
-  const footerBlock = hasInfo
-    ? 48 * s + 2 * s + gap + footerH + gap
-    : qrSize
-      ? 48 * s + footerH + P
-      : P;
+  const footerBlock = hasInfo ? 48 * s + 2 * s + gap + footerH + gap : P;
 
   const chrome = quoteTop + footerBlock;
   const block = fitQuote(fr, contentW, chrome, { min: 28, max: 64 });
@@ -263,30 +211,10 @@ const classic: LayoutFn = (input, measure) => {
       radius: 6 * s,
     });
   }
-  if (input.qrUrl) {
-    elements.push({
-      type: 'qr',
-      value: input.qrUrl,
-      x: W - P - qrSize,
-      y: middle - qrSize / 2,
-      w: qrSize,
-      h: qrSize,
-    });
-  }
-  // Book info and the signature end short of the QR code.
-  const end = W - P - (qrSize ? qrSize + 32 * s : 0);
   const offset = coverW ? coverW + 28 * s : 0;
-  const rowsW = end - P - offset;
+  const rowsW = contentW - offset;
   const rowsTop = middle - rowsHeight(rows) / 2;
-  const last = rows.at(-1);
-  if (last && qrSize) {
-    last.text = ellipsize(last.text, last.font, rowsW - word.width - 24 * s, measure);
-  }
   elements.push(...drawRows(fr, rows, P + offset, rowsTop, rowsW, 'left'));
-  if (qrSize) {
-    const wordY = last ? rowsTop + rowsHeight(rows) - last.h / 2 : middle;
-    elements.push(word.at(end, wordY, 'right'));
-  }
   return finish(fr, elements, H, block);
 };
 
@@ -301,10 +229,8 @@ const centered: LayoutFn = (input, measure) => {
     rows.push({ text: info.title, font: fr.font(28 * s, 400, true), h: 42 * s, alpha: 0.8 });
   if (info.date) rows.push({ text: info.date, font: fr.font(24 * s), h: 36 * s, color: 'accent' });
   const attribution = rows.length ? 56 * s + 4 * s + 36 * s + rowsHeight(rows) : 0;
-  const mark = brand(fr);
-  const logoRow = mark.height ? 56 * s + mark.height : 0;
 
-  const chrome = P + attribution + logoRow + P;
+  const chrome = P + attribution + P;
   const block = fitQuote(fr, contentW, chrome, { min: 30, max: 68, lineHeight: 1.5 });
   const H = fr.isFit ? chrome + block.height : fr.size.height;
   const top = P + (H - chrome - block.height) / 2;
@@ -322,7 +248,6 @@ const centered: LayoutFn = (input, measure) => {
     });
     elements.push(...drawRows(fr, rows, P, ruleY + 40 * s, contentW, 'center'));
   }
-  elements.push(...mark.place(W / 2, H - P - mark.height, 'center'));
   return finish(fr, elements, H, block);
 };
 
@@ -334,8 +259,6 @@ const cover: LayoutFn = (input, measure) => {
   const rows: Row[] = [];
   if (info.title) rows.push({ text: info.title, font: fr.font(34 * s, 600), h: 48 * s });
   if (info.author) rows.push({ text: info.author, font: fr.font(28 * s), h: 40 * s, alpha: 0.8 });
-  const mark = brand(fr);
-  const logoRow = mark.height ? 48 * s + mark.height : 0;
 
   if (input.shape === 'wide') {
     // Cover in a left column, quote and attribution beside it.
@@ -344,7 +267,7 @@ const cover: LayoutFn = (input, measure) => {
     const colX = P + coverW + 64 * s;
     const colW = W - P - colX;
     const attribution = rows.length ? 40 * s + rowsHeight(rows) : 0;
-    const chrome = P + attribution + logoRow + P;
+    const chrome = P + attribution + P;
     const block = fitQuote(fr, colW, chrome, { min: 24, max: 52 });
     const H = fr.size.height;
     const top = P + (H - chrome - block.height) / 2;
@@ -352,7 +275,6 @@ const cover: LayoutFn = (input, measure) => {
       { type: 'image', image: 'cover', x: P, y: P, w: coverW, h: coverH, radius: 8 * s },
       ...quoteLines(fr, block, colX, top, colW, 'left'),
       ...drawRows(fr, rows, colX, top + block.height + 40 * s, colW, 'left'),
-      ...mark.place(colX, H - P - mark.height, 'left'),
     ];
     return finish(fr, elements, H, block);
   }
@@ -361,7 +283,7 @@ const cover: LayoutFn = (input, measure) => {
   const coverH = (input.shape === 'square' ? 300 : 420) * s;
   const coverW = coverH * aspect;
   const headH = coverH + 32 * s + rowsHeight(rows) + 40 * s + 3 * s + 40 * s;
-  const chrome = P + headH + logoRow + P;
+  const chrome = P + headH + P;
   const block = fitQuote(fr, contentW, chrome, { min: 26, max: 52 });
   const H = fr.isFit ? chrome + block.height : fr.size.height;
   const ruleY = P + coverH + 32 * s + rowsHeight(rows) + 40 * s;
@@ -378,7 +300,6 @@ const cover: LayoutFn = (input, measure) => {
     ...drawRows(fr, rows, P, P + coverH + 32 * s, contentW, 'center'),
     { type: 'rect', x: W / 2 - 30 * s, y: ruleY, w: 60 * s, h: 3 * s, color: 'accent' },
     ...quoteLines(fr, block, P, P + headH, contentW, 'left'),
-    ...mark.place(W / 2, H - P - mark.height, 'center'),
   ];
   return finish(fr, elements, H, block);
 };
@@ -389,10 +310,8 @@ const page: LayoutFn = (input, measure) => {
   const contentW = W - 2 * P;
   const hasHead = !!(info.chapter || info.title);
   const headH = hasHead ? 40 * s + 2 * s + 48 * s : 0;
-  const mark = brand(fr);
-  // Page-style footer: attribution at the start, the brand block at the end.
   const foot = [info.author && `— ${info.author}`, info.date].filter(Boolean).join(' · ');
-  const footH = Math.max(mark.height, foot ? 36 * s : 0);
+  const footH = foot ? 36 * s : 0;
   const footRow = footH ? 48 * s + footH : 0;
 
   const chrome = P + headH + footRow + P;
@@ -464,12 +383,10 @@ const page: LayoutFn = (input, measure) => {
   const footY = footTop + footH / 2;
   if (foot) {
     const footFont = fr.font(24 * s);
-    const room = contentW - (mark.width ? mark.width + 24 * s : 0);
     elements.push(
-      text(fr, ellipsize(foot, footFont, room, measure), P, footY, footFont, 'left', 'fg', 0.7),
+      text(fr, ellipsize(foot, footFont, contentW, measure), P, footY, footFont, 'left', 'fg', 0.7),
     );
   }
-  elements.push(...mark.place(W - P, footTop, 'right'));
   return finish(fr, elements, H, block);
 };
 

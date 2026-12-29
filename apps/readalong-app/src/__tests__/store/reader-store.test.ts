@@ -40,7 +40,6 @@ vi.mock('@/store/libraryStore', () => {
       setLibrary: vi.fn(),
       getBookByHash: vi.fn(),
       updateBookProgress: vi.fn(),
-      rebuildHashIndex: vi.fn(),
     })),
   };
 });

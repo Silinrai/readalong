@@ -11,11 +11,15 @@ import { saveSysSettings, saveViewSettings } from '@/helpers/settings';
 import type { SettingsPanelPanelProp } from '@/components/settings/SettingsDialog';
 import TapZoneEditor from '@/components/settings/TapZoneEditor';
 import { BoxedList, SettingsSwitchRow } from '@/components/settings/primitives';
+import { DEFAULT_SYSTEM_SETTINGS } from '@/services/constants';
+import { applyViewSettingsPatch } from '../settingsPatch';
+import { getRelayoutQueue } from '../useLiveRelayout';
+import { marginDefaults } from '../visual/marginFields';
 import { MarginsCard } from '../visual/MarginsCard';
 
 const ReadalongMiscPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }) => {
   const _ = useTranslation();
-  const { envConfig } = useEnv();
+  const { envConfig, appService } = useEnv();
   const { settings } = useSettingsStore();
   const { getViewSettings } = useReaderStore();
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
@@ -24,11 +28,27 @@ const ReadalongMiscPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegis
   const [tapZones, setTapZones] = useState(viewSettings.tapZones ?? null);
   const [tapZonesRight, setTapZonesRight] = useState(viewSettings.tapZonesRight ?? null);
   const [hideStatusBar, setHideStatusBar] = useState(!!settings.hideStatusBarWhileReading);
+  // Remounts the margin sliders, which read their values as they render.
+  const [marginsReset, setMarginsReset] = useState(0);
+
+  const saveHideStatusBar = (hide: boolean) => {
+    setHideStatusBar(hide);
+    void saveSysSettings(envConfig, 'hideStatusBarWhileReading', hide);
+  };
 
   useEffect(() => {
-    onRegisterReset(() =>
-      resetToDefaults({ tapZones: setTapZones, tapZonesRight: setTapZonesRight }),
-    );
+    onRegisterReset(() => {
+      resetToDefaults({ tapZones: setTapZones, tapZonesRight: setTapZonesRight });
+      saveHideStatusBar(!!DEFAULT_SYSTEM_SETTINGS.hideStatusBarWhileReading);
+      const defaults = appService?.getDefaultViewSettings();
+      if (!defaults || !getViewSettings(bookKey)) return;
+      getRelayoutQueue(bookKey).schedule('margins-reset', async () => {
+        const current = getViewSettings(bookKey);
+        if (!current) return;
+        await applyViewSettingsPatch(envConfig, bookKey, marginDefaults(current, defaults));
+        setMarginsReset((n) => n + 1);
+      });
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -51,11 +71,7 @@ const ReadalongMiscPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegis
           label={_('Hide the Status Bar While Reading')}
           description={_('The clock and battery stay hidden when the reading bars show.')}
           checked={hideStatusBar}
-          onChange={() => {
-            const next = !hideStatusBar;
-            setHideStatusBar(next);
-            void saveSysSettings(envConfig, 'hideStatusBarWhileReading', next);
-          }}
+          onChange={() => saveHideStatusBar(!hideStatusBar)}
           data-setting-id='settings.misc.hideStatusBar'
         />
       </BoxedList>
@@ -74,7 +90,7 @@ const ReadalongMiscPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegis
       </BoxedList>
       {getViewSettings(bookKey) ? (
         <div data-setting-id='settings.misc.margins'>
-          <MarginsCard bookKey={bookKey} showInnerGap />
+          <MarginsCard key={marginsReset} bookKey={bookKey} showInnerGap />
         </div>
       ) : (
         <p className='text-base-content/60 px-4 text-sm'>

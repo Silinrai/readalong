@@ -1,5 +1,5 @@
 import React from 'react';
-import { MdClose, MdPlayCircleOutline } from 'react-icons/md';
+import { MdClose } from 'react-icons/md';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { BoxedList, ScopeSwitch, SectionTitle, SettingsRow, SettingsSelect } from '../primitives';
@@ -10,7 +10,6 @@ interface Texture {
   id: string;
   url?: string;
   blobUrl?: string;
-  animated?: boolean;
   loaded?: boolean;
 }
 
@@ -28,6 +27,7 @@ interface BackgroundTextureSelectorProps {
   onSizeChange: (size: string) => void;
   onImportImage: () => void;
   onDeleteTexture: (id: string) => void;
+  'data-setting-id'?: string;
 }
 
 const BackgroundTextureSelector: React.FC<BackgroundTextureSelectorProps> = ({
@@ -43,6 +43,7 @@ const BackgroundTextureSelector: React.FC<BackgroundTextureSelectorProps> = ({
   onSizeChange,
   onImportImage,
   onDeleteTexture,
+  'data-setting-id': settingId,
 }) => {
   const _ = useTranslation();
   const iconSize24 = useResponsiveSize(24);
@@ -50,7 +51,7 @@ const BackgroundTextureSelector: React.FC<BackgroundTextureSelectorProps> = ({
   const allTextures = [...predefinedTextures, ...customTextures];
 
   return (
-    <div>
+    <div data-setting-id={settingId}>
       <div className='mb-2 flex items-center justify-between gap-2'>
         <SectionTitle>{_('Background Image')}</SectionTitle>
         <ScopeSwitch label={_('Background Image')} scope={scope} onScopeChange={onScopeChange} />
@@ -88,12 +89,6 @@ const BackgroundTextureSelector: React.FC<BackgroundTextureSelectorProps> = ({
               minHeight: '80px',
             }}
           >
-            {texture.animated && (
-              <MdPlayCircleOutline
-                size={iconSize24}
-                className='absolute bottom-2 left-2 text-white drop-shadow-md'
-              />
-            )}
             {!predefinedTextures.find((t) => t.id === texture.id) && (
               <button
                 onClick={(e) => {

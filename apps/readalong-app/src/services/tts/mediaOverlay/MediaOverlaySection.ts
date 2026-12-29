@@ -169,21 +169,8 @@ export class MediaOverlaySection {
     }
   }
 
-  get blockCount(): number {
-    return this.blocks.length;
-  }
-
   parByMark(markName: string): NarrationPar | undefined {
     return this.#byMark.get(markName);
-  }
-
-  // The pars a `speak()` call covers: from `markName` to the end of its block,
-  // matching how foliate truncates a block's SSML at the resume mark.
-  parsFrom(markName: string): NarrationPar[] {
-    const par = this.#byMark.get(markName);
-    if (!par) return [];
-    const block = this.blocks[par.blockIndex]!;
-    return block.slice(block.indexOf(par));
   }
 
   // SSML for one block, optionally truncated to start at `fromMark`. The text

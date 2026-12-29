@@ -62,6 +62,16 @@ describe('BookMenu Parallel Read book list', () => {
   });
 });
 
+describe('BookMenu with a long library', () => {
+  it('offers every downloaded book', () => {
+    useLibraryStore
+      .getState()
+      .setLibrary(Array.from({ length: 30 }, (_, i) => makeBook(`h${i}`, `Title ${i}.`, 'EPUB')));
+    render(<BookMenu />);
+    expect(screen.getAllByRole('menuitem', { name: /Title \d+\./ })).toHaveLength(30);
+  });
+});
+
 describe('BookMenu Enter Parallel Sync', () => {
   beforeEach(() => {
     (useReaderStore.setState as unknown as (state: unknown) => void)({
@@ -85,5 +95,12 @@ describe('BookMenu Enter Parallel Sync', () => {
     const { areParallels, getSectionOffset } = useParallelViewStore.getState();
     expect(areParallels('book1', 'book2')).toBe(true);
     expect(getSectionOffset('book1', 'book2')).toBe(10);
+  });
+
+  it('still offers Enter when other, closed books were linked', () => {
+    useParallelViewStore.getState().setParallel(['old1', 'old2']);
+    render(<BookMenu />);
+    expect(screen.queryByRole('menuitem', { name: 'Exit Parallel Sync' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Enter Parallel Sync' })).toBeTruthy();
   });
 });

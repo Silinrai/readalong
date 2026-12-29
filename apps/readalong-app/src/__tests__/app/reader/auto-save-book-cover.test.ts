@@ -36,7 +36,11 @@ vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => 
 vi.mock('@/services/environment', () => ({ isTauriAppPlatform: () => false }));
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: {
-    getState: () => ({ settings: h.settings, setSettings: vi.fn(), saveSettings: vi.fn() }),
+    getState: () => ({
+      settings: h.settings,
+      setSettings: (settings: object) => Object.assign(h.settings, settings),
+      saveSettings: vi.fn(),
+    }),
   },
 }));
 vi.mock('@/store/bookDataStore', () => ({

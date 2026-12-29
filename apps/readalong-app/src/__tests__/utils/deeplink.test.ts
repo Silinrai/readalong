@@ -1,34 +1,22 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
-  buildAnnotationUrl,
+  buildAnnotationAppUrl,
   parseWidgetEditShelfDeepLink,
   parseWidgetGroupDeepLink,
 } from '../../utils/deeplink';
 
-describe('buildAnnotationUrl', () => {
-  const link = { bookHash: 'abc', noteId: 'n1', cfi: '/6/4!/4/2' };
-
-  it('builds the custom-scheme app URL when linkType is "app"', () => {
-    const url = buildAnnotationUrl(link, 'app');
-    expect(url.startsWith('readalong://book/abc/annotation/n1')).toBe(true);
-  });
-
-  it('builds the HTTPS web URL when linkType is "web"', () => {
-    const url = buildAnnotationUrl(link, 'web');
-    expect(url.startsWith('https://')).toBe(true);
-    expect(url).toContain('/o/book/abc/annotation/n1');
-  });
-
-  it('preserves the cfi query for both link types', () => {
-    const encoded = encodeURIComponent(link.cfi);
-    expect(buildAnnotationUrl(link, 'app')).toContain(`cfi=${encoded}`);
-    expect(buildAnnotationUrl(link, 'web')).toContain(`cfi=${encoded}`);
+describe('buildAnnotationAppUrl', () => {
+  it('builds the readalong:// link with the cfi query', () => {
+    expect(buildAnnotationAppUrl({ bookHash: 'abc', noteId: 'n1', cfi: '/6/4!/4/2' })).toBe(
+      `readalong://book/abc/annotation/n1?cfi=${encodeURIComponent('/6/4!/4/2')}`,
+    );
   });
 
   it('omits the cfi query when no cfi is provided', () => {
-    const url = buildAnnotationUrl({ bookHash: 'abc', noteId: 'n1' }, 'app');
-    expect(url).toBe('readalong://book/abc/annotation/n1');
+    expect(buildAnnotationAppUrl({ bookHash: 'abc', noteId: 'n1' })).toBe(
+      'readalong://book/abc/annotation/n1',
+    );
   });
 });
 

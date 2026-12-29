@@ -20,7 +20,7 @@ import {
   type TouchDetail,
 } from '@/app/reader/hooks/useTouchInterceptor';
 import { classifyNarrationSwipe, isNarrationDrag, textRangeNearWindowPoint } from './gestures';
-import { markSwipeOff, markUserPageTurn, setSwipeLock } from './turnIntent';
+import { markSwipeOff, setSwipeLock } from './turnIntent';
 import { startsOnSystemGestureEdge } from '@/readalong/gestureEdge';
 import type { NarrationUi } from './useNarrationFollow';
 
@@ -206,6 +206,3 @@ export const useNarrationGestures = ({
     };
   }, [bookKey, controller, controllerRef]);
 };
-
-// Re-exported for usePagination, which records hand turns.
-export { markUserPageTurn };

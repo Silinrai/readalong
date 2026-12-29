@@ -46,12 +46,6 @@ interface VocabularyStore {
   applyRemote(entries: VocabularyEntry[]): void;
   /** Write the list to the data file now instead of after the save delay. */
   flush(): Promise<void>;
-  /** Clear `dirty` on entries unchanged since this snapshot was pushed. */
-  markPushed(pushed: VocabularyEntry[]): void;
-  getLearningAndMastered(lang: string): {
-    learning: Map<string, string | undefined>;
-    mastered: Set<string>;
-  };
 }
 
 const STATE_RANK: Record<VocabularyState, number> = { none: 0, learning: 1, mastered: 2 };
@@ -232,25 +226,6 @@ export const useVocabularyStore = create<VocabularyStore>((set, get) => {
       if (persistTimer) clearTimeout(persistTimer);
       persistTimer = null;
       return saveNow();
-    },
-
-    markPushed: (pushed) => {
-      const { entries } = get();
-      const clean = pushed
-        .filter((p) => entries[p.id] === p)
-        .map(({ dirty: _dirty, ...rest }) => rest);
-      if (clean.length) put(clean);
-    },
-
-    getLearningAndMastered: (lang) => {
-      const learning = new Map<string, string | undefined>();
-      const mastered = new Set<string>();
-      for (const e of Object.values(get().entries)) {
-        if (e.lang !== lang || e.deletedAt) continue;
-        if (e.state === 'learning') learning.set(e.key, e.hint);
-        else if (e.state === 'mastered') mastered.add(e.key);
-      }
-      return { learning, mastered };
     },
   };
 });

@@ -14,23 +14,10 @@ type Fixtures = {
 /**
  * Base test fixture for the web e2e lane.
  *
- * - Overrides `page` to suppress the demo-book auto-import that `useDemoBooks`
- *   performs on a fresh web session (see `src/app/library/hooks/useDemoBooks.ts`),
- *   so every test starts from a deterministic empty library.
- * - Adds the `openBook` action fixture so reading/annotation specs do not
- *   repeat the import-and-open boilerplate.
+ * Adds the `openBook` action fixture so reading/annotation specs do not
+ * repeat the import-and-open boilerplate.
  */
 export const test = base.extend<Fixtures>({
-  page: async ({ page }, use) => {
-    await page.addInitScript(() => {
-      try {
-        window.localStorage.setItem('demoBooksFetched', 'true');
-      } catch {
-        // localStorage may be unavailable in some contexts; ignore.
-      }
-    });
-    await use(page);
-  },
   openBook: async ({ page }, use) => {
     await use(async (filePath = SAMPLE_EPUB) => {
       const library = new LibraryPage(page);

@@ -22,6 +22,9 @@ const send = async (payload: { active: boolean } & Partial<UploadNotice>) => {
   }
 };
 
+// Uploads showing it now: they share one service, which the last one stops.
+const showing = new Set<object>();
+
 /** Shows the notification now, then passes on changes at most once a second
  *  (and only when the words or the whole percent change). */
 export const createUploadNotifier = (
@@ -33,6 +36,7 @@ export const createUploadNotifier = (
   let pending: UploadNotice | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let done = false;
+  const upload = {};
 
   const flush = () => {
     timer = null;
@@ -40,6 +44,7 @@ export const createUploadNotifier = (
     last = pending;
     pending = null;
     lastAt = now();
+    showing.add(upload);
     void post({ active: true, ...last });
   };
 
@@ -56,7 +61,8 @@ export const createUploadNotifier = (
       done = true;
       if (timer) clearTimeout(timer);
       timer = null;
-      await post({ active: false });
+      showing.delete(upload);
+      if (showing.size === 0) await post({ active: false });
     },
   };
 };

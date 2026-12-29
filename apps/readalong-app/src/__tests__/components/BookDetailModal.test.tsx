@@ -38,6 +38,8 @@ vi.mock('@/store/settingsStore', () => ({
       metadataSeriesCollapsed: true,
       metadataOthersCollapsed: true,
       metadataDescriptionCollapsed: true,
+      // Without a cloud the menu entry reads just "Delete".
+      googleDrive: { enabled: true },
     },
   }),
 }));

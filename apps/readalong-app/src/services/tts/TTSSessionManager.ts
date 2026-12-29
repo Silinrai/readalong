@@ -105,6 +105,8 @@ export class TTSSessionManager extends EventTarget {
       // unsubscribe first so the old controller's async tail can't relay.
       this.#unsubscribe(existing.controller);
       void this.#shutdownController(existing.bookHash, existing.controller);
+      // The same book in another pane: that pane's player has to go.
+      if (existing.bookKey !== bookKey) this.#emitSessionChanged('stopped', existing);
     }
     this.#session = { bookHash, bookKey, controller };
     // Readalong: a session never starts faded (a fade cut short by a stop).
@@ -125,6 +127,10 @@ export class TTSSessionManager extends EventTarget {
 
   getActiveSession(): TTSSession | null {
     return this.#session;
+  }
+
+  getActiveTitle(): string | null {
+    return this.#meta?.title ?? null;
   }
 
   // The last state relayed on the tts-playback-state bus. Lets a listener that

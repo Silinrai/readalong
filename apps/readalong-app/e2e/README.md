@@ -32,9 +32,8 @@ Page objects expose locators and actions; assertions stay in the specs so
 failures point at test intent. To add coverage, prefer extending a page
 object over inlining selectors in a spec.
 
-The demo-book auto-import (`useDemoBooks`) is suppressed by the base fixture
-so the library is deterministic; authenticated/sync flows are out of scope
-for this lane until a test account is provisioned.
+Authenticated/sync flows are out of scope for this lane until a test account is
+provisioned.
 
 ## Tauri lane — WebdriverIO
 

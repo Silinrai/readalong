@@ -11,7 +11,6 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
-  type Modifier,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -28,6 +27,7 @@ import { useSidebarStore } from '@/store/sidebarStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useProofreadStore, validateReplacementRulePattern } from '@/store/proofreadStore';
 import { ProofreadRule, ProofreadScope } from '@/types/book';
+import { dragModifiers } from '@/utils/dragModifiers';
 import { eventDispatcher } from '@/utils/event';
 import Dialog from '@/components/Dialog';
 import { Toggle } from '@/components/primitives/toggle';
@@ -50,27 +50,6 @@ export const setProofreadRulesVisibility = (visible: boolean) => {
 };
 
 const byOrder = (a: ProofreadRule, b: ProofreadRule): number => (a.order ?? 0) - (b.order ?? 0);
-
-// Lock drag travel to the vertical axis — the lists are vertical, so any
-// horizontal motion just lets the drag preview drift out from under the row.
-const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
-
-// Clamp the drag preview to the list container so a row can't be dragged out.
-const restrictToParentElement: Modifier = ({ containerNodeRect, draggingNodeRect, transform }) => {
-  if (!draggingNodeRect || !containerNodeRect) return transform;
-  const value = { ...transform };
-  if (draggingNodeRect.top + transform.y < containerNodeRect.top) {
-    value.y = containerNodeRect.top - draggingNodeRect.top;
-  } else if (
-    draggingNodeRect.bottom + transform.y >
-    containerNodeRect.top + containerNodeRect.height
-  ) {
-    value.y = containerNodeRect.top + containerNodeRect.height - draggingNodeRect.bottom;
-  }
-  return value;
-};
-
-const dragModifiers: Modifier[] = [restrictToVerticalAxis, restrictToParentElement];
 
 // Attribute chips on a rule row. Only the attributes that are actually on get
 // a chip — a "Case sensitive: No · Only for TTS: No" ledger reads as noise and

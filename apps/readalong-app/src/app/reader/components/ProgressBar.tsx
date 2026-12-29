@@ -325,7 +325,6 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
     clsx(
       'progress-pill rounded-md px-1.5',
       pillTappable && 'pointer-events-auto cursor-pointer',
-      chip && '',
       chip?.kind === 'theme' && 'bg-base-100/85',
     );
   const pillStyle = chip?.kind === 'custom' ? { backgroundColor: chip.color } : undefined;

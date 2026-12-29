@@ -84,19 +84,6 @@ pub struct SetSelectionSuppressedRequest {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct InstallPackageRequest {
-    pub path: String,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct InstallPackageResponse {
-    pub success: bool,
-    pub error: Option<String>,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct SetSystemUIVisibilityRequest {
     pub visible: bool,
     pub dark_mode: bool,
@@ -527,25 +514,6 @@ pub struct GetSecureItemResponse {
     pub error: Option<String>,
 }
 
-/// Result of a deep e-ink full screen refresh. `success: false` means no
-/// known e-ink controller responded on this device (e.g. a non-e-ink
-/// Android phone) — not a hard error.
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RefreshEinkScreenResponse {
-    pub success: bool,
-    pub error: Option<String>,
-}
-
-/// Capability probe for a deep e-ink full refresh. `supported: false` means no
-/// known vendor mechanism is present on this device (e.g. a non-e-ink Android
-/// phone, or a panel we cannot drive), so the UI should not offer the option.
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EinkRefreshSupportedResponse {
-    pub supported: bool,
-}
-
 /// `isBoox` is a device-identity check (always available); `rawDrawing` is
 /// true only when this build was compiled against the BOOX Pen SDK (the
 /// `booxPen` Gradle flavor) and the SDK reports it can drive raw drawing on
@@ -583,13 +551,6 @@ pub struct BookshelfWidgetBook {
     pub cover_path: String,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BookshelfWidgetTts {
-    pub active: bool,
-    pub playing: bool,
-}
-
 /// Tiles whose thumbnail could not be written, so the caller can retry them.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -607,8 +568,6 @@ pub struct UpdateBookshelfWidgetRequest {
     pub items: Vec<BookshelfWidgetItem>,
     pub section_title: String,
     pub empty_title: String,
-    #[serde(default)]
-    pub tts: Option<BookshelfWidgetTts>,
 }
 
 /// One grid tile: a book, or a group of books (a mosaic of their covers).
@@ -662,7 +621,6 @@ pub struct BookshelfWidgetCatalogLabels {
     pub show_titles: String,
     pub show_shelf_name: String,
     pub header_size: String,
-    pub show_tts_bar: String,
     pub cancel: String,
     pub save: String,
     pub edit: String,
@@ -698,10 +656,6 @@ pub struct UpdateReadingWidgetRequest {
     #[serde(default)]
     pub header_text: String,
     pub empty_title: String,
-    #[serde(default)]
-    pub is_eink: bool,
-    #[serde(default)]
-    pub tts: Option<BookshelfWidgetTts>,
 }
 
 /// The cover, if any, that could not be written, so the caller can retry.
@@ -740,7 +694,6 @@ pub struct ReadingWidgetCatalogLabels {
     pub title: String,
     pub show_header: String,
     pub header_size: String,
-    pub show_tts_bar: String,
     pub reference_pages: String,
     pub show_percent: String,
     pub show_time_left: String,

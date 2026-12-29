@@ -18,8 +18,6 @@ interface ContentNavBarProps {
   showListButton?: boolean;
   hasPrevious: boolean;
   hasNext: boolean;
-  previousLabel?: string;
-  nextLabel?: string;
   previousTitle?: string;
   nextTitle?: string;
   showResultsTitle?: string;

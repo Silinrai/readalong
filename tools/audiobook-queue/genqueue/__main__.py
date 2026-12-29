@@ -87,15 +87,19 @@ def main(argv=None) -> None:
     from .server import Api, get_token, serve
     backend = RenderBackend()
     worker = Worker(store, backend, DATA)
-    for note in worker.recover():
+    api = Api(store, worker, DATA, backend)
+    # Before touching the queue: a second copy must stop here, not take over
+    # the book the first one is voicing.
+    try:
+        httpd = serve(api, args.host, args.port)
+    except OSError as e:
+        sys.exit(f"Port {args.port} is taken; is the queue already running? ({e})")
+    for note in worker.start():
         print("recovered:", note)
-    worker.start()
     from .inbox import Inbox
     inbox = Inbox(store, DATA, nudge=worker.nudge, log=lambda m: print(m, flush=True))
     inbox.start()
     print(f"Drop EPUBs in: {inbox.root}", flush=True)
-    api = Api(store, worker, DATA, backend)
-    httpd = serve(api, args.host, args.port)
     print(f"Readalong queue on port {args.port}. Pairing code: {get_token(store)}")
     for addr in local_addresses():
         print(f"  http://{addr}:{args.port}")

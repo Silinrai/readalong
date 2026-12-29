@@ -40,7 +40,8 @@ import {
   summaryLine,
   type Tone,
 } from './format';
-import { canHideJob, isUploadCutOff, useAudiobookQueueStore } from './queueStore';
+import { finishedFileName } from './fetchBook';
+import { canHideJob, canRetryJob, useAudiobookQueueStore } from './queueStore';
 import { importedStep } from './importMilestones';
 import { eventDispatcher } from '@/utils/event';
 import { useQueueUi } from './queueUi';
@@ -176,6 +177,9 @@ const JobRow: React.FC<{
     const next = { ...(useSettingsStore.getState().settings.audiobookQueueImported ?? {}) };
     delete next[job.id];
     await saveSysSettings(envConfig, 'audiobookQueueImported', next);
+    const drive = { ...(useSettingsStore.getState().settings.driveInboxImported ?? {}) };
+    delete drive[finishedFileName(job)];
+    await saveSysSettings(envConfig, 'driveInboxImported', drive);
     eventDispatcher.dispatch('readalong-queue-import-now', {});
   };
   const pct = job.progress.actual.percent;
@@ -271,7 +275,7 @@ const JobRow: React.FC<{
               <MdCancel size={20} />
             </IconButton>
           )}
-          {(job.state === 'failed' || job.state === 'cancelled') && !isUploadCutOff(job) && (
+          {canRetryJob(job) && (
             <IconButton
               label={_('Retry')}
               disabled={busy}
@@ -389,13 +393,27 @@ interface Props {
 const AudiobookQueueDialog: React.FC<Props> = ({ isOpen, onClose }) => {
   const _ = useTranslation();
   const client = useQueueClient();
-  const { status, error, errorStatus, uploads, busy, updatedAt, refresh, act, dismissUpload } =
-    useAudiobookQueueStore();
+  const {
+    status,
+    error,
+    errorStatus,
+    actionError,
+    dismissActionError,
+    uploads,
+    busy,
+    updatedAt,
+    refresh,
+    act,
+    dismissUpload,
+    cancelUpload,
+  } = useAudiobookQueueStore();
   const imported = useSettingsStore((s) => s.settings.audiobookQueueImported);
   const [editing, setEditing] = useState(false);
   useEffect(() => {
-    if (!isOpen) setEditing(false);
-  }, [isOpen]);
+    if (isOpen) return;
+    setEditing(false);
+    dismissActionError();
+  }, [isOpen, dismissActionError]);
   const [, tick] = useState(0);
 
   const poll = useCallback(() => {
@@ -417,7 +435,10 @@ const AudiobookQueueDialog: React.FC<Props> = ({ isOpen, onClose }) => {
   // Clear Finished leaves completed audiobooks the phone hasn't imported yet.
   const hideable = jobs.filter((j) => canHideJob(j, imported));
   const finishedCount = hideable.length;
-  const waitingCount = jobs.filter((j) => QUEUED_STATES.includes(j.state)).length;
+  // A book still being sent isn't waiting; it is cancelled on its own row.
+  const waitingCount = jobs.filter(
+    (j) => QUEUED_STATES.includes(j.state) && j.state !== 'uploading',
+  ).length;
   const stale = updatedAt && Date.now() - updatedAt > 3 * POLL_MS;
 
   return (
@@ -455,6 +476,14 @@ const AudiobookQueueDialog: React.FC<Props> = ({ isOpen, onClose }) => {
                       : error}
                     {stale && status ? ` ${_('Showing the last list the PC sent.')}` : ''}
                   </p>
+                )}
+                {actionError && actionError !== error && (
+                  <div role='alert' className='text-error flex items-center gap-2 text-sm'>
+                    <p className='min-w-0 flex-1'>{actionError}</p>
+                    <IconButton label={_('Dismiss')} onClick={dismissActionError}>
+                      <MdClose size={20} />
+                    </IconButton>
+                  </div>
                 )}
               </section>
 
@@ -556,6 +585,11 @@ const AudiobookQueueDialog: React.FC<Props> = ({ isOpen, onClose }) => {
                       >
                         {u.state === 'failed' ? _('Upload failed') : _('Uploading')}
                       </span>
+                      {u.state === 'uploading' && u.progress != null && (
+                        <IconButton label={_('Cancel')} onClick={() => cancelUpload(u.key)}>
+                          <MdCancel size={20} />
+                        </IconButton>
+                      )}
                       {u.state === 'failed' && (
                         <IconButton label={_('Dismiss')} onClick={() => dismissUpload(u.key)}>
                           <MdClose size={20} />

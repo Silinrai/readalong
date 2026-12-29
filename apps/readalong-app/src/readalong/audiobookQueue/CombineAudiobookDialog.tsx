@@ -69,11 +69,19 @@ const CombineAudiobookDialog: React.FC<Props> = ({ isOpen, onClose, onOpenQueue 
 
   const chooseAudio = async () => {
     setProblem('');
-    const { files, error } = await selectFiles({
+    const { files, error, cancelled } = await selectFiles({
       type: 'audio',
       multiple: true,
+      // The picker drops other types without a word, which looks like nothing
+      // was chosen. Take everything and check below, where we can say why.
+      extensions: ['*'],
     });
+    if (cancelled) return;
     if (error) return setProblem(error);
+    // Android reports a cancelled pick, so an empty answer means it lost the file.
+    if (!files.length && appService?.isAndroidApp) {
+      return setProblem(_('The phone did not hand over a file. Try choosing it again.'));
+    }
     const picked = files.map((f) => pickedFile(f, appService)).filter((f): f is PickedFile => !!f);
     const wrong = picked.filter((f) => !AUDIO_EXTENSIONS.includes(extensionOf(f.name)));
     if (wrong.length) {
@@ -93,6 +101,7 @@ const CombineAudiobookDialog: React.FC<Props> = ({ isOpen, onClose, onOpenQueue 
     onClose();
     onOpenQueue();
     const sent = await combine(client, files);
+    if (sent === 'cancelled') return;
     eventDispatcher.dispatch('toast', {
       type: sent ? 'info' : 'error',
       timeout: 6000,

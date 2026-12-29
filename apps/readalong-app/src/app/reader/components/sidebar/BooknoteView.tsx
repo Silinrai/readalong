@@ -71,7 +71,7 @@ const BooknoteView: React.FC<{
   const [excludedColors, setExcludedColors] = useState<HighlightColor[]>([]);
   const [excludedStyles, setExcludedStyles] = useState<HighlightStyle[]>([]);
 
-  // Debounce the query the same 300 ms the Notebook SearchBar uses, so
+  // Debounce the query by 300 ms, so
   // typing doesn't regroup/re-sort hundreds of notes per keystroke.
   useEffect(() => {
     const timeout = setTimeout(() => setQuery(searchInput), 300);
@@ -196,8 +196,10 @@ const BooknoteView: React.FC<{
     for (const g of sortedGroups) {
       for (const n of g.booknotes) allSorted.push(n.cfi);
     }
+    // The search needs book order, which a list by date is not in.
+    if (noteSort !== 'position') allSorted.sort((a, b) => CFI.compare(a, b));
     return findNearestCfi(allSorted, progress?.location);
-  }, [progress?.location, sortedGroups]);
+  }, [progress?.location, sortedGroups, noteSort]);
 
   // Index of the nearest note in the flattened list (-1 when none). Memoized so
   // the scroll effect and the OverlayScrollbars `initialized` callback share a
@@ -441,12 +443,15 @@ const BooknoteView: React.FC<{
         />
       )}
       <div ref={listHostRef}>
-        {isEmpty && isFiltering ? (
+        {isEmpty && (isFiltering || (type === 'bookmark' && bookmarkKind !== 'all')) ? (
           <div
             className='flex items-center justify-center overflow-hidden'
             style={{ height: containerHeight }}
           >
-            <EmptyState Icon={PiMagnifyingGlass} label={_('No Matching Annotations')} />
+            <EmptyState
+              Icon={PiMagnifyingGlass}
+              label={type === 'bookmark' ? _('No Bookmarks') : _('No Matching Annotations')}
+            />
           </div>
         ) : isEmpty ? (
           <div

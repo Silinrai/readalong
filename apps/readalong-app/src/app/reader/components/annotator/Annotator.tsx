@@ -60,8 +60,7 @@ import { Insets } from '@/types/misc';
 import { getWordCount, isSingleLookupTerm } from '@/utils/word';
 import { getIndexFromCfi } from '@/utils/cfi';
 import { writeTextToClipboard } from '@/utils/clipboard';
-import { AnnotationLinkType, buildAnnotationUrl } from '@/utils/deeplink';
-import { DEFAULT_NOTE_EXPORT_CONFIG } from '@/services/constants';
+import { buildAnnotationAppUrl } from '@/utils/deeplink';
 import { canShareText, shareSelectedText } from '@/utils/share';
 import {
   getToolbarToolTypes,
@@ -276,6 +275,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     placeholderIds: string[];
     inSheet: boolean;
   } | null>(null);
+  const noteEditorOpenRef = useRef(false);
+  noteEditorOpenRef.current = !!noteEditorTarget;
   const [annotationNotes, setAnnotationNotes] = useState<BookNote[]>([]);
   const [editingAnnotation, setEditingAnnotation] = useState<BookNote | null>(null);
   const [externalDragPoint, setExternalDragPoint] = useState<Point | null>(null);
@@ -968,6 +969,9 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     const moved = lastRelocateCfiRef.current !== null && cfi !== lastRelocateCfiRef.current;
     lastRelocateCfiRef.current = cfi;
     if (!moved) return;
+    // A fold, a rotation or the keyboard relays out the page under a note being
+    // typed; only its own Save or Cancel may close that.
+    if (noteEditorOpenRef.current) return;
     if (isTextSelected.current || isInstantAnnotating.current) return;
     handleDismissPopup();
   };
@@ -1131,8 +1135,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     //  - Batch the saveConfig write at the end (one IPC instead of N).
     //  - Skip entirely if there are no annotations missing a page.
     const config = getConfig(bookKey);
-    const allAnnotations = config?.booknotes ?? [];
-    const pending = allAnnotations.filter((a) => !a.deletedAt && a.cfi && !a.page);
+    const pending = (config?.booknotes ?? []).filter((a) => !a.deletedAt && a.cfi && !a.page);
     if (pending.length === 0) return;
     pending.sort((a, b) => CFI.compare(a.cfi, b.cfi));
 
@@ -1159,7 +1162,24 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
       pendingStabilizedHandler = null;
     };
 
-    let touched = false;
+    const pages = new Map<BookNote, number>();
+    // The list may have changed during the wait: write the pages into the notes
+    // as they are now, never the list read when the book opened.
+    const savePages = () => {
+      const pageOf = new Map([...pages].map(([a, page]) => [`${a.id}-${a.cfi}`, page]));
+      let touched = false;
+      const booknotes = (getConfig(bookKey)?.booknotes ?? []).map((note) => {
+        const page = pageOf.get(`${note.id}-${note.cfi}`);
+        if (!page || note.page || note.deletedAt) return note;
+        touched = true;
+        return { ...note, page };
+      });
+      if (!touched) return;
+      const updatedConfig = updateBooknotes(bookKey, booknotes);
+      if (updatedConfig) {
+        saveConfig(envConfig, bookKey, updatedConfig, useSettingsStore.getState().settings);
+      }
+    };
     let i = 0;
     const tick = async () => {
       if (cancelled) return;
@@ -1171,12 +1191,11 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         return;
       }
       const annotation = pending[i++];
-      if (annotation && !annotation.page) {
+      if (annotation && !annotation.page && !annotation.deletedAt) {
         try {
           const progress = await view.getCFIProgress(annotation.cfi);
           if (!cancelled && progress) {
-            annotation.page = progress.location.current + 1;
-            touched = true;
+            pages.set(annotation, progress.location.current + 1);
           }
         } catch (err) {
           console.warn('Failed to back-fill annotation page', err);
@@ -1185,11 +1204,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
       if (cancelled) return;
       if (i < pending.length) {
         scheduledHandle = setTimeout(tick, TICK_GAP_MS);
-      } else if (touched) {
-        const updatedConfig = updateBooknotes(bookKey, allAnnotations);
-        if (updatedConfig) {
-          saveConfig(envConfig, bookKey, updatedConfig, settings);
-        }
+      } else {
+        savePages();
       }
     };
 
@@ -1485,7 +1501,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     const cfi = selection.popup ? selection.cfi : view?.getCFI(selection.index, selection.range);
     if (!cfi) return;
 
-    const { booknotes: annotations = [] } = config;
+    // The live list: this render's may predate a note saved elsewhere.
+    const { booknotes: annotations = [] } = getConfig(bookKey)!;
     const existingIndex = annotations.findIndex(
       (annotation) =>
         annotation.cfi === cfi && annotation.type === 'excerpt' && !annotation.deletedAt,
@@ -1531,22 +1548,21 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   // required to be present.
   // A link to the selected passage, or null for a selection without a CFI
   // (synthesized footnote text).
-  const getSelectionLink = (linkType: AnnotationLinkType): string | null => {
+  const getSelectionLink = (): string | null => {
     if (!selection) return null;
     const cfi =
       selection.cfi || (selection.popup ? null : view?.getCFI(selection.index, selection.range));
     if (!cfi) return null;
     const noteId = config.booknotes?.find((note) => note.cfi === cfi && !note.deletedAt)?.id;
-    return buildAnnotationUrl(
-      { bookHash: bookKey.split('-')[0]!, noteId: noteId ?? uniqueId(), cfi },
-      linkType,
-    );
+    return buildAnnotationAppUrl({
+      bookHash: bookKey.split('-')[0]!,
+      noteId: noteId ?? uniqueId(),
+      cfi,
+    });
   };
 
   const handleCopyLink = () => {
-    const url = getSelectionLink(
-      viewSettings.noteExportConfig?.linkType ?? DEFAULT_NOTE_EXPORT_CONFIG.linkType,
-    );
+    const url = getSelectionLink();
     if (!url) return;
     void writeTextToClipboard(url);
     eventDispatcher.dispatch('toast', {
@@ -1581,8 +1597,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
       .join('')
       .trim();
     const text = rendered || selection.text;
-    // Cameras open the HTTPS form; App Links hand it to an installed app.
-    const qrUrl = getSelectionLink('web') ?? undefined;
     const { book } = bookData;
     // The passage's chapter, before the page can turn while the cover loads.
     const chapter = getBookProgress(bookKey)?.sectionLabel;
@@ -1607,7 +1621,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         }),
         runs: rendered ? runs : undefined,
         coverUrl,
-        qrUrl,
       },
       readerColors: { bg: themeCode.bg, fg: themeCode.fg, accent: themeCode.primary },
       fontFamilies: getFontFamilies(viewSettings),
@@ -1637,7 +1650,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   ): BookNote[] => {
     if (!selection || !selection.text) return [];
     setHighlightOptionsVisible(true);
-    const { booknotes: annotations = [] } = config;
+    const { booknotes: annotations = [] } = getConfig(bookKey)!;
     const style = highlightStyle || settings.globalReadSettings.highlightStyle;
     const color = settings.globalReadSettings.highlightStyles[style];
     setSelectedStyle(style);
@@ -1767,7 +1780,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const handleToggleGlobal = () => {
     if (!selection || !selection.cfi || !selection.text) return;
     if (bookData.isFixedLayout) return;
-    const { booknotes: annotations = [] } = config;
+    const { booknotes: annotations = [] } = getConfig(bookKey)!;
     const idx = annotations.findIndex(
       (a) => a.type === 'annotation' && a.style && !a.deletedAt && a.cfi === selection.cfi,
     );
@@ -2127,6 +2140,20 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     setShowImportDialog(true);
   };
 
+  // Draw imported (or resurrected) annotations in all live views so they
+  // appear immediately. Only the notes that changed in this round: duplicate
+  // addAnnotation calls can confuse the overlay layer.
+  const drawImportedNotes = (applied: BookNote[]) => {
+    const views = getViewsById(bookKey.split('-')[0]!);
+    for (const note of applied) {
+      try {
+        views.forEach((v) => v?.addAnnotation(note));
+      } catch (err) {
+        console.warn('Failed to add imported annotation', { note, err });
+      }
+    }
+  };
+
   /** Read the picked file as text on both Web (File) and Tauri (path). */
   const readSelectedFileText = async (selectedFile: SelectedFile): Promise<string> => {
     try {
@@ -2223,18 +2250,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         saveConfig(envConfig, bookKey, updatedConfig, settings);
       }
 
-      // Apply imported (or resurrected) annotations to all live views so
-      // they appear immediately. We only re-draw the notes that actually
-      // changed in this round, otherwise duplicate addAnnotation calls
-      // can confuse the overlay layer.
-      const views = getViewsById(bookKey.split('-')[0]!);
-      for (const note of applied) {
-        try {
-          views.forEach((v) => v?.addAnnotation(note));
-        } catch (err) {
-          console.warn('Failed to add imported annotation', { note, err });
-        }
-      }
+      drawImportedNotes(applied);
 
       // A single result toast: the count if anything changed, otherwise a
       // plain "nothing new" hint for a repeated import of the same file.
@@ -2368,14 +2384,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         saveConfig(envConfig, bookKey, updatedConfig, settings);
       }
 
-      const views = getViewsById(bookKey.split('-')[0]!);
-      for (const note of applied) {
-        try {
-          views.forEach((v) => v?.addAnnotation(note));
-        } catch (err) {
-          console.warn('Failed to add imported annotation', { note, err });
-        }
-      }
+      drawImportedNotes(applied);
 
       const imported = added + updated;
       const parts: string[] = [
@@ -2482,14 +2491,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         saveConfig(envConfig, bookKey, updatedConfig, settings);
       }
 
-      const views = getViewsById(bookKey.split('-')[0]!);
-      for (const note of applied) {
-        try {
-          views.forEach((v) => v?.addAnnotation(note));
-        } catch (err) {
-          console.warn('Failed to add imported annotation', { note, err });
-        }
-      }
+      drawImportedNotes(applied);
 
       const imported = added + updated;
       const parts: string[] = [

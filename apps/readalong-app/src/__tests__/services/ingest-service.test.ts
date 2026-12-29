@@ -103,28 +103,6 @@ describe('ingestFile', () => {
     expect(book?.groupName).toBe('Keep/Me');
   });
 
-  test('applies a subject tag and bumps updatedAt', async () => {
-    const { appService, settings } = makeDeps();
-    const book = await ingestFile(
-      { file: 'book.epub', books: [], subjectTag: 'scifi' },
-      { appService, settings },
-    );
-    expect(book?.tags).toContain('scifi');
-    expect(book?.updatedAt).toBeGreaterThan(2000);
-  });
-
-  test('does not duplicate an existing tag or bump updatedAt', async () => {
-    const { appService, settings } = makeDeps({
-      importResult: makeBook({ tags: ['scifi'], updatedAt: 2000 }),
-    });
-    const book = await ingestFile(
-      { file: 'book.epub', books: [], subjectTag: 'scifi' },
-      { appService, settings },
-    );
-    expect(book?.tags).toEqual(['scifi']);
-    expect(book?.updatedAt).toBe(2000);
-  });
-
   test('does not queue an upload when book sync is turned off in manage sync', async () => {
     const { appService, settings } = makeDeps({});
     await ingestFile({ file: 'book.epub', books: [] }, { appService, settings });

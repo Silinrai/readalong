@@ -59,9 +59,6 @@ export const getConfigFilename = (book: Book) => {
 export const getBookNavFilename = (book: Book) => {
   return `${book.hash}/nav.json`;
 };
-export const isBookFile = (filename: string) => {
-  return Object.values(EXTS).includes(filename.split('.').pop()!);
-};
 
 export const INIT_BOOK_CONFIG: BookConfig = {
   schemaVersion: BOOK_CONFIG_SCHEMA_VERSION,
@@ -352,19 +349,6 @@ export const markBookDeleted = (book: Book, deletedAt: number, purge: boolean) =
   // null (not undefined, which JSON drops) clears it in the cloud too (#6532).
   if (purge) book.progress = null;
 };
-
-/**
- * The latest local edit on any of a book row's clocks. Group, metadata and
- * cover edits stamp only their own clock and leave `updatedAt` alone (#6414),
- * so the sync push has to look at all of them to know the row changed.
- */
-export const getBookChangedAt = (book: Book): number =>
-  Math.max(
-    book.updatedAt ?? 0,
-    book.groupUpdatedAt ?? 0,
-    book.metadataUpdatedAt ?? 0,
-    book.coverUpdatedAt ?? 0,
-  );
 
 /** True when `resolved` names a different group than `current` does. */
 export const bookGroupDiffers = (current: BookGroupFields, resolved: BookGroupFields): boolean =>

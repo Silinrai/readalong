@@ -5,6 +5,7 @@ import { EnvConfigType } from '@/services/environment';
 import { useLibraryStore } from '@/store/libraryStore';
 import { getCoverFilename, getLocalBookFilename } from '@/utils/book';
 import { LocalStore } from './localStore';
+import { mergeBookMetadata } from './merge';
 
 /**
  * Where this device's copy of the book actually is, or null when it holds none
@@ -194,9 +195,17 @@ export const createAppLocalStore = ({
     if (!useLibraryStore.getState().libraryLoaded) {
       useLibraryStore.getState().setLibrary(await appService.loadLibraryBooks());
     }
+    const live = useLibraryStore.getState().getBookByHash(book.hash);
+    // Deleted while the sync was working on it.
+    if (!live || live.deletedAt) return;
     // updateBook persists via saveLibraryBooks and refreshes the store, so the
     // new title / author / cover show up without a reload.
-    await useLibraryStore.getState().updateBook(envConfig, book);
+    await useLibraryStore.getState().updateBook(envConfig, {
+      ...mergeBookMetadata(live, book),
+      coverImageUrl: book.coverImageUrl,
+      coverDownloadedAt: book.coverDownloadedAt ?? live.coverDownloadedAt,
+      syncedAt: book.syncedAt,
+    });
   },
 
   markBooksUploaded: async (hashes, uploadedAt) => {
@@ -216,6 +225,9 @@ export const createAppLocalStore = ({
   },
 
   deleteBookLocally: async (book) => {
+    // Read or edited since the engine decided: the edit wins over the delete.
+    const current = useLibraryStore.getState().getBookByHash(book.hash);
+    if (current && (current.updatedAt ?? 0) > (book.updatedAt ?? 0)) return;
     // Remove this device's managed copy of the book file (cloudService.deleteBook
     // with 'local' only ever touches app-managed Books/<hash>/ sources; an
     // in-place / external original is left untouched). The tombstone itself is

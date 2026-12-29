@@ -6,7 +6,6 @@ import { TTSHighlightOptions } from '@/services/tts/types';
 import { TTSHighlightGranularity } from '@/services/tts/types';
 import { TTSMediaMetadataMode } from '@/services/tts/types';
 import { TTSPlayerStyle } from '@/services/tts/types';
-import type { AnnotationLinkType } from '@/utils/deeplink';
 import { AnnotationToolType } from './annotator';
 
 export type BookFormat =
@@ -492,8 +491,6 @@ export interface TTSConfig {
   ttsPitch?: number;
   /** Readalong: this book's recorded-narration volume, 0.2..1. */
   ttsNarrationVolume?: number;
-  ttsSentenceGap: number;
-  ttsParagraphGap: number;
   ttsVoice: string;
   // Prefer the book's own recorded narration (EPUB 3 Media Overlays) over
   // synthesized speech. Defaults on, so a read-along book is read by its
@@ -530,7 +527,6 @@ export interface NoteExportConfig {
   includePageNumber: boolean;
   includeTimestamp: boolean;
   includeChapterSeparator: boolean;
-  linkType: AnnotationLinkType;
   noteSeparator: string;
   useCustomTemplate: boolean;
   customTemplate: string;
@@ -754,10 +750,7 @@ export interface BookConfig {
    */
   panX?: number;
 
-  lastSyncedAtConfig?: number;
   lastSyncedAtNotes?: number;
-  lastPushedAtConfig?: number;
-  lastPushedAtNotes?: number;
   foliateImportedAt?: number;
 
   updatedAt: number;
@@ -811,25 +804,6 @@ export interface PairedAudiobook {
   mappings: AudiobookChapterMapping[];
   createdAt: number;
   source?: PairedAudiobookAbsSource;
-}
-
-export interface BookDataRecord {
-  id: string;
-  book_hash: string;
-  meta_hash?: string;
-  user_id: string;
-  updated_at: number | null;
-  deleted_at: number | null;
-  // Server-assigned incremental-pull cursor, decoupled from updated_at (the
-  // client event time / sort key). Present on books rows from a server that
-  // ran migration 016; absent (fall back to updated_at) on older servers and
-  // on config/note records. Carried over the wire as an ISO-8601 string.
-  // See issue #4678.
-  synced_at?: string | null;
-  // Only book records carry an upload state: a book is indexed in the cloud
-  // as soon as its metadata syncs, but is unavailable to peers until its file
-  // blob is uploaded. Absent on config/note records.
-  uploaded_at?: string | null;
 }
 
 export interface BooksGroup {

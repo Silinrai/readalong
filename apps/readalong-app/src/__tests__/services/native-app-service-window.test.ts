@@ -91,7 +91,6 @@ vi.mock('@tauri-apps/api/path', () => ({
 vi.mock('@/utils/bridge', () => ({
   selectDirectory: () => selectDirectoryMock(),
   copyURIToPath: vi.fn().mockResolvedValue({ path: '' }),
-  getStorefrontRegionCode: vi.fn().mockResolvedValue({ regionCode: null }),
   hasAmbientLightSensor: vi.fn().mockResolvedValue({ available: false }),
 }));
 

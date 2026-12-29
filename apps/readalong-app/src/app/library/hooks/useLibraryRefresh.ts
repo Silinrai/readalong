@@ -13,7 +13,7 @@ import { eventDispatcher } from '@/utils/event';
 // fails (the PC is off, a server is unreachable) doesn't stop the others.
 export function useLibraryRefresh(
   scrollRef: RefObject<HTMLDivElement | null>,
-  syncWithDrive: () => Promise<void>,
+  syncWithDrive: () => Promise<boolean>,
 ) {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -31,8 +31,12 @@ export function useLibraryRefresh(
       () => eventDispatcher.dispatch('readalong-queue-import-now', {}),
       // Connected syncs only (Google Drive, Audiobookshelf): each is a no-op
       // when it isn't set up, and neither asks to sign in.
-      () => syncWithDrive(),
-      () => checkABSServers(),
+      async () => {
+        if (!(await syncWithDrive())) throw new Error('Google Drive sync failed');
+      },
+      async () => {
+        if (!(await checkABSServers())) throw new Error('Audiobookshelf sync failed');
+      },
     ];
     const results = await Promise.allSettled(steps.map((step) => step()));
     const failed = results.filter((r) => r.status === 'rejected');

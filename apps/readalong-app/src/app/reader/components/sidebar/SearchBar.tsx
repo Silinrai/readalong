@@ -110,6 +110,9 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
   // uses; the session caches the opened book and index handle across queries.
   const searchSessionRef = useRef<LibrarySearchSession | null>(null);
   const searchControllerRef = useRef<AbortController | null>(null);
+  // Settles the running search on what it has found so far. Opening a hit
+  // closes the sidebar, and with it this component, while a search may still run.
+  const settleSearchRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!legacySearchCacheCleared && appService) {
       legacySearchCacheCleared = true;
@@ -119,6 +122,7 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
   useEffect(
     () => () => {
       searchControllerRef.current?.abort();
+      settleSearchRef.current?.();
       void searchSessionRef.current?.close();
       searchSessionRef.current = null;
     },
@@ -262,6 +266,23 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
         controller.signal.aborted ||
         getSearchStatus(bookKey) === 'terminated' ||
         queuedSearchTerm.current !== term;
+      // Replay the resolved matches through the view so every CFI gets its
+      // search highlight; the view does no searching of its own here.
+      const drawHighlights = async (halted: () => boolean) => {
+        const currentView = getView(bookKey);
+        if (!currentView || results.length === 0) return;
+        for await (const item of currentView.search({ ...searchConfig, query: term, results })) {
+          if (halted()) return;
+          if (item === 'done') break;
+        }
+      };
+      settleSearchRef.current = () => {
+        if (results.length === 0 || getSearchStatus(bookKey) === 'terminated') return;
+        setSearchResults(bookKey, [...results]);
+        setSearchStatus(bookKey, 'completed');
+        setSearchProgress(bookKey, 1);
+        drawHighlights(() => false).catch((err) => console.warn('search highlights failed:', err));
+      };
       let progress = 0;
       let progressChanged = false;
       let resultsChanged = false;
@@ -340,6 +361,7 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
             if (event.type === 'book-error' && !code) {
               console.error('search failed:', event.error);
             }
+            settleSearchRef.current = null;
             setSearchError(bookKey, message);
             setSearchResults(bookKey, []);
             setSearchStatus(bookKey, 'completed');
@@ -358,18 +380,13 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
           await publish();
         }
 
-        // Replay the resolved matches through the view so every CFI gets its
-        // search highlight; the view does no searching of its own here.
-        const currentView = getView(bookKey);
-        if (!stopped() && currentView && results.length > 0) {
-          for await (const item of currentView.search({ ...searchConfig, query: term, results })) {
-            if (stopped()) return;
-            if (item === 'done') break;
-          }
-        }
+        if (stopped()) return;
+        await drawHighlights(stopped);
+        if (!stopped()) settleSearchRef.current = null;
       } catch (err) {
         if (controller.signal.aborted) return;
         console.error('search failed:', err);
+        settleSearchRef.current = null;
         setSearchError(bookKey, _('Search failed'));
         setSearchResults(bookKey, []);
         setSearchStatus(bookKey, 'completed');
@@ -396,6 +413,7 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
 
   const resetSearch = useCallback(() => {
     searchControllerRef.current?.abort();
+    settleSearchRef.current = null;
     // null, not []: no search ran, so the sidebar keeps the table of contents
     // instead of reading an empty array as "No results found".
     setSearchResults(bookKey, null);

@@ -27,6 +27,7 @@ import ThemePanel from './ThemePanel';
 import IntegrationsPanel from './IntegrationsPanel';
 import Dropdown from '@/components/Dropdown';
 import Dialog from '@/components/Dialog';
+import ClearCustomFontsAlert from './ClearCustomFontsAlert';
 import DialogMenu from './DialogMenu';
 import ControlPanel from './ControlPanel';
 import LangPanel from './LangPanel';
@@ -80,6 +81,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
   const [isRtl] = useState(() => getDirFromUILanguage() === 'rtl');
   const tabsRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const [confirmClearFonts, setConfirmClearFonts] = useState(false);
   const [showAllTabLabels, setShowAllTabLabels] = useState(false);
   const [canScrollTabsForward, setCanScrollTabsForward] = useState(false);
   const {
@@ -347,12 +349,13 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
       const panelMap: Record<string, SettingsPanelType> = {
         font: 'Font',
         layout: 'Layout',
-        theme: 'Theme',
+        color: 'Theme',
         control: 'Control',
         tts: 'TTS',
         language: 'Language',
         integrations: 'Integrations',
         custom: 'Custom',
+        misc: 'Misc',
       };
       const panelKey = parts[1]?.toLowerCase();
       const targetPanel = panelMap[panelKey || ''];
@@ -466,6 +469,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
           bookKey={bookKey}
           activePanel={activePanel}
           onReset={handleResetCurrentPanel}
+          onClearCustomFonts={() => setConfirmClearFonts(true)}
           resetLabel={
             currentPanel ? _('Reset {{settings}}', { settings: currentPanel.label }) : undefined
           }
@@ -633,6 +637,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
           )}
         </div>
       </SettingsSubPageBackScope>
+      {confirmClearFonts && <ClearCustomFontsAlert onClose={() => setConfirmClearFonts(false)} />}
     </Dialog>
   );
 };

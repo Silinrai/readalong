@@ -37,7 +37,6 @@ vi.mock('@/store/sidebarStore', () => ({ useSidebarStore: () => ({}) }));
 vi.mock('@/store/customTextureStore', () => ({
   useCustomTextureStore: () => ({ textures: [], loadCustomTextures: vi.fn() }),
 }));
-vi.mock('@/store/atmosphereStore', () => ({ useAtmosphereStore: () => ({}) }));
 vi.mock('@/hooks/useResetSettings', () => ({ useResetViewSettings: () => vi.fn() }));
 vi.mock('@/hooks/useBackgroundTexture', () => ({
   useBackgroundTexture: () => ({ applyBackgroundTexture: vi.fn() }),

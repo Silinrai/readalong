@@ -7,6 +7,7 @@ import {
   IOS_FONTS,
   LINUX_FONTS,
   MACOS_FONTS,
+  MAX_FONT_SIZE,
   MONOSPACE_FONTS,
   NON_FREE_FONTS,
   SANS_SERIF_FONTS,
@@ -14,7 +15,9 @@ import {
   WINDOWS_FONTS,
 } from '@/services/constants';
 import { useEnv } from '@/context/EnvContext';
+import { getHostedCJKFonts } from '@/styles/fonts';
 import { useReaderStore } from '@/store/readerStore';
+import { useSaveOnChange } from '@/hooks/useSaveOnChange';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomFontStore } from '@/store/customFontStore';
@@ -215,102 +218,86 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     }
   }, [appService]);
 
-  useEffect(() => {
+  useSaveOnChange(defaultFont, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('defaultFont', () =>
       saveViewSettings(envConfig, bookKey, 'defaultFont', defaultFont),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultFont]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(defaultCJKFont, () => {
     saveViewSettings(envConfig, bookKey, 'defaultCJKFont', defaultCJKFont);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultCJKFont]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(defaultFontSize, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('defaultFontSize', () =>
       saveViewSettings(envConfig, bookKey, 'defaultFontSize', defaultFontSize),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultFontSize]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(minFontSize, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('minimumFontSize', () =>
       saveViewSettings(envConfig, bookKey, 'minimumFontSize', minFontSize),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [minFontSize]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(fontWeight, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('fontWeight', () =>
       saveViewSettings(envConfig, bookKey, 'fontWeight', fontWeight),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fontWeight]);
+  });
 
-  useEffect(() => {
-    // Readalong: unset means 0; don't restyle the book just for opening this.
-    if ((viewSettings.textShadowLevel ?? 0) === textShadowLevel) return;
+  useSaveOnChange(textShadowLevel, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('textShadowLevel', () =>
       saveViewSettings(envConfig, bookKey, 'textShadowLevel', textShadowLevel),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [textShadowLevel]);
+  });
 
-  useEffect(() => {
-    // Readalong: unset means 0; don't restyle the book just for opening this.
-    if ((viewSettings.textStrokePx ?? 0) === textStrokePx) return;
+  useSaveOnChange(textStrokePx, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('textStrokePx', () =>
       saveViewSettings(envConfig, bookKey, 'textStrokePx', textStrokePx),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [textStrokePx]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(serifFont, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('serifFont', () =>
       saveViewSettings(envConfig, bookKey, 'serifFont', serifFont),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serifFont]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(sansSerifFont, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('sansSerifFont', () =>
       saveViewSettings(envConfig, bookKey, 'sansSerifFont', sansSerifFont),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sansSerifFont]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(monospaceFont, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('monospaceFont', () =>
       saveViewSettings(envConfig, bookKey, 'monospaceFont', monospaceFont),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monospaceFont]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(ignorePublisherFonts, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('ignorePublisherFonts', () =>
       saveViewSettings(envConfig, bookKey, 'ignorePublisherFonts', ignorePublisherFonts),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ignorePublisherFonts]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(overrideFont, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('overrideFont', () =>
       saveViewSettings(envConfig, bookKey, 'overrideFont', overrideFont),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overrideFont]);
+  });
 
   const handleFontFamilyFont = (option: string) => {
     switch (option) {
@@ -371,7 +358,7 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
           value={defaultFontSize}
           onChange={setDefaultFontSize}
           min={minFontSize}
-          max={120}
+          max={MAX_FONT_SIZE}
           data-setting-id='settings.font.defaultFontSize'
         />
         <NumberInput
@@ -379,7 +366,7 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
           value={minFontSize}
           onChange={setMinFontSize}
           min={1}
-          max={120}
+          max={MAX_FONT_SIZE}
           data-setting-id='settings.font.minimumFontSize'
         />
       </BoxedList>
@@ -432,6 +419,7 @@ const FontPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
               ...customFonts,
               ...SERIF_FONTS.filter(filterNonFreeFonts),
               ...CJK_SERIF_FONTS,
+              ...getHostedCJKFonts(serifFont),
             ]}
             moreOptions={sysFonts}
             selected={serifFont}

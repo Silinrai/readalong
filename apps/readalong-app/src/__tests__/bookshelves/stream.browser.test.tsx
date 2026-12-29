@@ -29,7 +29,6 @@ vi.mock('@/hooks/useTranslation', () => ({
 await import('@/styles/globals.css');
 afterEach(async () => {
   cleanup();
-  document.documentElement.removeAttribute('data-eink');
   await page.viewport(1280, 900);
 });
 const books = (count: number): Book[] =>
@@ -143,159 +142,10 @@ describe('mixed bookshelf stream in Chromium', () => {
     await expect.element(locator).toBeInTheDocument();
     expect(document.querySelector('[data-section="other"]')).not.toBeNull();
   });
-  it('shows the library page controls only in e-ink mode', () => {
-    const { queryByRole } = render(
-      <div style={{ width: 900, height: 600 }}>
-        <BookshelfStream
-          pageNavigation
-          sections={[section('books', 'grid', 30)]}
-          autoColumns={false}
-          fixedColumns={3}
-          renderItem={renderItem}
-        />
-      </div>,
-    );
-    expect(queryByRole('button', { name: 'Next page' })).toBeNull();
-    document.documentElement.setAttribute('data-eink', 'true');
-    expect(queryByRole('button', { name: 'Next page' })).not.toBeNull();
-    document.documentElement.setAttribute('data-eink', 'false');
-    expect(queryByRole('button', { name: 'Next page' })).toBeNull();
-    expect(queryByRole('button', { name: 'Previous page' })).toBeNull();
-  });
-  it('hides the e-ink page buttons on request but keeps key paging', async () => {
-    document.documentElement.setAttribute('data-eink', 'true');
-    const { container, queryByRole } = render(
-      <div style={{ width: 900, height: 600 }}>
-        <BookshelfStream
-          pageNavigation
-          hidePageButtons
-          sections={[section('carousel', 'carousel', 12), section('books', 'grid', 60)]}
-          autoColumns={false}
-          fixedColumns={3}
-          renderItem={renderItem}
-        />
-      </div>,
-    );
-    const scroller = container.querySelector<HTMLElement>('[data-virtuoso-scroller]')!;
-    await waitFor(() => expect(container.querySelector('[data-book]')).toBeTruthy());
-    expect(queryByRole('button', { name: 'Next page' })).toBeNull();
-    expect(queryByRole('button', { name: 'Next books' })).toBeNull();
-    fireEvent.keyDown(window, { key: 'PageDown', code: 'PageDown' });
-    await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0));
-  });
-  it('keeps a heading with its first grid row across mixed shelves and reaches the last page', async () => {
-    document.documentElement.setAttribute('data-eink', 'true');
-    const { container, getByRole } = render(
-      <div style={{ width: 900, height: 600 }}>
-        <BookshelfStream
-          pageNavigation
-          sections={[section('List', 'list', 5), section('Grid', 'grid', 18)]}
-          autoColumns={false}
-          fixedColumns={3}
-          renderItem={renderItem}
-        />
-      </div>,
-    );
-    const scroller = container.querySelector<HTMLElement>('[data-virtuoso-scroller]')!;
-    const next = getByRole('button', { name: 'Next page' });
-    await waitFor(() => expect(next.hasAttribute('disabled')).toBe(false));
-    // Use browser input so clicks do not outrun Virtuoso's layout/scroll updates.
-    await userEvent.click(next);
-    await waitFor(() => {
-      const heading = getByRole('heading', { name: 'Grid' }).getBoundingClientRect();
-      const viewport = scroller.getBoundingClientRect();
-      expect(heading.top).toBeGreaterThanOrEqual(viewport.top);
-      expect(heading.top - viewport.top).toBeLessThan(20);
-      const first = container.querySelector('[data-section="Grid"]')!.getBoundingClientRect();
-      expect(first.bottom).toBeLessThanOrEqual(viewport.bottom);
-    });
-    // Virtuoso reports atBottom (which drives `disabled`) after the scroll lands,
-    // so wait for the button to agree with the scroll position before deciding
-    // whether to click again; otherwise the last click targets a button that is
-    // about to disable and Playwright times out waiting for it to be enabled.
-    const settled = () =>
-      waitFor(
-        () =>
-          expect(next.hasAttribute('disabled')).toBe(
-            scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1,
-          ),
-        { timeout: 5000 },
-      );
-    container.firstElementChild!.setAttribute('style', 'width: 700px; height: 450px');
-    await waitFor(() => expect(scroller.clientHeight).toBeLessThan(450));
-    await settled();
-    for (let i = 0; i < 10 && !next.hasAttribute('disabled'); i++) {
-      const before = scroller.scrollTop;
-      await userEvent.click(next);
-      await waitFor(() =>
-        expect(scroller.scrollTop > before || next.hasAttribute('disabled')).toBe(true),
-      );
-      await settled();
-    }
-    await waitFor(() => expect(next.hasAttribute('disabled')).toBe(true));
-    const last = container.querySelector('[data-section="Grid"][data-book="17"]')!;
-    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      scroller.getBoundingClientRect().bottom,
-    );
-  });
-  for (const layout of ['grid', 'list'] as const) {
-    it(`pages ${layout} by complete rows and ignores keys in inputs and dialogs`, async () => {
-      document.documentElement.setAttribute('data-eink', 'true');
-      const { container, getByRole } = render(
-        <div style={{ width: 900, height: 600 }}>
-          <input aria-label='Search library' />
-          <BookshelfStream
-            pageNavigation
-            sections={[section('books', layout, 120)]}
-            autoColumns={false}
-            fixedColumns={3}
-            renderItem={renderItem}
-          />
-        </div>,
-      );
-      const next = getByRole('button', { name: 'Next page' });
-      const previous = getByRole('button', { name: 'Previous page' });
-      const scroller = container.querySelector<HTMLElement>('[data-virtuoso-scroller]')!;
-      await waitFor(() => expect(next.hasAttribute('disabled')).toBe(false));
-      expect(previous.hasAttribute('disabled')).toBe(true);
-      await userEvent.click(next);
-      await waitFor(() => {
-        expect(scroller.scrollTop).toBeGreaterThan(0);
-        expect(previous.hasAttribute('disabled')).toBe(false);
-        const top = scroller.getBoundingClientRect().top;
-        const row = Array.from(container.querySelectorAll('.bookshelf-items')).find(
-          (el) => Math.abs(el.getBoundingClientRect().top - top) < 1,
-        );
-        expect(row).toBeTruthy();
-        expect(next.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          scroller.getBoundingClientRect().bottom,
-        );
-      });
-      await userEvent.click(previous);
-      await waitFor(() => expect(scroller.scrollTop).toBe(0));
-      fireEvent.keyDown(window, { key: 'PageDown', code: 'PageDown' });
-      await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0));
-      const offset = scroller.scrollTop;
-      fireEvent.keyDown(getByRole('textbox'), { key: 'PageDown', code: 'PageDown' });
-      expect(scroller.scrollTop).toBe(offset);
-      const dialog = document.createElement('dialog');
-      document.body.append(dialog);
-      dialog.showModal();
-      try {
-        fireEvent.keyDown(window, { key: 'PageDown', code: 'PageDown' });
-        expect(scroller.scrollTop).toBe(offset);
-      } finally {
-        dialog.remove();
-      }
-    });
-  }
   for (const width of [375, 900]) {
-    for (const scenario of ['carousel', 'grid', 'eink-carousel'] as const) {
-      const eink = scenario === 'eink-carousel';
-      const layout = scenario === 'grid' ? 'grid' : 'carousel';
-      it(`matches divider gaps for ${scenario} shelves at ${width}px`, async () => {
+    for (const layout of ['carousel', 'grid'] as const) {
+      it(`matches divider gaps for ${layout} shelves at ${width}px`, async () => {
         await page.viewport(width, 900);
-        document.documentElement.setAttribute('data-eink', String(eink));
         const noop = () => {};
         const transfer = async () => true;
         const { container, getByRole } = render(
@@ -307,7 +157,7 @@ describe('mixed bookshelf stream in Chromium', () => {
                 { ...section('Default', layout, 3), hideHeading: true },
               ]}
               autoColumns={false}
-              fixedColumns={eink ? 2 : 3}
+              fixedColumns={3}
               renderItem={(item, mode) => (
                 <BookshelfItem
                   item={item}
@@ -336,18 +186,6 @@ describe('mixed bookshelf stream in Chromium', () => {
           const cards = container.querySelectorAll('.book-item');
           expect(cards.length).toBeGreaterThan(0);
           const previousBottom = cards[0]!.getBoundingClientRect().bottom;
-          if (eink) {
-            const carousel = container.querySelector('[data-shelf-layout="carousel"]')!;
-            const buttons = carousel.querySelectorAll('button');
-            const previous = buttons[buttons.length - 2]!.getBoundingClientRect();
-            const next = buttons[buttons.length - 1]!.getBoundingClientRect();
-            const divider = container.querySelector('hr')!.getBoundingClientRect();
-            expect(next.right).toBeCloseTo(divider.right, 1);
-            expect(previous.top).toBe(next.top);
-            expect(next.top - previousBottom).toBeGreaterThan(0);
-            expect(divider.top - next.bottom).toBeCloseTo(next.top - previousBottom, 1);
-            return;
-          }
           expect(cards).toHaveLength(9);
           const coverTop = cards[3]!.querySelector('.bookitem-main')!.getBoundingClientRect().top;
           const heading = getByRole('heading', { name: 'Audiobooks' });
@@ -557,55 +395,44 @@ describe('mixed bookshelf stream in Chromium', () => {
       }
     });
   }
-  for (const eink of [false, true]) {
-    it(`uses ${eink ? 'page buttons' : 'scroll arrows'} for carousel navigation`, async () => {
-      document.documentElement.setAttribute('data-eink', String(eink));
-      const { container, getByRole, queryByRole } = render(
-        <div style={{ width: 900 }}>
-          <BookshelfCarousel
-            section={section('navigation', 'carousel', 12)}
-            width={900}
-            columns={6}
-            renderItem={renderItem}
-          />
-          <button>Outside carousel</button>
-        </div>,
-      );
-      expect(!!queryByRole('button', { name: 'Next books' })).toBe(eink);
-      expect(!!queryByRole('button', { name: 'Scroll right' })).toBe(!eink);
-      if (!eink) {
-        const next = getByRole('button', { name: 'Scroll right' });
-        await userEvent.click(getByRole('button', { name: 'Outside carousel' }));
-        await waitFor(() => expect(getComputedStyle(next).opacity).toBe('0'));
-        await page.getByRole('button', { name: 'Book 0', exact: true }).hover();
-        await waitFor(() => expect(getComputedStyle(next).opacity).toBe('1'));
-        await userEvent.click(next);
-      } else {
-        fireEvent.click(getByRole('button', { name: 'Next books' }));
-      }
-      await waitFor(() =>
-        expect(
-          container.querySelector<HTMLElement>('.overflow-x-auto')!.scrollLeft,
-        ).toBeGreaterThan(0),
-      );
-      if (!eink) {
-        const previous = await waitFor(() => getByRole('button', { name: 'Scroll left' }));
-        const outside = getByRole('button', { name: 'Outside carousel' });
-        await userEvent.hover(outside);
-        await waitFor(() => expect(getComputedStyle(previous).opacity).toBe('0'));
-        await userEvent.click(outside);
-        await userEvent.tab({ shift: true });
-        const next = getByRole('button', { name: 'Scroll right' });
-        expect(document.activeElement).toBe(next);
-        await waitFor(() => expect(getComputedStyle(next).opacity).toBe('1'));
-      }
-    });
-  }
+  it('uses scroll arrows for carousel navigation', async () => {
+    const { container, getByRole } = render(
+      <div style={{ width: 900 }}>
+        <BookshelfCarousel
+          section={section('navigation', 'carousel', 12)}
+          width={900}
+          columns={6}
+          renderItem={renderItem}
+        />
+        <button>Outside carousel</button>
+      </div>,
+    );
+    const next = getByRole('button', { name: 'Scroll right' });
+    const outside = getByRole('button', { name: 'Outside carousel' });
+    await userEvent.click(outside);
+    await waitFor(() => expect(getComputedStyle(next).opacity).toBe('0'));
+    await page.getByRole('button', { name: 'Book 0', exact: true }).hover();
+    await waitFor(() => expect(getComputedStyle(next).opacity).toBe('1'));
+    await userEvent.click(next);
+    await waitFor(() =>
+      expect(container.querySelector<HTMLElement>('.overflow-x-auto')!.scrollLeft).toBeGreaterThan(
+        0,
+      ),
+    );
+    const previous = await waitFor(() => getByRole('button', { name: 'Scroll left' }));
+    await userEvent.hover(outside);
+    await waitFor(() => expect(getComputedStyle(previous).opacity).toBe('0'));
+    await userEvent.click(outside);
+    await userEvent.tab({ shift: true });
+    const nextAgain = getByRole('button', { name: 'Scroll right' });
+    expect(document.activeElement).toBe(nextAgain);
+    await waitFor(() => expect(getComputedStyle(nextAgain).opacity).toBe('1'));
+  });
   for (const width of [375, 900, 1600]) {
     for (const dir of ['ltr', 'rtl']) {
       it(`virtualizes a large library at ${width}px in ${dir}`, async () => {
         const { container } = render(
-          <div dir={dir} data-eink='true' style={{ width, height: 600 }}>
+          <div dir={dir} style={{ width, height: 600 }}>
             <BookshelfStream
               sections={[
                 section('carousel', 'carousel', 12),
@@ -685,8 +512,7 @@ describe('mixed bookshelf stream in Chromium', () => {
     expect(scrollerOf(changed.container).scrollTop).toBe(0);
   });
   it('keeps very large carousels horizontally virtualized and scrollable', async () => {
-    document.documentElement.setAttribute('data-eink', 'true');
-    const { container, getByRole } = render(
+    const { container } = render(
       <div style={{ width: 900 }}>
         <BookshelfCarousel
           section={section('many', 'carousel', 10000)}
@@ -697,12 +523,9 @@ describe('mixed bookshelf stream in Chromium', () => {
       </div>,
     );
     expect(container.querySelectorAll('[data-book]')).toHaveLength(18);
-    fireEvent.click(getByRole('button', { name: 'Next books' }));
-    await waitFor(() =>
-      expect(container.querySelector<HTMLElement>('.overflow-x-auto')!.scrollLeft).toBeGreaterThan(
-        0,
-      ),
-    );
+    const scroller = container.querySelector<HTMLElement>('.overflow-x-auto')!;
+    scroller.scrollLeft = scroller.scrollWidth / 2;
+    await waitFor(() => expect(container.querySelector('[data-book="5000"]')).toBeTruthy());
     expect(container.querySelectorAll('[data-book]').length).toBeLessThanOrEqual(18);
   });
 });

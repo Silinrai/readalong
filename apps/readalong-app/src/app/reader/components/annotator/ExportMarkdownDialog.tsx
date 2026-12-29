@@ -26,12 +26,7 @@ import {
 import { renderNoteTemplate, formatBlockQuote } from '@/utils/note';
 import { getPublicCoverUrl } from '@/utils/cover';
 import { sanitizeNoteHtml } from '@/app/reader/utils/noteMarkdown';
-import {
-  AnnotationLinkType,
-  buildAnnotationAppUrl,
-  buildAnnotationUrl,
-  buildAnnotationWebUrl,
-} from '@/utils/deeplink';
+import { buildAnnotationAppUrl } from '@/utils/deeplink';
 import Dialog from '@/components/Dialog';
 
 interface ExportMarkdownDialogProps {
@@ -120,9 +115,6 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
     const noteExportConfig = viewSettings?.noteExportConfig || DEFAULT_NOTE_EXPORT_CONFIG;
     return {
       ...noteExportConfig,
-      // Configs persisted before link types existed fall back to the
-      // platform-aware default (app in the native app, web on the web).
-      linkType: noteExportConfig.linkType ?? DEFAULT_NOTE_EXPORT_CONFIG.linkType,
       customTemplate: noteExportConfig.customTemplate || defaultTemplate,
       // Configs persisted before color/style filtering existed have no
       // exclusion arrays; default to exporting everything.
@@ -312,11 +304,9 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
             id: note.id,
             cfi: note.cfi,
             bookHash,
-            link: buildAnnotationUrl(
-              { bookHash, noteId: note.id, cfi: note.cfi },
-              exportConfig.linkType,
-            ),
-            webLink: buildAnnotationWebUrl({ bookHash, noteId: note.id, cfi: note.cfi }),
+            link: buildAnnotationAppUrl({ bookHash, noteId: note.id, cfi: note.cfi }),
+            // Older names for the same link, for templates saved with them.
+            webLink: buildAnnotationAppUrl({ bookHash, noteId: note.id, cfi: note.cfi }),
             appLink: buildAnnotationAppUrl({ bookHash, noteId: note.id, cfi: note.cfi }),
             text: note.text || '',
             context: contexts?.[note.id] ?? '',
@@ -399,10 +389,7 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
           if (exportConfig.includePageNumber && note.page) {
             const pageText = _('Page: {{number}}', { number: note.page });
             if (bookHash && note.id) {
-              const url = buildAnnotationUrl(
-                { bookHash, noteId: note.id, cfi: note.cfi },
-                exportConfig.linkType,
-              );
+              const url = buildAnnotationAppUrl({ bookHash, noteId: note.id, cfi: note.cfi });
               pageStr = `[${pageText}](${url})`;
             } else {
               pageStr = pageText;
@@ -665,23 +652,6 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
                 <span className='text-sm'>{_('Note Date')}</span>
               </label>
             </div>
-
-            <div className='flex items-center justify-between gap-3'>
-              <span className='text-sm'>{_('Annotation Link')}</span>
-              <select
-                value={exportConfig.linkType}
-                onChange={(e) =>
-                  setExportConfig((prev) => ({
-                    ...prev,
-                    linkType: e.target.value as AnnotationLinkType,
-                  }))
-                }
-                className='select select-sm'
-              >
-                <option value='app'>{_('App Link')}</option>
-                <option value='web'>{_('Web Link')}</option>
-              </select>
-            </div>
           </div>
         )}
 
@@ -889,15 +859,7 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
                           </li>
                           <li className='ml-8'>
                             <code className='bg-base-300 rounded-sm px-1'>annotation.link</code> -{' '}
-                            {_('Annotation link (follows the selected Link Type)')}
-                          </li>
-                          <li className='ml-8'>
-                            <code className='bg-base-300 rounded-sm px-1'>annotation.appLink</code>{' '}
-                            - {_('App deeplink (readalong://)')}
-                          </li>
-                          <li className='ml-8'>
-                            <code className='bg-base-300 rounded-sm px-1'>annotation.webLink</code>{' '}
-                            - {_('Universal web link (https://)')}
+                            {_('App deeplink (readalong://)')}
                           </li>
                         </ul>
                       </div>

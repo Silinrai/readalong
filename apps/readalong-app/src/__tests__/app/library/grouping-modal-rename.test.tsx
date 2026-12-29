@@ -240,3 +240,32 @@ describe('renaming a group with nested groups', () => {
     expect(groupNames()).toEqual({ direct: 'Z', nested: 'Z/B', deep: 'Z/C/D', other: 'X' });
   });
 });
+
+describe('Enter in the group dialog', () => {
+  const open = (onConfirm: () => void) =>
+    render(
+      <GroupingModal
+        libraryBooks={library}
+        selectedBooks={['direct', 'other']}
+        parentGroupName=''
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+
+  it('moves the books into the picked group, like Confirm', () => {
+    const confirm = vi.fn();
+    open(confirm);
+    fireEvent.click(screen.getByRole('button', { name: 'X' }));
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(groupNames()['direct']).toBe('X');
+  });
+
+  it('does nothing while no group is picked', () => {
+    const confirm = vi.fn();
+    open(confirm);
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});

@@ -43,8 +43,7 @@ describe('getTransferMessages', () => {
   test('dictionary replica transfer uses generic "File" copy', () => {
     const m = getTransferMessages(
       baseTransfer({
-        kind: 'replica',
-        replicaKind: 'dictionary',
+        kind: 'file',
         bookHash: '',
         bookTitle: 'Longman Phrasal Verbs',
       }),
@@ -60,7 +59,7 @@ describe('getTransferMessages', () => {
 
   test('font replica transfer also uses generic "File" copy', () => {
     const m = getTransferMessages(
-      baseTransfer({ kind: 'replica', replicaKind: 'font', bookTitle: 'Roboto' }),
+      baseTransfer({ kind: 'file', bookTitle: 'Roboto' }),
       passthroughT,
     );
     expect(m.success.upload).toBe('File uploaded: Roboto');

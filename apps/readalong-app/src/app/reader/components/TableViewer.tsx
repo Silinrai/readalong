@@ -27,10 +27,13 @@ const TableViewer: React.FC<TableViewerProps> = ({ gridInsets, html, isDarkMode,
   const wasDragging = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  // Midpoint of the fingers, and their distance during a pinch.
+  const lastTouch = useRef<{ x: number; y: number; distance: number } | null>(null);
   const zoomLabelTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safeHtml = useMemo(() => (html ? sanitizeBookFragment(html) : ''), [html]);
 
-  // Escape (desktop) and Android Back key → close the viewer.
+  // Android Back key → close the viewer. Escape too, but only when focus is
+  // elsewhere: a focused viewer keeps its keys (handleKeyDown).
   useKeyDownActions({ onCancel: onClose });
 
   const hideZoomLabelAfterDelay = () => {
@@ -69,7 +72,10 @@ const TableViewer: React.FC<TableViewerProps> = ({ gridInsets, html, isDarkMode,
   const handleKeyDown = (e: React.KeyboardEvent) => {
     e.stopPropagation();
 
-    // Escape is handled by useKeyDownActions (also covers Android Back key).
+    if (e.key === 'Escape') {
+      onClose();
+      return;
+    }
 
     const isCtrlOrCmd = e.ctrlKey || e.metaKey;
 
@@ -149,6 +155,69 @@ const TableViewer: React.FC<TableViewerProps> = ({ gridInsets, html, isDarkMode,
     setIsDragging(false);
   };
 
+  // A pinch must not start a native scroll, which would cancel the touch.
+  useEffect(() => {
+    const container = containerRef.current;
+    const preventPinchScroll = (e: TouchEvent) => {
+      if (e.touches.length === 2 && e.cancelable) e.preventDefault();
+    };
+    container?.addEventListener('touchmove', preventPinchScroll, { passive: false });
+    return () => container?.removeEventListener('touchmove', preventPinchScroll);
+  }, []);
+
+  const readTouches = ({ touches }: React.TouchEvent) => {
+    const [a, b] = [touches[0], touches[1]];
+    if (!a) return null;
+    if (!b) return { x: a.clientX, y: a.clientY, distance: 0 };
+    return {
+      x: (a.clientX + b.clientX) / 2,
+      y: (a.clientY + b.clientY) / 2,
+      distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+    };
+  };
+
+  // Also on touchend, so lifting one finger of a pinch goes on as a pan.
+  const handleTouchStartOrEnd = (e: React.TouchEvent) => {
+    lastTouch.current = readTouches(e);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const last = lastTouch.current;
+    const touch = readTouches(e);
+    if (!last || !touch) return;
+    lastTouch.current = touch;
+
+    if (touch.distance && last.distance) {
+      const newScale = Math.min(
+        Math.max((scale * touch.distance) / last.distance, MIN_SCALE),
+        MAX_SCALE,
+      );
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (newScale <= 1 || !rect) {
+        setPosition({ x: 0, y: 0 });
+      } else {
+        // Keep the spot between the fingers under them.
+        const x = touch.x - rect.left - rect.width / 2;
+        const y = touch.y - rect.top - rect.height / 2;
+        const ratio = newScale / scale;
+        setPosition((prev) => ({ x: x - (x - prev.x) * ratio, y: y - (y - prev.y) * ratio }));
+      }
+      setScale(newScale);
+      hideZoomLabelAfterDelay();
+      return;
+    }
+
+    const content = contentRef.current;
+    if (scale <= 1 || !content) return; // the table scrolls natively
+    // Scroll a table larger than its box first; what is left moves the box.
+    const { scrollLeft, scrollTop } = content;
+    content.scrollLeft = scrollLeft - (touch.x - last.x) / scale;
+    content.scrollTop = scrollTop - (touch.y - last.y) / scale;
+    const dx = touch.x - last.x - (scrollLeft - content.scrollLeft) * scale;
+    const dy = touch.y - last.y - (scrollTop - content.scrollTop) * scale;
+    setPosition((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+  };
+
   const handleContainerClick = () => {
     if (wasDragging.current) {
       wasDragging.current = false;
@@ -205,6 +274,11 @@ const TableViewer: React.FC<TableViewerProps> = ({ gridInsets, html, isDarkMode,
         role='presentation'
         className={clsx('relative flex h-full w-full items-center justify-center overflow-hidden')}
         onClick={handleContainerClick}
+        onTouchStart={handleTouchStartOrEnd}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchStartOrEnd}
+        onTouchCancel={handleTouchStartOrEnd}
+        style={{ touchAction: scale > 1 ? 'none' : 'pan-x pan-y' }}
       >
         <div
           role='presentation'

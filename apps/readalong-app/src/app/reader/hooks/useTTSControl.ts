@@ -6,6 +6,9 @@ import { getEnabledCustomTTSServices } from '@/store/customTTSStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useProofreadStore } from '@/store/proofreadStore';
+import type { ViewSettings } from '@/types/book';
+import type { FoliateView } from '@/types/view';
+import { MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
 import { TransformContext } from '@/services/transformers/types';
 import { proofreadTransformer } from '@/services/transformers/proofread';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -39,6 +42,7 @@ import { isHandTurnPending } from '@/readalong/narration/followPolicy';
 import { readTurnIntent } from '@/readalong/narration/turnIntent';
 import { activeTTSRate, playsNarration } from '@/readalong/narration/narrationRate';
 import { effectiveNarrationVolume, effectivePitch } from '@/readalong/playback/profile';
+import { isRendered, isTypingNote } from '@/readalong/narration/viewHelpers';
 import { isOnVisiblePage } from '@/readalong/narration/visiblePage';
 import { bookmarkSpokenSentence } from '@/readalong/annotations/bookmarkSpoken';
 
@@ -56,21 +60,40 @@ const PAGE_FOLLOW_INTERVAL_MS = 200;
 // stall rather than after it, slow enough to cost nothing over a long session.
 const TTS_BUFFERING_POLL_MS = 400;
 
-// Following the voice turns the page, and a page turn closes the note popup
-// (#6837). The view holds still while a marked note editor has focus; the next
-// mark catches up once it loses focus. The Notebook is left unmarked: it stays
-// open beside the page, so the page keeps up with the voice (#7663).
-const isTypingNote = () => !!document.activeElement?.hasAttribute('data-note-editor');
+// The section on screen. Undefined when a mark fires mid-relocate (the section
+// is still loading, or the view was torn down), so callers bail (READALONG-19).
+const primaryContent = (view: FoliateView) => {
+  const contents = view.renderer.getContents();
+  return (contents.find((x) => x.index === view.renderer.primaryIndex) ?? contents[0]) as
+    | { doc: Document; index?: number }
+    | undefined;
+};
 
-// Text the book hides is still read aloud: a display:none long description
-// next to a figure, or screen-reader text off the left edge. It has no box on
-// the page, and foliate settles a box-less anchor on the section start (#7153),
-// so the view holds still until the voice reaches text that is shown. Same
-// test as the rect foliate's scrollToAnchor picks.
-const isRendered = (range: Range) =>
-  Array.from(range.getClientRects()).some(
-    (r) => r.width > 0 && r.height > 0 && r.x >= 0 && r.y >= 0,
-  );
+// The pauses between sentences and between paragraphs are derived from the
+// playback rate, so everything that changes the rate re-derives them here, the
+// single place they are scaled: scaling them here AND again at schedule time
+// gave base/rate^1.6 (#5750). Both are read at schedule time: no restart needed.
+const applyRateScaledGaps = (controller: TTSController, rate: number) => {
+  controller.setSentenceGap(scaleGapForRate(DEFAULT_SENTENCE_GAP_SEC, rate));
+  controller.setParagraphGap(scaleGapForRate(DEFAULT_PARAGRAPH_GAP_SEC, rate));
+};
+
+// Readalong: read with the voice picked for this book (its listening profile).
+// A value equal to the default is inherited, and the saved default voice of the
+// book's language covers it. A voice this device lacks is passed over.
+const applyBookVoice = async (
+  controller: TTSController,
+  viewSettings: ViewSettings,
+  lang: string,
+) => {
+  const voiceId = viewSettings.ttsVoice;
+  const inherited = useSettingsStore.getState().settings.globalViewSettings.ttsVoice;
+  if (!voiceId || voiceId === inherited || controller.narrationActive) return;
+  const groups = await controller.getVoices(lang);
+  const voice = groups.flatMap((g) => g.voices).find((v) => v.id === voiceId && !v.disabled);
+  if (!voice || voice.id === MEDIA_OVERLAY_VOICE_ID) return;
+  await controller.setVoice(voice.id, voice.lang, { remember: false });
+};
 
 export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProps) => {
   const _ = useTranslation();
@@ -86,7 +109,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
   const [ttsLang, setTtsLang] = useState<string>('en');
   const [ttsSectionIndex, setTtsSectionIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
   const [showIndicator, setShowIndicator] = useState(false);
   // The engine has taken an utterance but no audio is out yet: synthesis,
   // network, decode, or a recording still loading. Polled, because unlike a
@@ -106,7 +128,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
   const followRef = useRef<ReturnType<typeof useNarrationFollow> | null>(null);
   const sectionChangingTimestampRef = useRef(0);
   const pageFollowTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const previousSectionLabelRef = useRef<string | undefined>(undefined);
   const ttsControllerRef = useRef<TTSController | null>(null);
   const isStartingTTSRef = useRef(false);
   // Each start takes a generation; stopping moves it on, so a start still
@@ -192,13 +213,16 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
   // rate picker can't reach the TTS panel; it dispatches `tts-set-rate` and we
   // reuse the same controller rate-change path the panel uses (handleSetRate,
   // defined below — stop→setRate→start while playing, throttled). Also persists
-  // the value to viewSettings so it survives like a panel change.
+  // the value to viewSettings so it survives like a panel change, as the speed
+  // of whichever is reading: the narrator's or the synthetic voices'.
   const handleTTSSetRate = (event: CustomEvent) => {
     const detail = event.detail as { bookKey: string; rate?: number } | undefined;
     if (detail?.bookKey !== bookKey || typeof detail.rate !== 'number') return;
     const viewSettings = getViewSettings(bookKey);
     if (viewSettings) {
-      viewSettings.ttsRate = detail.rate;
+      const controller = ttsControllerRef.current;
+      const key = controller && playsNarration(controller) ? 'ttsNarrationRate' : 'ttsRate';
+      viewSettings[key] = detail.rate;
       setViewSettings(bookKey, viewSettings);
     }
     handleSetRate(detail.rate);
@@ -233,14 +257,13 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     if (detail?.bookKey !== bookKey) return;
     const ttsController = ttsControllerRef.current;
     if (!ttsController) return;
-    if (ttsController.state === 'playing') {
+    // Not the controller's state: that reads 'stopped' while a chapter changes.
+    if (playbackStateRef.current === 'playing') {
       setIsPlaying(false);
-      setIsPaused(true);
       emitPlaybackState('paused');
       await ttsController.pause();
     } else {
       setIsPlaying(true);
-      setIsPaused(false);
       emitPlaybackState('playing');
       if (ttsController.state === 'paused') {
         await ttsController.resume();
@@ -310,9 +333,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         return;
       }
       ttsControllerRef.current = null;
+      playbackStateRef.current = 'stopped';
       setTtsController(null);
       setIsPlaying(false);
-      setIsPaused(false);
       setShowIndicator(false);
       setShowBackToCurrentTTSLocation(false);
       setTTSEnabled(bookKey, false);
@@ -373,7 +396,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         setTTSEnabled(bookKey, true);
         const paused = controller.state.includes('paused');
         setIsPlaying(!paused);
-        setIsPaused(paused);
         emitPlaybackState(paused ? 'paused' : 'playing');
         if (ttsSessionManager.getStopAtChapterEnd()) {
           setTimeoutOption(TTS_STOP_AT_CHAPTER_END);
@@ -434,21 +456,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       setTtsSectionIndex(null);
       return;
     }
-    const handleNeedAuth = () => {
-      eventDispatcher.dispatch('toast', {
-        message: _('Please log in to use advanced TTS features'),
-        type: 'error',
-        timeout: 5000,
-      });
-    };
-    const handleQuotaExceeded = () => {
-      eventDispatcher.dispatch('toast', {
-        message: _('Daily TTS limit reached. Upgrade your plan or try again tomorrow.'),
-        type: 'error',
-        timeout: 5000,
-      });
-    };
-
     const stopPageFollow = () => {
       if (pageFollowTimerRef.current === null) return;
       clearInterval(pageFollowTimerRef.current);
@@ -507,6 +514,16 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         const contents = currentView.renderer.getContents();
         if (contents.some(({ doc }) => (doc.getSelection()?.toString().length ?? 0) > 0)) return;
         if (isTypingNote()) return;
+        // Readalong: the page was just turned by hand; useNarrationFollow
+        // decides what the voice does, so don't turn it back.
+        if (
+          isHandTurnPending({
+            now: Date.now(),
+            userTurnAt: readTurnIntent(currentView).userTurnAt,
+          })
+        ) {
+          return;
+        }
 
         const progress = controller.getSentenceProgress();
         if (progress === null) {
@@ -544,19 +561,16 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         viewSettings.ttsLocation = cfi;
         setViewSettings(bookKey, viewSettings);
         if (isTypingNote()) return;
+        // Listening on from a previewed deep link is reading: save the position.
+        if (followingTTSLocationRef.current) {
+          useReaderStore.getState().setPreviewMode(bookKey, false);
+        }
       }
 
       const hlContents = view.renderer.getContents();
-      const hlPrimaryIdx = view.renderer.primaryIndex;
-      // getContents() is empty when the mark fires mid-relocate (the section is
-      // still loading, or the view was torn down). Bail instead of destructuring
-      // `doc` off undefined (READALONG-19).
-      const hlContent = hlContents.find((x) => x.index === hlPrimaryIdx) ?? hlContents[0];
+      const hlContent = primaryContent(view);
       if (!hlContent) return;
-      const { doc, index: viewSectionIndex } = hlContent as {
-        doc: Document;
-        index?: number;
-      };
+      const { doc, index: viewSectionIndex } = hlContent;
 
       const { anchor, index: ttsSectionIndex } = view.resolveCFI(cfi);
       if (viewSectionIndex !== ttsSectionIndex) {
@@ -651,13 +665,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       if (!cfi || !view || !followingTTSLocationRef.current || isTypingNote()) return;
 
       const hlContents = view.renderer.getContents();
-      const hlPrimaryIdx = view.renderer.primaryIndex;
-      const hlContent = hlContents.find((x) => x.index === hlPrimaryIdx) ?? hlContents[0];
+      const hlContent = primaryContent(view);
       if (!hlContent) return;
-      const { doc, index: viewSectionIndex } = hlContent as {
-        doc: Document;
-        index?: number;
-      };
+      const { doc, index: viewSectionIndex } = hlContent;
 
       const { anchor, index: ttsSectionIndex } = view.resolveCFI(cfi);
       // Cross-section navigation is driven by the sentence-level mark handler.
@@ -702,11 +712,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       const { state } = (e as CustomEvent<{ state: string }>).detail;
       if (state === 'playing') {
         setIsPlaying(true);
-        setIsPaused(false);
         playbackStateRef.current = 'playing';
       } else if (state.includes('paused')) {
         setIsPlaying(false);
-        setIsPaused(true);
         playbackStateRef.current = 'paused';
         // Readalong: a real pause brings the voice's sentence into view.
         followRef.current?.handleStateChange(state);
@@ -718,8 +726,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       setTtsSectionIndex(sectionIndex);
     };
 
-    ttsController.addEventListener('tts-need-auth', handleNeedAuth);
-    ttsController.addEventListener('tts-quota-exceeded', handleQuotaExceeded);
     ttsController.addEventListener('tts-highlight-mark', handleHighlightMark);
     ttsController.addEventListener('tts-highlight-word', handleHighlightWord);
     ttsController.addEventListener('tts-position', handlePosition);
@@ -730,8 +736,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     setTtsSectionIndex(ttsController.getSectionIndex());
     return () => {
       stopPageFollow();
-      ttsController.removeEventListener('tts-need-auth', handleNeedAuth);
-      ttsController.removeEventListener('tts-quota-exceeded', handleQuotaExceeded);
       ttsController.removeEventListener('tts-highlight-mark', handleHighlightMark);
       ttsController.removeEventListener('tts-highlight-word', handleHighlightWord);
       ttsController.removeEventListener('tts-position', handlePosition);
@@ -794,7 +798,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
   const narrationUi = {
     setPlaying: (playing: boolean) => {
       setIsPlaying(playing);
-      setIsPaused(!playing);
       emitPlaybackState(playing ? 'playing' : 'paused');
     },
     setShowBack: setShowBackToCurrentTTSLocation,
@@ -945,7 +948,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       onRequestHidePanel?.();
       setShowIndicator(false);
       setShowBackToCurrentTTSLocation(false);
-      previousSectionLabelRef.current = undefined;
       setTTSEnabled(bookKey, false);
       getView(bookKey)?.deselect();
       releaseUnblockAudio();
@@ -1152,44 +1154,45 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
                     fromPageTop ? ttsController.pageStartRange(ttsFromRange) : ttsFromRange,
                   )
                 : view.tts?.start();
-        if (ssml) {
-          const lang = parseSSMLLang(ssml, primaryLang) || 'en';
-          setIsPlaying(true);
-          emitPlaybackState('playing');
-          setTtsLang(lang);
-
-          ttsController.setLang(lang);
-          // Readalong: narration has its own speed (narrationRate.ts).
-          ttsController.setRate(activeTTSRate(viewSettings, playsNarration(ttsController)));
-          // Readalong: the book's pitch and narration volume (playback profile).
-          void ttsController.setPitch(effectivePitch(viewSettings));
-          void ttsController.setBaseVolume(effectiveNarrationVolume(viewSettings));
-          ttsController.setSentenceGap(viewSettings.ttsSentenceGap ?? DEFAULT_SENTENCE_GAP_SEC);
-          ttsController.setParagraphGap(viewSettings.ttsParagraphGap ?? DEFAULT_PARAGRAPH_GAP_SEC);
-          // Narrating a selection is an ordinary session started at that point,
-          // so it must not be treated as a one-shot utterance that stops the
-          // session the moment the first clip ends.
-          ttsController.speak(ssml, oneTime && !narrateSelection, () => handleStop(bookKey));
-        } else {
-          // Nothing to speak: roll back the optimistic playing state.
-          setIsPlaying(false);
+        const lang = parseSSMLLang(ssml ?? '', primaryLang) || 'en';
+        setTtsLang(lang);
+        ttsController.setLang(lang);
+        await applyBookVoice(ttsController, viewSettings, lang).catch((error) =>
+          console.warn("Could not apply the book's voice:", error),
+        );
+        if (startGenerationRef.current !== generation) {
+          void ttsController.shutdown();
+          return;
         }
+        // Readalong: narration has its own speed (narrationRate.ts).
+        const rate = activeTTSRate(viewSettings, playsNarration(ttsController));
+        ttsController.setRate(rate);
+        // Readalong: the book's pitch and narration volume (playback profile).
+        void ttsController.setPitch(effectivePitch(viewSettings));
+        void ttsController.setBaseVolume(effectiveNarrationVolume(viewSettings));
+        applyRateScaledGaps(ttsController, rate);
+        // Narrating a selection is an ordinary session started at that point,
+        // so it must not be treated as a one-shot utterance that stops the
+        // session the moment the first clip ends. With no text here (a cover,
+        // a picture page) the empty utterance moves on to the next section.
+        // Applying a voice above reads as a pause, so playing is announced now.
+        setIsPlaying(true);
+        emitPlaybackState('playing');
+        ttsController.speak(ssml ?? '', oneTime && !narrateSelection, () => handleStop(bookKey));
         setTtsClientsInitialized(true);
         syncClientCapabilities();
         setTTSEnabled(bookKey, true);
       } catch (error) {
         // A start the user cancelled must not touch the session after it.
         if (startGenerationRef.current !== generation) return;
-        // The full player may already be open (it opens before init): close
-        // it with the mini player rather than leave dead controls up.
-        onRequestHidePanel?.();
-        setShowIndicator(false);
-        setIsPlaying(false);
         eventDispatcher.dispatch('toast', {
           message: _('TTS not available for this page'),
           type: 'error',
         });
         console.error(error);
+        // The session is already claimed and the players may be up: end it, or
+        // it keeps swipes locked and outlives the book as a silent session.
+        await handleStop(bookKey);
       }
     } finally {
       if (startGenerationRef.current === generation) isStartingTTSRef.current = false;
@@ -1303,12 +1306,10 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
 
     if (isPlaying) {
       setIsPlaying(false);
-      setIsPaused(true);
       emitPlaybackState('paused');
       await ttsController.pause();
-    } else if (isPaused) {
+    } else {
       setIsPlaying(true);
-      setIsPaused(false);
       emitPlaybackState('playing');
       // start for forward/backward/setvoice-paused
       // set rate don't pause the tts
@@ -1318,7 +1319,8 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         await ttsController.start();
       }
     }
-  }, [isPlaying, isPaused]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying]);
 
   const handleBackward = useCallback(async (byMark = false) => {
     const ttsController = ttsControllerRef.current;
@@ -1344,46 +1346,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     if (ttsController) setLoopState(ttsController.toggleLoopPoint());
   }, []);
 
-  const handlePause = useCallback(async () => {
-    const ttsController = ttsControllerRef.current;
-    if (ttsController) {
-      setIsPlaying(false);
-      setIsPaused(true);
-      emitPlaybackState('paused');
-      await ttsController.pause();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // The pauses between sentences and between paragraphs are derived from the
-  // playback rate, so every entry point that changes the rate has to re-derive
-  // them or they stay scaled for the previous one. They all funnel through
-  // handleSetRate, which makes this the single owner: scaling the gap here AND
-  // again at schedule time gave base/rate^1.6 (#5750).
-  const applyRateScaledGaps = useCallback(
-    (rate: number) => {
-      const sentenceGap = scaleGapForRate(DEFAULT_SENTENCE_GAP_SEC, rate);
-      const paragraphGap = scaleGapForRate(DEFAULT_PARAGRAPH_GAP_SEC, rate);
-      // Live: both are read at schedule time, so neither needs a restart.
-      ttsControllerRef.current?.setSentenceGap(sentenceGap);
-      ttsControllerRef.current?.setParagraphGap(paragraphGap);
-      const viewSettings = getViewSettings(bookKey);
-      if (viewSettings) {
-        viewSettings.ttsSentenceGap = sentenceGap;
-        viewSettings.ttsParagraphGap = paragraphGap;
-        setViewSettings(bookKey, viewSettings);
-      }
-      // Read the store fresh at call time: a `settings` captured at render goes
-      // stale if anything else persisted settings since this hook mounted.
-      const { settings, setSettings, saveSettings } = useSettingsStore.getState();
-      settings.globalViewSettings.ttsSentenceGap = sentenceGap;
-      settings.globalViewSettings.ttsParagraphGap = paragraphGap;
-      setSettings(settings);
-      saveSettings(envConfig, settings);
-    },
-    [bookKey, envConfig, getViewSettings, setViewSettings],
-  );
-
   // Rate/voice/timeout/bar controls
   // rate range: 0.5 - 3, 1.0 is normal speed.
   // Short throttle: live AVPlayer rate changes are cheap; the old 3s window
@@ -1392,13 +1354,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const handleSetRate = useCallback(
     throttle(async (rate: number) => {
-      // Before the controller check: the rate is persisted whether or not a
-      // session is running (the RSVP overlay can set it with Read Aloud
-      // stopped), so the pauses have to follow it either way or the next
-      // session starts with pauses scaled for the old rate.
-      applyRateScaledGaps(rate);
       const ttsController = ttsControllerRef.current;
       if (!ttsController) return;
+      applyRateScaledGaps(ttsController, rate);
       // Native MO / Edge AVPlayer can change rate without tearing down the
       // session. stop→start on continuous narration was racing the rate
       // invoke and often left playback at the old speed.
@@ -1427,6 +1385,12 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     throttle(async (voice: string, lang: string, resume?: boolean) => {
       const ttsController = ttsControllerRef.current;
       if (ttsController) {
+        // The narrator and the synthetic voices keep their own speeds.
+        const setActiveRate = async (controller: TTSController) => {
+          const rate = activeTTSRate(getViewSettings(bookKey), playsNarration(controller));
+          applyRateScaledGaps(controller, rate);
+          await controller.setRate(rate);
+        };
         if (ttsController.state === 'playing' || resume) {
           // In the browser on iOS the silent element is released while Web
           // Speech reads, and the start() below, after these awaits, may be
@@ -1435,17 +1399,15 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           // releases it again if the new voice is Web Speech.
           ttsController.unblockSilentAudio();
           await ttsController.stop();
-          await ttsController.setVoice(voice, lang);
-          await ttsController.setRate(
-            activeTTSRate(getViewSettings(bookKey), playsNarration(ttsController)),
-          );
+          // The choice is this book's (its listening profile), so the voice
+          // other books fall back on stays as it is.
+          await ttsController.setVoice(voice, lang, { remember: false });
+          await setActiveRate(ttsController);
           await ttsController.setPitch(effectivePitch(getViewSettings(bookKey)));
           await ttsController.start();
         } else {
-          await ttsController.setVoice(voice, lang);
-          await ttsController.setRate(
-            activeTTSRate(getViewSettings(bookKey), playsNarration(ttsController)),
-          );
+          await ttsController.setVoice(voice, lang, { remember: false });
+          await setActiveRate(ttsController);
         }
         syncClientCapabilities();
         // Audio is cached per voice: a running download of this book starts
@@ -1499,7 +1461,6 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
 
   return {
     isPlaying,
-    isPaused,
     ttsLang,
     ttsSectionIndex,
     ttsClientsInited,
@@ -1509,15 +1470,12 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     timeoutOption,
     timeoutTimestamp,
     chapterRemainingSec: ttsTime.chapterRemainingSec,
-    bookRemainingSec: ttsTime.bookRemainingSec,
-    finishAtTimestamp: ttsTime.finishAtTimestamp,
     handleTogglePlay,
     handleBackward,
     handleForward,
     handleToggleLoop,
     handleGetLyricLoopRange,
     loopState,
-    handlePause,
     handleSetRate,
     handleSetVoice,
     handleGetVoices,

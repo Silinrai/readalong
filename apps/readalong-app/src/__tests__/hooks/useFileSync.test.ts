@@ -318,7 +318,7 @@ describe('useFileSync review fixes', () => {
 
     // The second push cycle has been entered (proxy signal for the re-fired
     // effect having run), then flush any remaining microtasks.
-    await waitFor(() => expect(pushBookConfig).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pullBookConfig).toHaveBeenCalledTimes(3));
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
@@ -357,7 +357,7 @@ describe('useFileSync review fixes', () => {
     progressState.location = 'local-loc-2';
     rerender();
 
-    await waitFor(() => expect(pushBookConfig).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pullBookConfig).toHaveBeenCalledTimes(3));
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });

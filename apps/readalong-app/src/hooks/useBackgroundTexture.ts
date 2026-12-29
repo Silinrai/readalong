@@ -4,18 +4,17 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useThemeStore } from '@/store/themeStore';
 import { EnvConfigType } from '@/services/environment';
 import { ViewSettings } from '@/types/book';
+import { getPageTexture } from '@/styles/textures';
 
 export const useBackgroundTexture = () => {
   const applyBackgroundTexture = useCallback(
     (envConfig: EnvConfigType, viewSettings: ViewSettings) => {
-      // Readalong: a separate night texture, used while the page is dark.
-      const darkTextureId = viewSettings.backgroundTextureIdDark;
-      const useNightTexture =
-        useThemeStore.getState().isDarkMode && !!darkTextureId && darkTextureId !== 'same';
-      const textureId =
-        (useNightTexture ? darkTextureId : viewSettings.backgroundTextureId) || 'none';
+      const { id: textureId, isNight } = getPageTexture(
+        viewSettings,
+        useThemeStore.getState().isDarkMode,
+      );
       // Multiply all but vanishes on a dark page; soft-light keeps the grain.
-      if (useNightTexture) {
+      if (isNight) {
         document.documentElement.style.setProperty('--bg-texture-blend-mode', 'soft-light');
       } else {
         document.documentElement.style.removeProperty('--bg-texture-blend-mode');
@@ -44,7 +43,6 @@ export const useBackgroundTexture = () => {
             contentId: customTexture.contentId,
             bundleDir: customTexture.bundleDir,
             byteSize: customTexture.byteSize,
-            animated: customTexture.animated,
           });
         }
       }

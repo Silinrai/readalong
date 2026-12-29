@@ -62,8 +62,13 @@ export const applyViewSettingsPatch = async (
       globalViewSettings: { ...settings.globalViewSettings, ...patch },
     };
     setSettings(nextSettings);
-    for (const key of bookKeys) await applyTo(key);
-    await saveSettings(envConfig, nextSettings);
+    for (const key of bookKeys) {
+      // Another open book set to "This Book" keeps its own settings.
+      if (key !== bookKey && getViewSettings(key)?.isGlobal === false) continue;
+      await applyTo(key);
+    }
+    // Another setting may have been saved meanwhile.
+    await saveSettings(envConfig, useSettingsStore.getState().settings);
   } else {
     await applyTo(bookKey);
   }

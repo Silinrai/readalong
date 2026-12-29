@@ -137,12 +137,6 @@ describe('StatisticsDb', () => {
     expect((await stats.getBookByMd5('rb'))!.total_read_time).toBe(4);
   });
 
-  it('reads and writes sync cursors', async () => {
-    expect(await stats.getCursor('push')).toBe(0);
-    await stats.setCursor('push', 1234);
-    expect(await stats.getCursor('push')).toBe(1234);
-  });
-
   it('keeps one book row per md5 even when title/authors change (no duplicates)', async () => {
     const id1 = await stats.upsertBook({ bookMd5: 'm1', title: 'Old', authors: 'A' });
     const id2 = await stats.upsertBook({ bookMd5: 'm1', title: 'New', authors: 'B' });

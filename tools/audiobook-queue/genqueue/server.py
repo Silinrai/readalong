@@ -11,7 +11,7 @@ import logging
 import mimetypes
 import os
 import secrets
-import threading
+import sys
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -42,10 +42,14 @@ MAX_UPLOAD = 300 * 1024 * 1024
 # One audio file of a bought audiobook (a whole-book .m4b runs to ~1-2 GB).
 MAX_AUDIO_UPLOAD = 8 * 1024 * 1024 * 1024
 AUDIO_EXTS = {".m4b", ".m4a", ".mp3", ".aac", ".ogg", ".opus", ".flac", ".wav"}
-PRIVATE = {"epub_path", "cover_path", "out_dir", "output_epub", "fresh_chars", "fresh_seconds", "audio_path"}
+PRIVATE = {"epub_path", "cover_path", "out_dir", "output_epub", "fresh_chars", "fresh_seconds", "audio_path",
+           "chapters_published"}
 
 
 STALL_SECONDS = 120
+# A sync upload with nothing arriving for this long, between files too (the
+# phone may be copying a big one out of its storage), was abandoned.
+ABANDONED_SECONDS = 30 * 60
 STALLED = "The upload stopped: the phone sent nothing for 2 minutes. Keep Readalong open, or try again."
 
 
@@ -91,6 +95,7 @@ def job_view(job: Job, rate: float | None, position: int | None) -> dict:
     d = {k: v for k, v in job.to_dict().items() if k not in PRIVATE}
     d["has_cover"] = bool(job.cover_path)
     d["has_output"] = bool(job.output_epub) and Path(job.output_epub).exists()
+    d["audio_complete"] = intake.audio_complete(job)  # False: Retry can't work
     d["queue_position"] = position
     d["progress"] = job_progress(job, rate)
     return d
@@ -101,9 +106,19 @@ class Api:
 
     def __init__(self, store: JobStore, worker: Worker, data_dir: Path, backend=None):
         self.store, self.worker, self.data_dir, self.backend = store, worker, Path(data_dir), backend
-        self.upload_lock = threading.Lock()
+
+    def _fail_abandoned(self) -> None:
+        for job in self.store.all():
+            if (job.kind == "sync" and job.state == "uploading"
+                    and time.time() - job.updated_at > ABANDONED_SECONDS):
+                try:
+                    self.store.update(job.id, state="failed", stage_note="",
+                                      error="The upload stopped before the whole audiobook arrived. Try again.")
+                except StateError:
+                    pass  # started or cancelled this very moment
 
     def status(self) -> dict:
+        self._fail_abandoned()
         jobs = self.store.all(include_hidden=False)
         rate = self.store.get_value(RATE_KEY)
         waiting = [j for j in jobs if j.state in PENDING_LIKE]
@@ -152,7 +167,8 @@ class Api:
     def cancel_pending(self) -> int:
         n = 0
         for job in self.store.all(include_hidden=False):
-            if job.state in PENDING_LIKE and job.id != self.worker.current:
+            # Not the ones still arriving from the phone.
+            if job.state in {"waiting", "paused"} and job.id != self.worker.current:
                 self.store.update(job.id, state="cancelled", stage_note="")
                 n += 1
         return n
@@ -186,6 +202,16 @@ class Api:
             cur = [j.id for j in pending].index(job_id)
             idx = max(0, cur - 1) if to == "up" else min(len(ids), cur + 1)
         ids.insert(idx, job_id)
+        # Priority sorts before position, so the book takes on its new
+        # neighbours' where its own would pull it away again.
+        prio = {j.id: j.priority for j in pending}
+        mine = prio[job_id]
+        if idx + 1 < len(ids):
+            mine = max(mine, prio[ids[idx + 1]])
+        if idx > 0:
+            mine = min(mine, prio[ids[idx - 1]])
+        if mine != prio[job_id]:
+            self.store.update(job_id, priority=mine)
         self.reorder(ids)
 
     def upload(self, filename: str, profile: str, priority: int, first_chapter: int,
@@ -198,12 +224,7 @@ class Api:
         incoming.mkdir(parents=True, exist_ok=True)
         tmp = incoming / f"{job.id}.epub"
         try:
-            remaining = length
-            with open(tmp, "wb") as f:
-                while remaining:
-                    chunk = _read(read_body, min(remaining, 1 << 20))
-                    f.write(chunk)
-                    remaining -= len(chunk)
+            _receive(tmp, read_body, length)
             self.store.update(job.id, state="uploaded")
             result = intake.submit(self.store, self.data_dir, tmp, filename=filename, profile=profile,
                                    priority=priority, first_chapter=first_chapter, job=self.job(job.id))
@@ -228,7 +249,7 @@ class Api:
         if length <= 0 or length > MAX_UPLOAD:
             raise ValueError("Book missing or larger than 300 MB")
         job = self.store.create(checksum=f"upload:{secrets.token_hex(6)}", title=Path(filename).stem,
-                                filename=filename, kind="sync", state="uploading",
+                                filename=filename, kind="sync", state="uploading", audio_complete=False,
                                 stage_note="Receiving the book")
         home = self.data_dir / "sync" / job.id
         try:
@@ -236,16 +257,10 @@ class Api:
             epub = home / "book.epub"
             _receive(epub, read_body, length)
             meta = intake.read_metadata(epub)
-            cover_path = ""
-            if meta["cover"]:
-                data, media = meta["cover"]
-                ext = {"image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}.get(media, ".jpg")
-                cover = home / f"cover{ext}"
-                cover.write_bytes(data)
-                cover_path = str(cover)
             return self.store.update(
                 job.id, checksum=f"sync:{intake.sha256_file(epub)}", epub_path=str(epub),
-                audio_path=str(home / "audio"), cover_path=cover_path, author=meta["author"],
+                audio_path=str(home / "audio"), cover_path=intake.save_cover(meta["cover"], home, "cover"),
+                author=meta["author"],
                 title=meta["title"] or Path(filename).stem, stage_note="Receiving the audiobook")
         except Exception as e:
             self.store.update(job.id, state="failed", stage_note="", error=str(e)[:300])
@@ -287,7 +302,7 @@ class Api:
         folder = Path(job.audio_path)
         if not folder.is_dir() or not any(f.suffix.lower() in AUDIO_EXTS for f in folder.iterdir()):
             raise StateError("The audiobook hasn't arrived yet")
-        self.store.update(job.id, state="uploaded", stage_note="")
+        self.store.update(job.id, state="uploaded", stage_note="", audio_complete=True)
         job = self.store.update(job.id, state="waiting")
         self.worker.nudge()
         return job
@@ -517,7 +532,12 @@ def make_handler(api: Api, token: str):
     return Handler
 
 
+class QueueServer(ThreadingHTTPServer):
+    # On Windows this option lets a second service share the port with the first.
+    allow_reuse_address = sys.platform != "win32"
+
+
 def serve(api: Api, host: str, port: int) -> ThreadingHTTPServer:
-    httpd = ThreadingHTTPServer((host, port), make_handler(api, get_token(api.store)))
+    httpd = QueueServer((host, port), make_handler(api, get_token(api.store)))
     httpd.daemon_threads = True
     return httpd

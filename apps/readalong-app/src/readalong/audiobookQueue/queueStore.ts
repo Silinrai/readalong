@@ -36,13 +36,20 @@ export interface BookToSend {
 interface QueueState {
   status: QueueStatus | null;
   profiles: VoiceProfile[];
+  /** Why the PC's last answer didn't come; the next one that does clears it. */
   error: string;
+  /** Why the last button press failed; stays until the next one or dismissed. */
+  actionError: string;
+  dismissActionError: () => void;
+  profilesError: string;
   /** HTTP status of the last failed request (401: pairing code rejected). */
   errorStatus?: number;
   /** Finished audiobooks that couldn't be brought into the library, by job. */
   importErrors: Record<string, string>;
   setImportError: (jobId: string, message?: string) => void;
   dismissUpload: (key: string) => void;
+  /** Stop sending a Combine upload; its row goes away. */
+  cancelUpload: (key: string) => void;
   /** When the PC last answered (ms); the screen says how fresh the data is. */
   updatedAt: number;
   uploads: LocalUpload[];
@@ -58,9 +65,12 @@ interface QueueState {
     priority: number,
   ) => Promise<{ created: number; existing: number; failed: number }>;
   /** Send a book and its audiobook to the PC to be synced together. */
-  combine: (client: QueueClient, files: CombineFiles) => Promise<boolean>;
+  combine: (client: QueueClient, files: CombineFiles) => Promise<boolean | 'cancelled'>;
   reset: () => void;
 }
+
+/** Stops a Combine upload, by its row's key. */
+const cancels = new Map<string, AbortController>();
 
 const isStatus = (value: unknown): value is QueueStatus =>
   !!value && typeof value === 'object' && 'jobs' in value && 'summary' in value;
@@ -69,6 +79,8 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
   status: null,
   profiles: [],
   error: '',
+  actionError: '',
+  profilesError: '',
   errorStatus: undefined,
   importErrors: {},
   updatedAt: 0,
@@ -85,6 +97,10 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
 
   dismissUpload: (key) => set((s) => ({ uploads: s.uploads.filter((u) => u.key !== key) })),
 
+  cancelUpload: (key) => cancels.get(key)?.abort(),
+
+  dismissActionError: () => set({ actionError: '' }),
+
   refresh: async (client) => {
     try {
       const status = await client.status();
@@ -95,26 +111,23 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
   },
 
   loadProfiles: async (client) => {
-    set({ error: '' });
+    set({ profilesError: '' });
     try {
       set({ profiles: await client.profiles() });
     } catch (e) {
-      set({ error: (e as Error).message });
+      set({ profilesError: (e as Error).message });
     }
   },
 
   act: async (client, action) => {
-    set({ busy: true });
+    set({ busy: true, actionError: '' });
     try {
       const result = await action();
       if (isStatus(result)) {
         set({ status: result, error: '', errorStatus: undefined, updatedAt: Date.now() });
       } else await get().refresh(client);
     } catch (e) {
-      set({
-        error: e instanceof QueueError ? e.message : String(e),
-        errorStatus: e instanceof QueueError ? e.status : undefined,
-      });
+      set({ actionError: (e as Error)?.message || String(e) });
     } finally {
       set({ busy: false });
     }
@@ -159,6 +172,8 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
   combine: async (client, { epub, audio }) => {
     const key = `${Date.now()}-combine-${epub.name}`;
     const title = epub.name.replace(/\.epub$/i, '');
+    const cancel = new AbortController();
+    cancels.set(key, cancel);
     // Android: a notification with the same progress, which also keeps the
     // upload running when the app is put away.
     const notifier = createUploadNotifier();
@@ -194,10 +209,14 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
           patch({ progress: Math.min(1, (before + share) / total) });
         },
         (stage) => patch({ note: stage === 'copying' ? `${label} (preparing)` : label }),
+        cancel.signal,
       );
     let jobId: string | undefined;
     try {
       patch({ note: 'Sending the book' });
+      // Copying a big file and then waiting on a PC that is off takes minutes.
+      await client.status();
+      cancel.signal.throwIfAborted();
       const job = await client.createSync(epub.name, tracker(epub, 'Sending the book'));
       jobId = job.id;
       patch({ jobId, title: job.title || title });
@@ -208,9 +227,11 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
             ? `Sending the audiobook (${i + 1} of ${audio.length})`
             : 'Sending the audiobook';
         patch({ note: label });
+        cancel.signal.throwIfAborted();
         await client.sendSyncAudio(job.id, i, file.name, tracker(file, label));
         before += sized ? file.size! : 1;
       }
+      cancel.signal.throwIfAborted();
       const status = await client.startSync(job.id);
       set((s) => ({
         uploads: s.uploads.filter((u) => u.key !== key),
@@ -220,12 +241,14 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
       }));
       return true;
     } catch (e) {
-      patch({ state: 'failed', error: (e as Error).message || String(e) });
+      if (cancel.signal.aborted) get().dismissUpload(key);
+      else patch({ state: 'failed', error: (e as Error).message || String(e) });
       // Don't leave a half-sent job waiting on the PC.
       if (jobId) await client.cancel(jobId).catch(() => {});
       await get().refresh(client);
-      return false;
+      return cancel.signal.aborted ? 'cancelled' : false;
     } finally {
+      cancels.delete(key);
       await notifier.hide();
     }
   },
@@ -235,6 +258,8 @@ export const useAudiobookQueueStore = create<QueueState>((set, get) => ({
       status: null,
       profiles: [],
       error: '',
+      actionError: '',
+      profilesError: '',
       errorStatus: undefined,
       importErrors: {},
       updatedAt: 0,
@@ -247,6 +272,15 @@ export { jobsToImport } from './importMilestones';
 /** A job whose book never finished uploading to the PC: there is no file
  *  there to voice again, so it can only be sent again from the library. */
 export const isUploadCutOff = (job: QueueJob): boolean => job.checksum.startsWith('upload:');
+
+/** A failed or cancelled job the PC has everything it needs to run again. A
+ *  Combine job with part of its audiobook missing would "complete" with only
+ *  that part. An older PC doesn't say whether all of it arrived; there, only a
+ *  job that ran before surely had it. */
+export const canRetryJob = (job: QueueJob): boolean =>
+  (job.state === 'failed' || job.state === 'cancelled') &&
+  !isUploadCutOff(job) &&
+  (job.kind !== 'sync' || (job.audio_complete ?? job.attempts > 0));
 
 /** Finished jobs that can leave the list without losing anything: all but a
  *  completed audiobook the phone hasn't brought into the library yet. */

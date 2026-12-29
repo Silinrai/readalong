@@ -308,10 +308,6 @@ export class RSVPController extends EventTarget {
     localStorage.setItem(`${STORAGE_KEY_PREFIX}${this.bookId}`, wpm.toString());
   }
 
-  getSplitHyphens(): boolean {
-    return this.state.splitHyphens;
-  }
-
   setSplitHyphens(value: boolean): void {
     this.state.splitHyphens = value;
     try {
@@ -1444,12 +1440,5 @@ export class RSVPController extends EventTarget {
 
   private emitCountdownChange(): void {
     this.dispatchEvent(new CustomEvent('rsvp-countdown-change', { detail: this.countdown }));
-  }
-
-  shutdown(): void {
-    this.stop();
-    this.clearPositionFromStorage();
-    this.currentCfi = null;
-    this.cachedWords = null;
   }
 }

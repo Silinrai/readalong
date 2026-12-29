@@ -25,8 +25,6 @@ import { handleReadalongTap } from '@/readalong/tapZoneActions';
 import { toggleBarsFromTap } from '@/readalong/bottombar/toggleBars';
 import { markUserPageTurn } from '@/readalong/narration/turnIntent';
 
-export type ScrollSource = 'touch' | 'mouse';
-
 type PaginationSide = 'left' | 'right' | 'up' | 'down';
 type PaginationMode = 'pan' | 'page' | 'section';
 
@@ -258,6 +256,97 @@ export const usePagination = (
       });
     };
 
+    // A tap on the page, or beside it. `x` is in the coordinates of `startX`, the
+    // left edge of the reader's area (screen coordinates for a tap in the page).
+    const handleTap = (tap: {
+      x: number;
+      startX: number;
+      rect: DOMRect;
+      windowX: number;
+      windowY: number;
+      media?: object;
+      canOpenMedia?: boolean;
+    }) => {
+      const { x, rect, windowX, windowY, media } = tap;
+      const viewSettings = getViewSettings(bookKey)!;
+      // Selection, popups and handwriting take the tap first (#6958).
+      if (eventDispatcher.dispatchSync('iframe-single-click', { bookKey, windowX, windowY })) {
+        return;
+      }
+      const turn = (side: PaginationSide) => {
+        if (viewSettings.readingRulerEnabled && dispatchReadingRulerMove(side)) return;
+        viewPagination(viewRef.current, viewSettings, side);
+      };
+      // Readalong: narration taps and custom tap zones (src/readalong).
+      if (
+        handleReadalongTap({
+          bookKey,
+          viewSettings,
+          windowX,
+          windowY,
+          rect,
+          columns: bookData.isFixedLayout ? 1 : (viewRef.current?.renderer.columnCount ?? 1),
+          media: !!media,
+          turn,
+        })
+      ) {
+        return;
+      }
+
+      // A page-filling image or table in a two-page spread fills only its
+      // column, so the zones are measured on that column; the spread's
+      // own center falls on the gutter (#6745).
+      const columnCount =
+        media && !bookData.isFixedLayout && !viewSettings.vertical
+          ? (viewRef.current?.renderer.columnCount ?? 1)
+          : 1;
+      const zoneWidth = rect.width / columnCount;
+      const column = Math.floor((x - tap.startX) / zoneWidth);
+      const zoneStartX = tap.startX + Math.max(0, Math.min(column, columnCount - 1)) * zoneWidth;
+      const zoneCenterX = zoneStartX + zoneWidth / 2;
+      // Readalong: while narration plays a missed menu tap turns the
+      // page and moves the voice, so the middle is wider then: half
+      // the page instead of a quarter (readalong/narration tips match).
+      const narrating = !!getViewState(bookKey)?.ttsEnabled;
+      const centerStartX = zoneStartX + zoneWidth * (narrating ? 0.25 : 0.375);
+      const centerEndX = zoneStartX + zoneWidth * (narrating ? 0.75 : 0.625);
+      if (viewSettings.disableClick! || (x >= centerStartX && x <= centerEndX)) {
+        // A page-filling image/table leaves nowhere else to tap for
+        // its viewer, so the center opens it (#6424).
+        // A fixed-layout page that runs past the viewport hides its
+        // title, the other way to the toolbar, so the center keeps the
+        // toolbar (#6866).
+        const titleHidden =
+          bookData.isFixedLayout &&
+          !viewSettings.vertical &&
+          !!viewRef.current &&
+          isPageOverflowing(viewRef.current.renderer);
+        if (media && tap.canOpenMedia && !titleHidden) {
+          window.postMessage({ type: 'iframe-open-media', bookKey, ...media }, '*');
+          return;
+        }
+        // toggle visibility of the header bar and the footer bar
+        // Readalong: one tap closes an open panel too, and a tap
+        // delivered twice (Android) does not hide then re-show.
+        toggleBarsFromTap(bookKey);
+        return;
+      }
+
+      if (useReaderStore.getState().hoveredBookKey) {
+        setHoveredBookKey(null);
+        return;
+      }
+
+      const rightSide = x >= zoneCenterX;
+      turn(
+        viewSettings.fullscreenClickArea
+          ? 'down'
+          : rightSide !== !!viewSettings.swapClickArea
+            ? 'right'
+            : 'left',
+      );
+    };
+
     if (msg instanceof MessageEvent) {
       if (msg.data && msg.data.bookKey === bookKey) {
         const viewSettings = getViewSettings(bookKey)!;
@@ -281,100 +370,16 @@ export const usePagination = (
             } else {
               windowStartX = window.screenX;
             }
-            // A page-filling image or table in a two-page spread fills only its
-            // column, so the zones are measured on that column; the spread's
-            // own center falls on the gutter (#6745).
-            const columnCount =
-              msg.data.media && !bookData.isFixedLayout && !viewSettings.vertical
-                ? (viewRef.current?.renderer.columnCount ?? 1)
-                : 1;
-            const zoneWidth = viewRect.width / columnCount;
-            const viewStartX = windowStartX + viewRect.left;
-            const column = Math.floor((screenX - viewStartX) / zoneWidth);
-            const zoneStartX =
-              viewStartX + Math.max(0, Math.min(column, columnCount - 1)) * zoneWidth;
-            const zoneCenterX = zoneStartX + zoneWidth / 2;
-            const consumed = eventDispatcher.dispatchSync('iframe-single-click', {
-              bookKey,
+            handleTap({
+              x: screenX,
+              startX: windowStartX + viewRect.left,
+              rect: viewRect,
               windowX: msg.data.windowX,
               windowY: msg.data.windowY,
+              media: msg.data.media,
+              // Only media from the reader's own handlers, which post from this window.
+              canOpenMedia: msg.source === window,
             });
-            // Readalong: narration taps and custom tap zones (src/readalong).
-            if (
-              !consumed &&
-              handleReadalongTap({
-                bookKey,
-                viewSettings,
-                windowX: msg.data.windowX,
-                windowY: msg.data.windowY,
-                rect: viewRect,
-                columns: bookData.isFixedLayout ? 1 : (viewRef.current?.renderer.columnCount ?? 1),
-                media: !!msg.data.media,
-                turn: (side) => viewPagination(viewRef.current, viewSettings, side),
-              })
-            ) {
-              return;
-            }
-            if (!consumed) {
-              // Readalong: while narration plays a missed menu tap turns the
-              // page and moves the voice, so the middle is wider then: half
-              // the page instead of a quarter (readalong/narration tips match).
-              const narrating = !!getViewState(bookKey)?.ttsEnabled;
-              const centerStartX = zoneStartX + zoneWidth * (narrating ? 0.25 : 0.375);
-              const centerEndX = zoneStartX + zoneWidth * (narrating ? 0.75 : 0.625);
-              if (
-                viewSettings.disableClick! ||
-                (screenX >= centerStartX && screenX <= centerEndX)
-              ) {
-                // A page-filling image/table leaves nowhere else to tap for
-                // its viewer, so the center opens it (#6424). Only media
-                // from the reader's own handlers, which post from this window.
-                // A fixed-layout page that runs past the viewport hides its
-                // title, the other way to the toolbar, so the center keeps the
-                // toolbar (#6866).
-                const titleHidden =
-                  bookData.isFixedLayout &&
-                  !viewSettings.vertical &&
-                  !!viewRef.current &&
-                  isPageOverflowing(viewRef.current.renderer);
-                if (msg.data.media && msg.source === window && !titleHidden) {
-                  window.postMessage(
-                    { type: 'iframe-open-media', bookKey, ...msg.data.media },
-                    '*',
-                  );
-                  return;
-                }
-                // toggle visibility of the header bar and the footer bar
-                // Readalong: one tap closes an open panel too, and a tap
-                // delivered twice (Android) does not hide then re-show.
-                toggleBarsFromTap(bookKey);
-                return;
-              }
-
-              if (hoveredBookKey) {
-                setHoveredBookKey(null);
-                return;
-              }
-
-              const side: PaginationSide =
-                screenX >= zoneCenterX
-                  ? viewSettings.fullscreenClickArea
-                    ? 'down'
-                    : viewSettings.swapClickArea
-                      ? 'left'
-                      : 'right'
-                  : viewSettings.fullscreenClickArea
-                    ? 'down'
-                    : viewSettings.swapClickArea
-                      ? 'right'
-                      : 'left';
-
-              if (viewSettings.readingRulerEnabled && dispatchReadingRulerMove(side)) {
-                return;
-              }
-
-              viewPagination(viewRef.current, viewSettings, side);
-            }
           }
         } else if (msg.data.type === 'iframe-wheel' && !viewSettings.scrolled) {
           // The wheel event is handled by the iframe itself in scrolled mode.
@@ -452,30 +457,18 @@ export const usePagination = (
       }
     } else {
       if (msg.type === 'click') {
-        const { clientX } = msg;
-        // A click beside the page lands here, outside the page iframes. Like a
-        // click on the page, it dismisses the selection toolbar first instead
-        // of turning the page under it (#6958).
-        if (
-          eventDispatcher.dispatchSync('iframe-single-click', {
-            bookKey,
-            windowX: clientX,
-            windowY: msg.clientY,
-          })
-        ) {
-          return;
-        }
-        const width = window.innerWidth;
-        const leftThreshold = width * 0.5;
-        const rightThreshold = width * 0.5;
-        const viewSettings = getViewSettings(bookKey);
-        if (!viewSettings?.disableClick) {
-          if (clientX < leftThreshold) {
-            viewPagination(viewRef.current, viewSettings, 'left');
-          } else if (clientX > rightThreshold) {
-            viewPagination(viewRef.current, viewSettings, 'right');
-          }
-        }
+        // A click beside the page lands here, outside the page iframes, and
+        // follows the same rules as a click on the page.
+        const rect = containerRef.current?.getBoundingClientRect();
+        if (!rect || !getViewSettings(bookKey)) return;
+        const { clientX, clientY } = msg;
+        handleTap({
+          x: clientX,
+          startX: rect.left,
+          rect,
+          windowX: clientX,
+          windowY: clientY,
+        });
       }
     }
   };

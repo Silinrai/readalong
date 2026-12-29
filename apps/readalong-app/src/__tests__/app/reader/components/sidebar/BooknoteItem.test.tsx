@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import BooknoteItem from '@/app/reader/components/sidebar/BooknoteItem';
 import { BooknoteTimeProvider } from '@/app/reader/components/sidebar/BooknoteTime';
+import { useNotebookStore } from '@/store/notebookStore';
 import { BookNote } from '@/types/book';
 import { eventDispatcher } from '@/utils/event';
 import { NOTE_PREFIX } from '@/types/view';
@@ -18,9 +19,6 @@ const mocks = vi.hoisted(() => {
   return {
     state,
     appService: { isMobile: false, isIOSApp: false },
-    setNotebookVisible: vi.fn(),
-    setNotebookActiveTab: vi.fn(),
-    setNotebookEditAnnotation: vi.fn(),
     toast: vi.fn(),
     addAnnotation: vi.fn(),
     saveConfig: vi.fn(),
@@ -33,14 +31,6 @@ const mocks = vi.hoisted(() => {
     }),
   };
 });
-
-vi.mock('@/store/notebookStore', () => ({
-  useNotebookStore: () => ({
-    setNotebookVisible: mocks.setNotebookVisible,
-    setNotebookActiveTab: mocks.setNotebookActiveTab,
-    setNotebookEditAnnotation: mocks.setNotebookEditAnnotation,
-  }),
-}));
 
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: mocks.appService }),
@@ -173,7 +163,7 @@ describe('BooknoteItem', () => {
   it('never opens the notebook when a noted item is clicked', () => {
     renderItem(makeItem({ note: 'my note' }));
     fireEvent.click(screen.getByText('highlighted words'));
-    expect(mocks.setNotebookVisible).not.toHaveBeenCalled();
+    expect(useNotebookStore.getState().isNotebookVisible).toBe(false);
   });
 
   it('shows Add Note on a bare highlight and saves a new note inline', async () => {
@@ -253,13 +243,12 @@ describe('BooknoteItem', () => {
     expect(mocks.saveConfig).not.toHaveBeenCalled();
   });
 
-  it('routes Edit to the notebook editor without inlineNoteEditing', () => {
+  it('edits an existing note in place without inlineNoteEditing', () => {
     const item = makeItem({ note: 'my note' });
     renderItem(item);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    expect(mocks.setNotebookEditAnnotation).toHaveBeenCalledWith(item);
-    expect(mocks.setNotebookVisible).toHaveBeenCalledWith(true);
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('my note');
   });
 
   it('hides the edit affordance for bare highlights without inlineNoteEditing', () => {

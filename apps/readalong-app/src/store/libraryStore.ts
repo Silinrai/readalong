@@ -8,8 +8,6 @@ import { isMainAppWindow } from '@/utils/window';
 interface LibraryState {
   library: Book[]; // might contain deleted books
   libraryLoaded: boolean;
-  isSyncing: boolean;
-  syncProgress: number;
   checkOpenWithBooks: boolean;
   checkLastOpenBooks: boolean;
   checkPendingLaunchLink: boolean;
@@ -19,8 +17,6 @@ interface LibraryState {
   hashIndex: Map<string, number>; // hash -> array index for O(1) lookup
   visibleLibrary: Book[];
   coverThumbnails: Map<string, { coverHash: string | null; url: string }>;
-  setIsSyncing: (syncing: boolean) => void;
-  setSyncProgress: (progress: number) => void;
   setSelectedBooks: (ids: string[]) => void;
   getSelectedBooks: () => string[];
   toggleSelectedBook: (id: string) => void;
@@ -48,7 +44,6 @@ interface LibraryState {
   ) => Promise<void>;
   setCurrentBookshelf: (bookshelf: Book[]) => void;
   refreshGroups: () => void;
-  rebuildHashIndex: () => void;
   addGroup: (name: string) => BookGroupType;
   getGroups: () => BookGroupType[];
   getGroupId: (path: string) => string | undefined;
@@ -68,8 +63,6 @@ function buildHashIndex(books: Book[]): Map<string, number> {
 export const useLibraryStore = create<LibraryState>((set, get) => ({
   library: [],
   libraryLoaded: false,
-  isSyncing: false,
-  syncProgress: 0,
   currentBookshelf: [],
   selectedBooks: new Set(),
   groups: {},
@@ -83,8 +76,6 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   // Only the launch window reads a cold-start link, so only it holds the gate.
   checkPendingLaunchLink: isTauriAppPlatform() && isMainAppWindow(),
 
-  setIsSyncing: (syncing: boolean) => set({ isSyncing: syncing }),
-  setSyncProgress: (progress: number) => set({ syncProgress: progress }),
   getVisibleLibrary: () => get().visibleLibrary,
   getBookByHash: (hash: string) => {
     const { library, hashIndex } = get();
@@ -152,10 +143,6 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       library: newLibrary,
       visibleLibrary: newLibrary.filter((b) => !b.deletedAt),
     });
-  },
-
-  rebuildHashIndex: () => {
-    set({ hashIndex: buildHashIndex(get().library) });
   },
 
   updateBook: async (envConfig: EnvConfigType, book: Book) => {

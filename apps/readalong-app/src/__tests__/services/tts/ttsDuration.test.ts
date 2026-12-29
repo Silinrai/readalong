@@ -25,7 +25,7 @@ describe('hydrateProvisionalDurations', () => {
     ]);
     const timeline = new SectionTimeline(sentences, 'en', voice);
     // Nothing measured yet: a downloaded-but-unplayed chapter starts here.
-    expect(timeline.getMeasuredFraction()).toBe(0);
+    expect(timeline.getBufferedFraction(0)).toBe(0);
     const applied = hydrateProvisionalDurations(
       voice,
       sentences,
@@ -37,7 +37,7 @@ describe('hydrateProvisionalDurations', () => {
     );
     expect(applied).toBe(3);
     timeline.refresh();
-    expect(timeline.getMeasuredFraction()).toBe(1);
+    expect(timeline.getBufferedFraction(0)).toBe(1);
     expect(timeline.getDuration()).toBeCloseTo(7.0, 5);
   });
 

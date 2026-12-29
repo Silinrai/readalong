@@ -463,14 +463,4 @@ describe('themeStore', () => {
       expect(localStorage.getItem('systemIsDarkMode')).toBe('false');
     });
   });
-
-  describe('getIsDarkMode', () => {
-    test('returns the current isDarkMode value', () => {
-      useThemeStore.setState({ isDarkMode: true });
-      expect(useThemeStore.getState().getIsDarkMode()).toBe(true);
-
-      useThemeStore.setState({ isDarkMode: false });
-      expect(useThemeStore.getState().getIsDarkMode()).toBe(false);
-    });
-  });
 });

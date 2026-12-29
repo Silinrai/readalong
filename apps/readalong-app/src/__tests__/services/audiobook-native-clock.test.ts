@@ -84,7 +84,8 @@ describe('NativeAudiobookClock', () => {
     );
 
     clock.pause();
-    expect(controlCalls.some((c) => c['action'] === 'pause')).toBe(true);
+    // Only its own session: the one native player may be on newer audio.
+    expect(controlCalls).toContainEqual({ action: 'pause', session: 5 });
     expect(clock.paused).toBe(true);
   });
 
@@ -232,7 +233,7 @@ describe('NativeAudiobookClock', () => {
       expect(callsBeforeDestroy).toBeGreaterThan(0);
 
       clock.destroy();
-      expect(controlCalls.some((c) => c['action'] === 'abort')).toBe(true);
+      expect(controlCalls).toContainEqual({ action: 'abort', session: 5 });
       await vi.waitFor(() => expect(unregister).toHaveBeenCalledOnce());
 
       await vi.advanceTimersByTimeAsync(2_000);

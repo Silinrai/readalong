@@ -66,7 +66,6 @@ class ReadingWidgetConfigureActivity : Activity() {
             checkbox("showPagesRemaining", R.string.widget_show_pages_remaining, current.showPagesRemaining)
         val showPageCount = checkbox("showPageCount", R.string.widget_show_page_count, current.showPageCount)
         val referencePages = checkbox("referencePages", R.string.widget_reference_pages, current.referencePages)
-        val showTtsBar = checkbox("showTtsBar", R.string.widget_show_tts_bar, current.showTtsBar)
 
         dialog = MaterialAlertDialogBuilder(dialogContext)
             .setTitle(label("title", R.string.reading_widget_label))
@@ -81,7 +80,6 @@ class ReadingWidgetConfigureActivity : Activity() {
                         showPageCount = showPageCount.isChecked,
                         showPagesRemaining = showPagesRemaining.isChecked,
                         showHeader = showHeader.isChecked,
-                        showTtsBar = showTtsBar.isChecked,
                         referencePages = referencePages.isChecked,
                         showPercent = showPercent.isChecked,
                         fontSize = fontSize[0],

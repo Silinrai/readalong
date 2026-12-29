@@ -35,9 +35,12 @@ html[data-theme$='-dark'] .library-page[data-library-look='cozy'] {
     400px 400px;
 }
 
+/* A group tile holds a .library-grid-item of its own (the grid of small
+   covers), so the rules for a book's tile name .book-item as well. */
+
 /* Serif titles, warm ink. */
-.library-page[data-library-look='shelf'] .library-grid-item h4,
-.library-page[data-library-look='cozy'] .library-grid-item h4 {
+.library-page[data-library-look='shelf'] :is(.library-grid-item, .group-grid-item) h4,
+.library-page[data-library-look='cozy'] :is(.library-grid-item, .group-grid-item) h4 {
   font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
   font-weight: 600;
   color: var(--ra-ink);
@@ -126,7 +129,31 @@ html[data-theme$='-dark'] .library-page[data-library-look='shelf'] {
   );
   pointer-events: none;
 }
-.library-page[data-library-look='shelf'] .library-grid-item > :not(.bookitem-main) {
+.library-page[data-library-look='shelf'] .book-item.library-grid-item > :not(.bookitem-main) {
+  display: none;
+}
+/* A group's name lies on its tile like a brass label: under it, the name would
+   make the row taller than a row of books and lift the tile off the plank. */
+.library-page[data-library-look='shelf'] .group-grid-item {
+  position: relative;
+}
+.library-page[data-library-look='shelf'] .group-item-label {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: auto;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--ra-plank-edge);
+  text-align: center;
+  pointer-events: none;
+}
+.library-page[data-library-look='shelf'] .group-item-label h4 {
+  min-height: 0;
+  color: var(--ra-brass);
+}
+.library-page[data-library-look='shelf'] .group-item-label .placeholder {
   display: none;
 }
 .library-page[data-library-look='shelf'] .library-grid-item .bookitem-main {
@@ -142,7 +169,7 @@ html[data-theme$='-dark'] .library-page[data-library-look='shelf'] {
 .library-page[data-library-look='cozy'] .bookshelf-items[data-shelf-layout='grid'] {
   row-gap: 14px;
 }
-.library-page[data-library-look='cozy'] .library-grid-item {
+.library-page[data-library-look='cozy'] :is(.book-item.library-grid-item, .group-grid-item) {
   padding: 8px 8px 6px;
   border-radius: 14px;
   background: var(--ra-card);

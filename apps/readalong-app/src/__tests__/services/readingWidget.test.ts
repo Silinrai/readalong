@@ -227,34 +227,6 @@ describe('refreshReadingWidget', () => {
     expect(req.stats[1]).toContain('and 9 pages left');
   });
 
-  it('includes tts only when the playing book matches the selected book', async () => {
-    const { updateReadingWidget, getReadingWidgetInstances } = await bridge();
-    mocks.library = [mk({ hash: 'a', readingStatus: 'reading', progress: [1, 10], updatedAt: 1 })];
-
-    vi.mocked(getReadingWidgetInstances).mockResolvedValueOnce({
-      instances: [instance(1)],
-    });
-    await refreshReadingWidget(androidAppService, _, {
-      active: true,
-      playing: true,
-      bookHash: 'other',
-    });
-    expect(vi.mocked(updateReadingWidget).mock.lastCall![0].tts).toBeUndefined();
-
-    vi.mocked(getReadingWidgetInstances).mockResolvedValueOnce({
-      instances: [instance(1)],
-    });
-    await refreshReadingWidget(androidAppService, _, {
-      active: true,
-      playing: true,
-      bookHash: 'a',
-    });
-    expect(vi.mocked(updateReadingWidget).mock.lastCall![0].tts).toEqual({
-      active: true,
-      playing: true,
-    });
-  });
-
   it('skips a redundant push when the snapshot is unchanged, and republishes when it changes', async () => {
     const { updateReadingWidget, getReadingWidgetInstances } = await bridge();
     mocks.library = [mk({ hash: 'a', readingStatus: 'reading', progress: [1, 10], updatedAt: 1 })];

@@ -10,11 +10,13 @@ import posixpath
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from urllib.parse import unquote
 from xml.sax.saxutils import quoteattr
 
 from lxml import etree
 
 from epub_extract import OPF_NS, Epub, ManifestItem
+from sentence_wrap import local
 
 ACTIVE_CLASS = "-epub-media-overlay-active"
 ACTIVE_CSS = f".{ACTIVE_CLASS} {{ background-color: rgba(255, 213, 79, 0.45); border-radius: 0.15em; }}\n"
@@ -66,12 +68,38 @@ def _rel(target_zip_path: str, from_dir: str) -> str:
     return posixpath.relpath(target_zip_path, from_dir or ".")
 
 
+def _strip_old_narration(book: Epub, manifest, metadata) -> set[str]:
+    """Take a narration the book already has out of the package, or the new
+    one's files and ids clash with it. Returns the zip paths to leave out."""
+    def path(href, base=book.opf_dir):
+        return posixpath.normpath(posixpath.join(base, unquote(href)))
+
+    items = [it for it in manifest if isinstance(it.tag, str)]
+    smils = {path(it.get("href")) for it in items if it.get("media-type") == "application/smil+xml"}
+    if not smils:
+        return set()
+    gone = smils | {posixpath.join(book.opf_dir, "css", "media-overlay.css")}
+    for smil in smils & set(book.zip.namelist()):
+        for el in etree.fromstring(book.zip.read(smil)).iter():
+            if local(el.tag) == "audio" and el.get("src"):
+                gone.add(path(el.get("src"), posixpath.dirname(smil)))
+    for it in items:
+        it.attrib.pop("media-overlay", None)
+        if it.get("href") and path(it.get("href")) in gone:
+            manifest.remove(it)
+    for m in list(metadata):
+        if isinstance(m.tag, str) and (m.get("property") or "").startswith("media:"):
+            metadata.remove(m)
+    return gone
+
+
 def write_narrated_epub(book: Epub, narrations: list[Narration], out_path: str) -> None:
     opf = etree.fromstring(etree.tostring(book.opf))  # private copy
     manifest = opf.find(f"{{{OPF_NS}}}manifest")
     metadata = opf.find(f"{{{OPF_NS}}}metadata")
     replaced: dict[str, bytes] = {}
     added: dict[str, bytes] = {}
+    dropped = _strip_old_narration(book, manifest, metadata)
     ids = {it.get("id") for it in manifest}
 
     def add_item(item_id, zip_path, media_type):
@@ -99,7 +127,10 @@ def write_narrated_epub(book: Epub, narrations: list[Narration], out_path: str) 
         for d in n.docs:
             if not d.clips:
                 continue
-            stem = posixpath.splitext(posixpath.basename(d.item.path))[0]
+            name = stem = posixpath.splitext(posixpath.basename(d.item.path))[0]
+            k = 2
+            while f"mo-{stem}" in ids:  # part1/c1.xhtml and part2/c1.xhtml
+                stem, k = f"{name}-{k}", k + 1
             smil_path = posixpath.join(book.opf_dir, "smil", f"{stem}.smil")
             smil_id = f"mo-{stem}"
             smil_dir = posixpath.dirname(smil_path)
@@ -123,7 +154,7 @@ def write_narrated_epub(book: Epub, narrations: list[Narration], out_path: str) 
     with zipfile.ZipFile(out_path, "w") as out:
         out.writestr(zipfile.ZipInfo("mimetype"), b"application/epub+zip", compress_type=zipfile.ZIP_STORED)
         for info in book.zip.infolist():
-            if info.filename == "mimetype" or info.filename in added:
+            if info.filename == "mimetype" or info.filename in added or info.filename in dropped:
                 continue
             data = replaced.get(info.filename, None)
             if data is None:
@@ -136,7 +167,7 @@ def write_narrated_epub(book: Epub, narrations: list[Narration], out_path: str) 
 
 def _link_css(xhtml: bytes, href: str) -> bytes:
     root = etree.fromstring(xhtml)
-    head = next((e for e in root if etree.QName(e).localname == "head"), None)
+    head = next((e for e in root if local(e.tag) == "head"), None)
     if head is not None:
         ns = etree.QName(head).namespace
         etree.SubElement(head, f"{{{ns}}}link" if ns else "link",

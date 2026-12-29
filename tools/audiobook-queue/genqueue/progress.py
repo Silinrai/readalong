@@ -22,7 +22,8 @@ def job_rate(job: Job, fallback: float | None) -> float | None:
     """This book's own measured speed once it has enough of it, else the PC's."""
     if job.fresh_seconds >= 60 and job.fresh_chars > 0:
         return job.fresh_chars / job.fresh_seconds
-    return fallback
+    # A sync counts thousandths, not characters: the voicing speed says nothing.
+    return None if job.kind == "sync" else fallback
 
 
 def job_progress(job: Job, rate: float | None) -> dict:

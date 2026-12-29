@@ -3,6 +3,7 @@ import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
+import { useSaveOnChange } from '@/hooks/useSaveOnChange';
 import { useTranslation } from '@/hooks/useTranslation';
 import { saveViewSettings } from '@/helpers/settings';
 import { getLocale } from '@/utils/misc';
@@ -84,6 +85,11 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
         React.SetStateAction<string>
       >,
       ttsSkipInlineAnnotations: setTtsSkipInlineAnnotations,
+      ttsHighlightOptions: (options) => {
+        setTtsHighlightStyle(options.style);
+        setTtsHighlightColor(options.color);
+        void saveViewSettings(envConfig, bookKey, 'ttsHighlightOptions', { ...options });
+      },
     });
   };
 
@@ -92,20 +98,15 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (ttsMediaMetadata === viewSettings.ttsMediaMetadata) return;
+  useSaveOnChange(ttsMediaMetadata, () => {
     saveViewSettings(envConfig, bookKey, 'ttsMediaMetadata', ttsMediaMetadata, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ttsMediaMetadata]);
+  });
 
-  useEffect(() => {
-    if (ttsPlayerStyle === viewSettings.ttsPlayerStyle) return;
+  useSaveOnChange(ttsPlayerStyle, () => {
     saveViewSettings(envConfig, bookKey, 'ttsPlayerStyle', ttsPlayerStyle, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ttsPlayerStyle]);
+  });
 
-  useEffect(() => {
-    if (ttsHighlightGranularity === viewSettings.ttsHighlightGranularity) return;
+  useSaveOnChange(ttsHighlightGranularity, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -114,11 +115,9 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ttsHighlightGranularity]);
+  });
 
-  useEffect(() => {
-    if (ttsSkipInlineAnnotations === viewSettings.ttsSkipInlineAnnotations) return;
+  useSaveOnChange(ttsSkipInlineAnnotations, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -127,8 +126,7 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ttsSkipInlineAnnotations]);
+  });
 
   // Every engine's voices, for the Voices page and to name the default here.
   useEffect(() => {

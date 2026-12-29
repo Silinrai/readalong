@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import * as CFI from 'foliate-js/epubcfi.js';
-import { isMalformedLocationCfi } from '@/utils/cfi';
 
 const XHTML = (str: string) => new DOMParser().parseFromString(str, 'application/xhtml+xml');
 
@@ -835,10 +834,6 @@ describe('epubcfi cfi-inert element filtering', () => {
       range.setStart(doc.querySelector('p')!.firstChild!, 0);
       range.setEnd(doc.getElementById('last')!.firstChild!, 58);
       expect(CFI.fromRange(range)).not.toContain(',,');
-    });
-
-    it('isMalformedLocationCfi flags the already-synced empty-start CFI so it is discarded', () => {
-      expect(isMalformedLocationCfi('epubcfi(/6/24!/4,,/20/1:58)')).toBe(true);
     });
   });
 });

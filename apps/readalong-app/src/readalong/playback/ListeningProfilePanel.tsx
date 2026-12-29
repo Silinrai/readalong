@@ -15,6 +15,7 @@ import {
   PITCH_MAX,
   PITCH_MIN,
   PITCH_STEP,
+  DEFAULT_KEYS,
   PROFILE_KEYS,
   VOLUME_MAX,
   VOLUME_MIN,
@@ -30,6 +31,10 @@ interface Props {
   isNarrating: boolean;
   /** Whether the current synthetic voice's engine takes a pitch. */
   pitchSupported: boolean;
+  /** Save this book's voice as the default one of its language. */
+  onMakeVoiceDefault: () => void;
+  /** The book's settings are the defaults again: read with them now. */
+  onDefaultsApplied: () => void;
 }
 
 const ListeningProfilePanel: React.FC<Props> = ({
@@ -38,6 +43,8 @@ const ListeningProfilePanel: React.FC<Props> = ({
   onSelectRate,
   isNarrating,
   pitchSupported,
+  onMakeVoiceDefault,
+  onDefaultsApplied,
 }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -56,11 +63,12 @@ const ListeningProfilePanel: React.FC<Props> = ({
     if (!vs) return;
     const { settings: current, setSettings, saveSettings } = useSettingsStore.getState();
     const next = { ...current.globalViewSettings };
-    for (const key of PROFILE_KEYS) {
+    for (const key of DEFAULT_KEYS) {
       if (vs[key] !== undefined) (next as Record<string, unknown>)[key] = structuredClone(vs[key]);
     }
     const updated = { ...current, globalViewSettings: next };
     setSettings(updated);
+    onMakeVoiceDefault();
     await saveSettings(envConfig, updated);
     eventDispatcher.dispatch('toast', {
       type: 'info',
@@ -74,7 +82,7 @@ const ListeningProfilePanel: React.FC<Props> = ({
       const value = structuredClone(defaults[key]);
       await saveViewSettings(envConfig, bookKey, key, value as never, true, false);
     }
-    onSelectRate(isNarrating ? (defaults.ttsNarrationRate ?? 1) : defaults.ttsRate);
+    onDefaultsApplied();
     eventDispatcher.dispatch('readalong-tts-profile', { bookKey });
   };
 

@@ -44,12 +44,4 @@ export class MetadataService {
 
     return allResults.sort((a, b) => b.confidence - a.confidence);
   }
-
-  getProviders(): string[] {
-    return this.providers.map((p) => p.name);
-  }
-
-  getProviderCount(): number {
-    return this.providers.length;
-  }
 }

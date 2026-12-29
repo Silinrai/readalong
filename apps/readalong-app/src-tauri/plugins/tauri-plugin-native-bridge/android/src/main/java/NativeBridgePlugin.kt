@@ -39,6 +39,7 @@ import android.view.PixelCopy
 import android.view.Gravity
 import android.widget.ImageView
 import android.widget.PopupWindow
+import android.widget.Toast
 import android.graphics.drawable.ColorDrawable
 import android.webkit.WebView
 import android.content.pm.ActivityInfo
@@ -47,7 +48,6 @@ import android.graphics.fonts.SystemFonts
 import android.graphics.fonts.Font
 import androidx.core.view.WindowCompat
 import androidx.core.app.ActivityCompat
-import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -111,11 +111,6 @@ class SaveImageToGalleryRequestArgs {
     var fileName: String? = null
     var mimeType: String? = null
     var albumName: String? = null
-}
-
-@InvokeArg
-class InstallPackageRequestArgs {
-    var path: String? = null
 }
 
 @InvokeArg
@@ -257,20 +252,12 @@ class UncoverWebviewRegionArgs {
 }
 
 @InvokeArg
-class UpdateBookshelfWidgetTtsArgs {
-    var active: Boolean = false
-    var playing: Boolean = false
-}
-
-@InvokeArg
 class UpdateBookshelfWidgetRequestArgs {
     var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     var shelfId: String = ""
     var items: List<UpdateBookshelfWidgetItemArgs> = emptyList()
     var sectionTitle: String = ""
     var emptyTitle: String = ""
-    // Null when the caller sends no tts object.
-    var tts: UpdateBookshelfWidgetTtsArgs? = null
 }
 
 
@@ -288,8 +275,6 @@ class UpdateReadingWidgetRequestArgs {
     var stats: List<String> = emptyList()
     var headerText: String = ""
     var emptyTitle: String = ""
-    // Null when the caller sends no tts object.
-    var tts: UpdateBookshelfWidgetTtsArgs? = null
 }
 
 data class ProductData(
@@ -326,7 +311,6 @@ interface KeyDownInterceptor {
 )
 class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     private var nativePaper: NativePaperTurn? = null
-    private val implementation = NativeBridge()
     private var webViewRef: WebView? = null
     private val billingManager by lazy {
         BillingManager(activity)
@@ -484,7 +468,12 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                 // The URI lives on EXTRA_STREAM, not on intent.data, which
                 // is why the previous data-only handler never saw share
                 // captures at all.
-                val uri = getExtraStream(intent) ?: return
+                val uri = getExtraStream(intent)
+                if (uri == null) {
+                    // Shared text or a web link: only files can be opened.
+                    Toast.makeText(activity, R.string.share_files_only, Toast.LENGTH_LONG).show()
+                    return
+                }
                 tryTakePersistableReadPermission(uri)
                 emitSharedIntent("SEND", listOf(uri))
             }
@@ -777,41 +766,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                     Log.e("NativeBridge", "Failed to save image to gallery", e)
                     r.put("success", false)
                     r.put("error", "${e.javaClass.simpleName}: ${e.message}")
-                }
-                r
-            }
-            if (isActive) invoke.resolve(ret)
-        }
-    }
-
-    @Command
-    fun install_package(invoke: Invoke) {
-        val args = invoke.parseArgs(InstallPackageRequestArgs::class.java)
-        pluginScope.launch {
-            val ret = withContext(Dispatchers.IO) {
-                val r = JSObject()
-                try {
-                    val file = File(args.path ?: "")
-                    if (file.exists()) {
-                        val intent = Intent(Intent.ACTION_VIEW)
-                        val apkUri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
-                        intent.setDataAndType(apkUri, "application/vnd.android.package-archive")
-                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                        val packageManager = activity.packageManager
-                        val resolveInfos = packageManager.queryIntentActivities(intent, 0)
-                        for (resolveInfo in resolveInfos) {
-                            val packageName = resolveInfo.activityInfo.packageName
-                            activity.grantUriPermission(packageName, apkUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        withContext(Dispatchers.Main) { activity.startActivity(intent) }
-                        r.put("success", true)
-                    } else {
-                        r.put("success", false)
-                        r.put("error", "File does not exist")
-                    }
-                } catch (e: Exception) {
-                    r.put("success", false)
-                    r.put("error", e.message)
                 }
                 r
             }
@@ -1386,6 +1340,7 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                 if (pathParts.isNotEmpty()) {
                     result.put("path", pathParts[0])
                     invoke.resolve(result)
+                    return
                 }
             }
         }
@@ -1690,14 +1645,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                     .put("items", items)
                     .put("sectionTitle", args.sectionTitle)
                     .put("emptyTitle", args.emptyTitle)
-                args.tts?.let { tts ->
-                    snapshot.put(
-                        "tts",
-                        org.json.JSONObject()
-                            .put("active", tts.active)
-                            .put("playing", tts.playing)
-                    )
-                }
                 // Removed while its covers were written: onDeleted has already
                 // cleared it, and nothing would clear a snapshot written now.
                 if (isBoundBookshelfWidget(args.appWidgetId)) {
@@ -1766,14 +1713,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                         failedCover = 1
                         Log.w("NativeBridgePlugin", "reading widget cover failed for ${args.hash}", e)
                     }
-                }
-                args.tts?.let { tts ->
-                    snapshot.put(
-                        "tts",
-                        org.json.JSONObject()
-                            .put("active", tts.active)
-                            .put("playing", tts.playing)
-                    )
                 }
                 // The widget may have been removed while the cover was written; don't orphan its snapshot.
                 if (isBoundReadingWidget(args.appWidgetId)) {

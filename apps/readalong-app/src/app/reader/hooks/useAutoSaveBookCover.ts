@@ -64,9 +64,11 @@ export const useBookCoverAutoSave = (bookKey: string) => {
                 }
               }
 
-              settings.savedBookCoverForLockScreen = book.hash;
-              useSettingsStore.getState().setSettings(settings);
-              useSettingsStore.getState().saveSettings(envConfig, settings);
+              // Settings may have changed while the files were written.
+              const { settings: current, setSettings, saveSettings } = useSettingsStore.getState();
+              const updated = { ...current, savedBookCoverForLockScreen: book.hash };
+              setSettings(updated);
+              await saveSettings(envConfig, updated);
             } catch (error) {
               eventDispatcher.dispatch('toast', {
                 type: 'error',

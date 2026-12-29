@@ -18,23 +18,14 @@ const idleInvoke = async (command: string) =>
 const mocks = vi.hoisted(() => ({
   platform: 'ios',
   invoke: vi.fn(),
-  listen: vi.fn().mockResolvedValue({ unregister: vi.fn() }),
-  resolveNativeBookFilePath: vi.fn().mockResolvedValue('/books/book.epub'),
-  resolveFilePath: vi.fn().mockResolvedValue('/books/book.json'),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: mocks.invoke,
-  addPluginListener: mocks.listen,
 }));
 vi.mock('@/services/environment', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/environment')>()),
   default: { name: 'env' },
   isTauriAppPlatform: () => true,
-  getInitializedAppService: () => ({
-    supportsCoverThumbnailOptimization: false,
-    resolveNativeBookFilePath: mocks.resolveNativeBookFilePath,
-    resolveFilePath: mocks.resolveFilePath,
-  }),
 }));
 vi.mock('@/utils/misc', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/misc')>()),
@@ -64,9 +55,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe.each(['ios', 'android'])('car library on %s', (platform) => {
+describe('car library on iOS', () => {
   it('publishes playable books and clears the persisted list when locked', async () => {
-    mocks.platform = platform;
+    mocks.platform = 'ios';
     render(<CarMediaLibraryBridge />);
     await waitFor(() =>
       expect(mocks.invoke).toHaveBeenCalledWith('plugin:native-tts|update_media_library', {
@@ -83,9 +74,14 @@ describe.each(['ios', 'android'])('car library on %s', (platform) => {
 });
 
 describe('car library elsewhere', () => {
-  // Each page turn writes the book's progress into the library. Off Android
-  // and iOS there is no car to publish to, so that must not re-render the bridge.
-  it.each(['macos', 'windows', 'linux'])('does not follow the library on %s', (platform) => {
+  // Each page turn writes the book's progress into the library. Off iOS
+  // there is no car to publish to, so that must not re-render the bridge.
+  it.each([
+    'android',
+    'macos',
+    'windows',
+    'linux',
+  ])('does not follow the library on %s', (platform) => {
     mocks.platform = platform;
     const onRender = vi.fn();
     render(
@@ -222,12 +218,5 @@ describe('CarPlay Read Aloud takeover on iOS', () => {
     await waitFor(() => expect(takeCalls()).toHaveLength(1));
     expect(initViewState).not.toHaveBeenCalled();
     expect(dispatch).not.toHaveBeenCalledWith('app-incoming-url', expect.anything());
-  });
-
-  it('is iOS only', async () => {
-    mocks.platform = 'android';
-    render(<CarMediaLibraryBridge />);
-    await waitFor(() => expect(mocks.listen).toHaveBeenCalled());
-    expect(takeCalls()).toHaveLength(0);
   });
 });

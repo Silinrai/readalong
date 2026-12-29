@@ -35,7 +35,7 @@ export const serializeConfig = (
   //   1. A freshly-initialised config (`INIT_BOOK_CONFIG`) that has
   //      never been touched by the reader yet.
   //   2. The WebDAV sync download path, which merges `{ updatedAt: 0,
-  //      booknotes: [] }` with a remote `compressConfig` payload — the
+  //      booknotes: [] }` with a remote compressed config — the
   //      latter omits viewSettings/searchConfig entirely when they
   //      match global defaults.
   // Treating null/undefined as `{}` is semantically identical to "no
@@ -90,12 +90,4 @@ export const deserializeConfig = (
   config.schemaVersion ??= BOOK_CONFIG_SCHEMA_VERSION;
   config.updatedAt ??= Date.now();
   return config;
-};
-
-export const compressConfig = (
-  config: BookConfig,
-  globalViewSettings: ViewSettings,
-  defaultSearchConfig: BookSearchConfig,
-): string => {
-  return JSON.parse(serializeConfig(config, globalViewSettings, defaultSearchConfig));
 };

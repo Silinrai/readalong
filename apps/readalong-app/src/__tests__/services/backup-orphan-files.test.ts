@@ -84,6 +84,16 @@ describe('addBackupEntriesToZip - only live library books are exported (#5837)',
     expect(names).not.toContain('library.json.bak');
   });
 
+  it("leaves out the spare copy of a book's config", async () => {
+    const { writer, names } = makeCapturingWriter();
+    const withSpare = [...files, { path: `${LIVE_HASH}\\config.json.bak`, size: 50 }];
+
+    await addBackupEntriesToZip(writer, makeAppService([makeBook({})], withSpare), {});
+
+    expect(names).toContain(`${LIVE_HASH}/config.json`);
+    expect(names).not.toContain(`${LIVE_HASH}/config.json.bak`);
+  });
+
   it('falls back to exporting every dir when the library has no rows at all', async () => {
     // A library.json that failed to load hands back [] (safeLoadJSON); the
     // Books tree is then the only copy, and restore's orphan import is how a

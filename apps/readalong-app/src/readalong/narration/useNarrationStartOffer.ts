@@ -2,6 +2,7 @@
 // (a toast with a Start button) to begin narrating where the narration starts.
 import { useEffect, useRef } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useReaderStore } from '@/store/readerStore';
 import { useReaderProgressStore } from '@/store/readerProgressStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
@@ -22,6 +23,9 @@ export const useNarrationStartOffer = (bookKey: string) => {
     const book = useBookDataStore.getState().getBookData(bookKey)?.bookDoc;
     const offer = narrationStartOffer(book, index);
     if (!offer) return;
+    // A synthetic voice was chosen for this book: its narrator won't read it.
+    const settings = useReaderStore.getState().getViewSettings(bookKey);
+    if (settings?.ttsUseNarration === false) return;
     eventDispatcher.dispatch('toast', {
       message: offer.label
         ? _('Narration starts at {{chapter}}', { chapter: offer.label })

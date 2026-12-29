@@ -14,7 +14,13 @@ import { getCurrentPage } from '@/utils/book';
 import { eventDispatcher } from '@/utils/event';
 import { isCfiInLocation } from '@/utils/cfi';
 import { nextBooknoteStamp } from '@/utils/booknoteStamp';
+import { bookmarkKindOf } from '@/readalong/annotations/listing';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
+
+// Bookmarks on a chapter or a spoken sentence are removed from their list only:
+// this button is about the page.
+const isPageBookmark = (note: BookNote) =>
+  note.type === 'bookmark' && bookmarkKindOf(note) === 'page';
 
 interface BookmarkTogglerProps {
   bookKey: string;
@@ -38,7 +44,7 @@ const BookmarkToggler: React.FC<BookmarkTogglerProps> = ({ bookKey }) => {
     location
       ? (booknotes ?? []).some(
           (booknote) =>
-            booknote.type === 'bookmark' &&
+            isPageBookmark(booknote) &&
             !booknote.deletedAt &&
             isCfiInLocation(booknote.cfi, location),
         )
@@ -70,9 +76,7 @@ const BookmarkToggler: React.FC<BookmarkTogglerProps> = ({ bookKey }) => {
         createdAt: Date.now(),
         updatedAt: Date.now(),
       };
-      const existingBookmark = bookmarks.find(
-        (item) => item.type === 'bookmark' && item.cfi === cfi,
-      );
+      const existingBookmark = bookmarks.find((item) => isPageBookmark(item) && item.cfi === cfi);
       if (existingBookmark) {
         existingBookmark.updatedAt = nextBooknoteStamp(existingBookmark);
         existingBookmark.deletedAt = null;
@@ -88,7 +92,7 @@ const BookmarkToggler: React.FC<BookmarkTogglerProps> = ({ bookKey }) => {
     } else {
       setIsBookmarked(false);
       bookmarks.forEach((item) => {
-        if (item.type === 'bookmark' && isCfiInLocation(item.cfi, cfi)) {
+        if (isPageBookmark(item) && !item.deletedAt && isCfiInLocation(item.cfi, cfi)) {
           item.deletedAt = nextBooknoteStamp(item);
         }
       });

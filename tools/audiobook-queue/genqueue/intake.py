@@ -8,6 +8,7 @@ it twice returns the job already there instead of voicing the book again.
 from __future__ import annotations
 
 import hashlib
+import os
 import posixpath
 import shutil
 import threading
@@ -97,6 +98,18 @@ def read_metadata(epub: Path) -> dict:
     return {"title": text("title"), "author": text("creator"), "cover": cover, "chars": chars}
 
 
+def save_cover(cover: tuple[bytes, str] | None, folder: Path, name: str) -> str:
+    """Store read_metadata's cover; returns its path ('' without one)."""
+    if not cover:
+        return ""
+    data, media = cover
+    ext = {"image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}.get(media, ".jpg")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}{ext}"
+    path.write_bytes(data)
+    return str(path)
+
+
 # Uploads run on parallel server threads (and the drop folder on its own).
 # The duplicate check and the claim of a checksum must be one step, or two
 # copies of a book sent at once both pass the check and become two jobs.
@@ -136,16 +149,15 @@ def _submit(store: JobStore, data_dir: Path, epub: Path, *, filename: str = "", 
     books = data_dir / "books"
     books.mkdir(parents=True, exist_ok=True)
     stored = books / f"{checksum}.epub"
-    if not stored.exists():
-        shutil.move(str(epub), stored) if epub.parent == data_dir / "incoming" else shutil.copy(epub, stored)
-    cover_path = ""
-    if meta["cover"]:
-        data, media = meta["cover"]
-        ext = {"image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}.get(media, ".jpg")
-        cover = data_dir / "covers" / f"{checksum}{ext}"
-        cover.parent.mkdir(parents=True, exist_ok=True)
-        cover.write_bytes(data)
-        cover_path = str(cover)
+    # A copy cut off earlier (crash, full disk) is replaced, not trusted.
+    if not stored.exists() or sha256_file(stored) != checksum:
+        if epub.parent == data_dir / "incoming":
+            os.replace(epub, stored)
+        else:
+            part = stored.with_suffix(".part")
+            shutil.copy(epub, part)
+            os.replace(part, stored)
+    cover_path = save_cover(meta["cover"], data_dir / "covers", checksum)
     fields = dict(checksum=checksum, title=meta["title"] or Path(filename or epub.name).stem,
                   author=meta["author"], filename=filename or epub.name, epub_path=str(stored),
                   cover_path=cover_path, profile=profile, priority=priority, chars_estimate=meta["chars"],
@@ -172,6 +184,17 @@ def revoice(store: JobStore, data_dir: Path, job_id: str, profile: str,
                   priority=priority, first_chapter=job.first_chapter)
 
 
+def audio_complete(job: Job) -> bool:
+    """Whether a sync job has all of its audiobook (always True for voicing)."""
+    if job.kind != "sync":
+        return True
+    # A job from before the flag: one that ran had been started, which needs
+    # every part. One that never ran may have been cut off while uploading.
+    known = job.audio_complete if job.audio_complete is not None else job.attempts > 0
+    folder = Path(job.audio_path) if job.audio_path else None
+    return bool(known and folder and folder.is_dir() and any(folder.iterdir()))
+
+
 def retry(store: JobStore, job_id: str, force: bool = False) -> Job:
     """Put a failed or cancelled job back in the queue. Sentences already
     voiced come from the cache, so nothing finished is voiced twice. A
@@ -185,5 +208,7 @@ def retry(store: JobStore, job_id: str, force: bool = False) -> Job:
         raise IntakeError(f"Can't retry a job that is {job.state}")
     if not job.epub_path or not Path(job.epub_path).exists():
         raise IntakeError("This book never finished uploading; send it again from the library")
+    if not audio_complete(job):
+        raise IntakeError("The audiobook never finished uploading; combine it again")
     return store.update(job_id, state="waiting", error="", failed_chapters=[], hidden=False,
                         stage_note="Queued again")

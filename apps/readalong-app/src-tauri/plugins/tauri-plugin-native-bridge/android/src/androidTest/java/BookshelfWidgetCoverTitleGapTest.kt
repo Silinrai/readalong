@@ -50,7 +50,7 @@ class BookshelfWidgetCoverTitleGapTest {
 
         // Hide everything except the single cell under test, so it gets the
         // grid's entire width/height (matching "only 1 configured row/col").
-        listOf(R.id.heading, R.id.tts_bar, R.id.empty).forEach {
+        listOf(R.id.heading, R.id.empty).forEach {
             root.findViewById<View>(it)?.visibility = View.GONE
         }
         for (r in 0..4) {

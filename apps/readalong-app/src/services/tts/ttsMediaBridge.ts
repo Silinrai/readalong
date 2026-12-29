@@ -349,7 +349,7 @@ export class TTSMediaBridge {
     });
     mediaSession.setActionHandler('pause', () => {
       const ctrl = controller();
-      if (ctrl?.state === 'playing') void ctrl.pause();
+      if (ctrl?.state === 'playing' || ctrl?.movingOn) void ctrl.pause();
     });
     if (mediaSession instanceof TauriMediaSession) {
       // Custom action (not in the web MediaSession vocabulary): iOS
@@ -498,6 +498,8 @@ export class TTSMediaBridge {
   // Enter the skip hold: assert playing at the last-known position right away
   // so the car gets instant, coherent feedback before the round trip lands.
   #beginSkip(): void {
+    // Paused, the skip stays paused: there is nothing to hold.
+    if (this.#controller?.state.includes('paused')) return;
     const mediaSession = this.#mediaSession;
     this.#skipping = true;
     if (mediaSession instanceof TauriMediaSession) {
@@ -508,7 +510,11 @@ export class TTSMediaBridge {
     if (this.#skipTimer) clearTimeout(this.#skipTimer);
     // Safety net: if no mark arrives (e.g. the skip failed) stop holding so a
     // later pause/stop can surface.
-    this.#skipTimer = setTimeout(() => this.#endSkip(), 4000);
+    this.#skipTimer = setTimeout(() => {
+      this.#endSkip();
+      void this.#updatePlaybackState();
+      void this.#updatePositionState();
+    }, 4000);
   }
 
   #endSkip(): void {

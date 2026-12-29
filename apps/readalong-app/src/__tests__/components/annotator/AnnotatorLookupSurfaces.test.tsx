@@ -161,8 +161,6 @@ vi.mock('@/store/notebookStore', () => ({
     () => ({
       setNotebookVisible: vi.fn(),
       setNotebookActiveTab: vi.fn(),
-      setNotebookNewAnnotation: vi.fn(),
-      setNotebookNewHighlightIds: vi.fn(),
     }),
     { getState: () => h.notebook },
   ),

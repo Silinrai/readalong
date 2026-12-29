@@ -4,8 +4,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   isCJKStr,
   isCJKLang,
-  normalizeToFullLang,
-  normalizeToShortLang,
   normalizedLangCode,
   isSameLang,
   isValidLang,
@@ -90,82 +88,6 @@ describe('isCJKLang', () => {
     expect(isCJKLang(null)).toBe(false);
     expect(isCJKLang(undefined)).toBe(false);
     expect(isCJKLang('')).toBe(false);
-  });
-});
-
-describe('normalizeToFullLang', () => {
-  it('should normalize Chinese variants to zh-Hans or zh-Hant', () => {
-    expect(normalizeToFullLang('zh')).toBe('zh-Hans');
-    expect(normalizeToFullLang('zh-CN')).toBe('zh-Hans');
-    expect(normalizeToFullLang('zh-TW')).toBe('zh-Hant');
-    expect(normalizeToFullLang('zh-HK')).toBe('zh-Hant');
-  });
-
-  it('should maximize language codes with regions', () => {
-    expect(normalizeToFullLang('en')).toBe('en-US');
-    expect(normalizeToFullLang('fr')).toBe('fr-FR');
-    expect(normalizeToFullLang('de')).toBe('de-DE');
-    expect(normalizeToFullLang('ja')).toBe('ja-JP');
-  });
-
-  it('should handle language codes that are already full', () => {
-    expect(normalizeToFullLang('en-US')).toBe('en-US');
-    expect(normalizeToFullLang('en-GB')).toBe('en-GB');
-  });
-
-  it('should be case-insensitive', () => {
-    expect(normalizeToFullLang('ZH')).toBe('zh-Hans');
-    expect(normalizeToFullLang('ZH-CN')).toBe('zh-Hans');
-    expect(normalizeToFullLang('EN')).toBe('en-US');
-  });
-
-  it('should fall back to ZH_SCRIPTS_MAPPING for recognized Chinese codes on Intl failure', () => {
-    expect(normalizeToFullLang('zh-hans')).toBe('zh-Hans');
-    expect(normalizeToFullLang('zh-hant')).toBe('zh-Hant');
-  });
-
-  it('should return input as-is for unrecognized codes', () => {
-    expect(normalizeToFullLang('xyz-unknown')).toBe('xyz-unknown');
-  });
-});
-
-describe('normalizeToShortLang', () => {
-  it('should map known Chinese region codes to zh-Hans or zh-Hant', () => {
-    expect(normalizeToShortLang('zh-CN')).toBe('zh-Hans');
-    expect(normalizeToShortLang('zh-TW')).toBe('zh-Hant');
-    expect(normalizeToShortLang('zh-HK')).toBe('zh-Hant');
-    expect(normalizeToShortLang('zh-MO')).toBe('zh-Hant');
-  });
-
-  it('should map bare zh to zh-Hans', () => {
-    expect(normalizeToShortLang('zh')).toBe('zh-Hans');
-  });
-
-  it('should map zh-Hans and zh-Hant correctly', () => {
-    expect(normalizeToShortLang('zh-Hans')).toBe('zh-Hans');
-    expect(normalizeToShortLang('zh-Hant')).toBe('zh-Hant');
-  });
-
-  it('should default unknown zh variants to zh-Hans', () => {
-    expect(normalizeToShortLang('zh-SG')).toBe('zh-Hans');
-  });
-
-  it('should extract the base language for non-Chinese codes', () => {
-    expect(normalizeToShortLang('en-US')).toBe('en');
-    expect(normalizeToShortLang('fr-FR')).toBe('fr');
-    expect(normalizeToShortLang('ja-JP')).toBe('ja');
-    expect(normalizeToShortLang('ko-KR')).toBe('ko');
-  });
-
-  it('should return the base language for codes without region', () => {
-    expect(normalizeToShortLang('en')).toBe('en');
-    expect(normalizeToShortLang('fr')).toBe('fr');
-    expect(normalizeToShortLang('de')).toBe('de');
-  });
-
-  it('should be case-insensitive', () => {
-    expect(normalizeToShortLang('ZH-CN')).toBe('zh-Hans');
-    expect(normalizeToShortLang('EN-US')).toBe('en');
   });
 });
 

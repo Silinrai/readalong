@@ -10,8 +10,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { saveSysSettings, saveViewSettings } from '@/helpers/settings';
 import { applyViewSettingsPatch } from '@/readalong/settingsPatch';
 import { useLiveRelayout } from '@/readalong/useLiveRelayout';
-import Slider from '@/components/Slider';
-import type { PageTurnStyle, ViewSettings } from '@/types/book';
+import type { PageTurnStyle } from '@/types/book';
 import { stubTranslation as _ } from '@/utils/misc';
 import {
   BUILT_IN_PRESETS,
@@ -19,14 +18,12 @@ import {
   presetMatches,
   ReadingPreset,
 } from '@/readalong/readingPresets';
-import { pagesAnimate } from '@/utils/motion';
+import { pagesAnimate, prefersReducedMotion } from '@/utils/motion';
 
 interface FineTuneSectionProps {
   bookKey: string;
   // Bumped after a preset is applied, so the panel's sliders re-read values.
   onApplied: () => void;
-  /** The Visual Options sheet has its own boldness and shadow rows. */
-  hideTextSliders?: boolean;
 }
 
 const TURN_OPTIONS: { value: PageTurnStyle | 'off'; label: string }[] = [
@@ -44,14 +41,10 @@ const chip = (active: boolean) =>
   );
 
 /**
- * Readalong: Moon+ Reader style fine-tuning inside the reader's quick "A"
- * panel: boldness and text shadow, the page-turn animation, and saved looks.
+ * Readalong: the page-turn animation and saved looks, at the end of the
+ * reader's Visual Options sheet.
  */
-export const FineTuneSection: React.FC<FineTuneSectionProps> = ({
-  bookKey,
-  onApplied,
-  hideTextSliders = false,
-}) => {
+export const FineTuneSection: React.FC<FineTuneSectionProps> = ({ bookKey, onApplied }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   // Selectors, not the whole store: this panel must not re-render on every
@@ -68,14 +61,10 @@ export const FineTuneSection: React.FC<FineTuneSectionProps> = ({
 
   if (!viewSettings) return null;
   const presets = [...BUILT_IN_PRESETS, ...userPresets];
-  const turnValue = viewSettings.animated ? viewSettings.pageTurnStyle : 'off';
+  // Reduce Motion stops the page turning whatever is chosen here.
+  const motionReduced = prefersReducedMotion();
+  const turnValue = viewSettings.animated && !motionReduced ? viewSettings.pageTurnStyle : 'off';
 
-  // A live slider value: queued (one relayout at a time) and skipped when
-  // the setting already has it, which most slider ticks do.
-  const saveLive = <K extends keyof ViewSettings>(key: K, value: ViewSettings[K]) => {
-    if (getViewSettings(bookKey)?.[key] === value) return;
-    relayout.schedule(key, () => saveViewSettings(envConfig, bookKey, key, value));
-  };
   // The animation is a renderer attribute; it needs no restyle.
   const saveTurn = async (animated: boolean, style?: PageTurnStyle) => {
     await saveViewSettings(envConfig, bookKey, 'animated', animated, false, false);
@@ -100,7 +89,13 @@ export const FineTuneSection: React.FC<FineTuneSectionProps> = ({
     relayout.schedule('preset', async () => {
       await applyViewSettingsPatch(envConfig, bookKey, preset.values);
       const updated = getViewSettings(bookKey);
-      if (updated) getView(bookKey)?.renderer.setAttribute('gap', `${updated.gapPercent}%`);
+      const renderer = getView(bookKey)?.renderer;
+      if (updated && renderer) {
+        renderer.setAttribute('gap', `${updated.gapPercent}%`);
+        if (updated.columnGapPx > 0) {
+          renderer.setAttribute('column-gap', `${updated.columnGapPx}px`);
+        } else renderer.removeAttribute('column-gap');
+      }
       applyTurn();
       onApplied();
       refresh();
@@ -132,34 +127,6 @@ export const FineTuneSection: React.FC<FineTuneSectionProps> = ({
 
   return (
     <div className='flex w-full flex-col gap-y-6'>
-      <div
-        className={clsx(
-          'flex w-full items-center justify-between gap-x-6',
-          hideTextSliders && 'hidden',
-        )}
-      >
-        <Slider
-          label={_('Boldness')}
-          initialValue={Math.round((viewSettings.textStrokePx ?? 0) * 10)}
-          bubbleLabel={_('Bold')}
-          minLabel={_('Off')}
-          maxLabel={_('Max')}
-          min={0}
-          max={6}
-          onChange={(value) => saveLive('textStrokePx', value / 10)}
-        />
-        <Slider
-          label={_('Text Shadow')}
-          initialValue={viewSettings.textShadowLevel ?? 0}
-          bubbleLabel={_('Shadow')}
-          minLabel={_('Off')}
-          maxLabel={_('Max')}
-          min={0}
-          max={3}
-          onChange={(value) => saveLive('textShadowLevel', value)}
-        />
-      </div>
-
       <div className='flex w-full flex-col gap-2'>
         <span className='text-base-content/70 text-xs'>{_('Page Turn')}</span>
         <div className='flex gap-2 overflow-x-auto pb-1'>
@@ -168,12 +135,19 @@ export const FineTuneSection: React.FC<FineTuneSectionProps> = ({
               type='button'
               key={value}
               className={chip(turnValue === value)}
+              aria-pressed={turnValue === value}
+              disabled={motionReduced}
               onClick={() => void (value === 'off' ? saveTurn(false) : saveTurn(true, value))}
             >
               {_(label)}
             </button>
           ))}
         </div>
+        {motionReduced && (
+          <span className='text-base-content/60 text-xs'>
+            {_('Off while Reduce Motion is on.')}
+          </span>
+        )}
       </div>
 
       <div className='flex w-full flex-col gap-2'>

@@ -5,7 +5,6 @@ import {
   drawAnnotationOverlay,
   filterBooknotes,
   filterExportGroups,
-  findAnnotationAtCfi,
   mergeRestyledAnnotation,
   resolveAnnotationClick,
   summarizeAnnotationHub,
@@ -132,21 +131,6 @@ describe('resolveAnnotationClick', () => {
   it('keeps the highlight and the bubble apart at the home anchor', () => {
     expect(resolveAnnotationClick('epubcfi(/6/4!/4)', [global])?.isNote).toBe(false);
     expect(resolveAnnotationClick(`${NOTE_PREFIX}epubcfi(/6/4!/4)`, [global])?.isNote).toBe(true);
-  });
-});
-
-describe('findAnnotationAtCfi', () => {
-  it('finds the live annotation at the cfi', () => {
-    const notes = [makeNote({ id: 'a', cfi: 'X' }), makeNote({ id: 'b', cfi: 'Y' })];
-    expect(findAnnotationAtCfi(notes, 'Y')).toBe(1);
-  });
-
-  it('ignores deleted annotations and non-annotation types', () => {
-    const notes = [
-      makeNote({ id: 'a', cfi: 'X', deletedAt: 5 }),
-      makeNote({ id: 'b', cfi: 'X', type: 'bookmark' }),
-    ];
-    expect(findAnnotationAtCfi(notes, 'X')).toBe(-1);
   });
 });
 

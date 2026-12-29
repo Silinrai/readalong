@@ -107,10 +107,13 @@ export const saveViewSettings = async <K extends keyof ViewSettings>(
     };
     setSettings(nextSettings);
 
-    for (const bookKey of bookKeys) {
-      await applyViewSettings(bookKey);
+    for (const key of bookKeys) {
+      // Another open book set to "This Book" keeps its own settings.
+      if (key !== bookKey && getViewSettings(key)?.isGlobal === false) continue;
+      await applyViewSettings(key);
     }
-    await saveSettings(envConfig, nextSettings);
+    // Another setting may have been saved meanwhile.
+    await saveSettings(envConfig, useSettingsStore.getState().settings);
   } else if (bookKey) {
     await applyViewSettings(bookKey);
   }
@@ -121,10 +124,8 @@ export const saveSysSettings = async <K extends keyof SystemSettings>(
   key: K,
   value: SystemSettings[K],
 ) => {
-  const { settings, setSettings, saveSettings } = useSettingsStore.getState();
+  const { settings, patchSettings } = useSettingsStore.getState();
   if (settings[key] !== value) {
-    settings[key] = value;
-    setSettings(settings);
-    await saveSettings(envConfig, settings);
+    await patchSettings(envConfig, { [key]: value });
   }
 };

@@ -63,7 +63,6 @@ interface NotebookDocumentState {
   chooseRecovery: (bookHash: string, choice: 'recover' | 'latest') => void;
   markRecoveryAvailable: (bookHash: string, available: boolean) => void;
   discardDraft: (bookHash: string) => void;
-  clearSession: (bookHash: string) => void;
   reset: () => void;
 }
 
@@ -291,12 +290,6 @@ export const useNotebookDocumentStore = create<NotebookDocumentState>((set, get)
           },
         },
       };
-    }),
-  clearSession: (bookHash) =>
-    set((state) => {
-      const sessions = { ...state.sessions };
-      delete sessions[bookHash];
-      return { sessions };
     }),
   reset: () => set({ sessions: {} }),
 }));

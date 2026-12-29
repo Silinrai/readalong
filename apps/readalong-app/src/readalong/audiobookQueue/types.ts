@@ -50,6 +50,8 @@ export interface QueueJob {
   title: string;
   author: string;
   filename: string;
+  /** Combine Audiobook: every audio file arrived. Missing from older PCs. */
+  audio_complete?: boolean;
   /** 'voice': the PC voices the book. 'sync': the book is matched to an
    *  audiobook sent with it. Missing from PCs older than the sync feature. */
   kind?: 'voice' | 'sync';

@@ -3,7 +3,6 @@ import React from 'react';
 import { MdOutlineLightMode, MdOutlineDarkMode, MdOutlineSensors } from 'react-icons/md';
 import { TbSunMoon } from 'react-icons/tb';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useAtmosphereStore } from '@/store/atmosphereStore';
 import { ThemeMode } from '@/styles/themes';
 import { SettingLabel } from '../primitives';
 
@@ -12,92 +11,37 @@ interface ThemeModeSelectorProps {
   onThemeModeChange: (mode: ThemeMode) => void;
   /** When true, shows Ambient Mode (driven by the light sensor) as a fourth segment. */
   hasAmbientLightSensor?: boolean;
+  'data-setting-id'?: string;
 }
 
 const ThemeModeSelector: React.FC<ThemeModeSelectorProps> = ({
   themeMode,
   onThemeModeChange,
   hasAmbientLightSensor = false,
+  'data-setting-id': settingId,
 }) => {
   const _ = useTranslation();
-  const { spinDirection, shaking, toggle, toggleWithShake, deactivate } = useAtmosphereStore();
-
-  const handleAutoClick = () => {
-    deactivate();
-    onThemeModeChange('auto');
-  };
-
-  const handleLightClick = () => {
-    if (themeMode === 'light') {
-      toggle();
-    } else {
-      deactivate();
-      onThemeModeChange('light');
-    }
-  };
-
-  const handleDarkClick = () => {
-    if (themeMode === 'dark') {
-      toggleWithShake();
-    } else {
-      deactivate();
-      onThemeModeChange('dark');
-    }
-  };
-
-  const handleAmbientClick = () => {
-    deactivate();
-    onThemeModeChange('ambient');
-  };
 
   const segments: {
     mode: ThemeMode;
     title: string;
-    onClick: () => void;
     icon: React.ReactNode;
   }[] = [
-    { mode: 'auto', title: _('Auto Mode'), onClick: handleAutoClick, icon: <TbSunMoon /> },
-    {
-      mode: 'light',
-      title: _('Light Mode'),
-      onClick: handleLightClick,
-      icon: (
-        <span
-          className={
-            spinDirection === 'cw'
-              ? 'animate-spin-cw'
-              : spinDirection === 'ccw'
-                ? 'animate-spin-ccw'
-                : ''
-          }
-        >
-          <MdOutlineLightMode />
-        </span>
-      ),
-    },
-    {
-      mode: 'dark',
-      title: _('Dark Mode'),
-      onClick: handleDarkClick,
-      icon: (
-        <span className={shaking ? 'animate-shake' : ''}>
-          <MdOutlineDarkMode />
-        </span>
-      ),
-    },
+    { mode: 'auto', title: _('Auto Mode'), icon: <TbSunMoon /> },
+    { mode: 'light', title: _('Light Mode'), icon: <MdOutlineLightMode /> },
+    { mode: 'dark', title: _('Dark Mode'), icon: <MdOutlineDarkMode /> },
   ];
 
   if (hasAmbientLightSensor) {
     segments.push({
       mode: 'ambient',
       title: _('Ambient Mode'),
-      onClick: handleAmbientClick,
       icon: <MdOutlineSensors />,
     });
   }
 
   return (
-    <div className='flex items-center justify-between px-4'>
+    <div className='flex items-center justify-between px-4' data-setting-id={settingId}>
       <SettingLabel>{_('Theme Mode')}</SettingLabel>
       {/* Segmented control: adjacent, equally sized radio segments share
           a single track. No `gap` between them, so there is no dead space to
@@ -108,7 +52,7 @@ const ThemeModeSelector: React.FC<ThemeModeSelectorProps> = ({
         aria-label={_('Theme Mode')}
         className='bg-base-200 inline-flex items-center rounded-full p-0.5'
       >
-        {segments.map(({ mode, title, onClick, icon }) => {
+        {segments.map(({ mode, title, icon }) => {
           const active = themeMode === mode;
           return (
             <button
@@ -118,7 +62,7 @@ const ThemeModeSelector: React.FC<ThemeModeSelectorProps> = ({
               aria-checked={active}
               aria-label={title}
               title={title}
-              onClick={onClick}
+              onClick={() => onThemeModeChange(mode)}
               className={clsx(
                 'flex h-9 min-w-[2.75rem] items-center justify-center rounded-full px-3 text-lg transition-colors',
                 'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',

@@ -7,6 +7,16 @@ import { getBookLangCode } from '@/utils/book';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
+import {
+  marginFields,
+  marginPatch,
+  MAX_INNER_GAP_PX,
+  MAX_MARGIN_PX,
+  minMargin,
+  type MarginKey,
+  type MarginSide,
+} from '@/readalong/visual/marginFields';
+import { useSaveOnChange } from '@/hooks/useSaveOnChange';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
 import { getMaxInlineSize } from '@/utils/config';
@@ -31,7 +41,6 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   const { envConfig, appService } = useEnv();
   const { settings } = useSettingsStore();
   const { getView, getViewSettings, getGridInsets } = useReaderStore();
-  const { setViewSettings } = useReaderStore();
   const { getBookData } = useBookDataStore();
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
 
@@ -157,6 +166,8 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       headerFooterTextColor: setHeaderFooterTextColor,
       headerFooterBackground: setHeaderFooterBackground,
       headerFooterBgOpacity: setHeaderFooterBgOpacity,
+      progressStyle: setProgressStyle,
+      screenOrientation: setScreenOrientation,
     });
   };
 
@@ -165,64 +176,56 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
+  useSaveOnChange(paragraphMargin, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('paragraphMargin', () =>
       saveViewSettings(envConfig, bookKey, 'paragraphMargin', paragraphMargin),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paragraphMargin]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(lineHeight, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('lineHeight', () =>
       saveViewSettings(envConfig, bookKey, 'lineHeight', lineHeight),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lineHeight]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(wordSpacing, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('wordSpacing', () =>
       saveViewSettings(envConfig, bookKey, 'wordSpacing', wordSpacing),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wordSpacing]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(letterSpacing, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('letterSpacing', () =>
       saveViewSettings(envConfig, bookKey, 'letterSpacing', letterSpacing),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [letterSpacing]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(textIndent, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('textIndent', () =>
       saveViewSettings(envConfig, bookKey, 'textIndent', textIndent),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [textIndent]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(fullJustification, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('fullJustification', () =>
       saveViewSettings(envConfig, bookKey, 'fullJustification', fullJustification),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullJustification]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(hyphenation, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('hyphenation', () =>
       saveViewSettings(envConfig, bookKey, 'hyphenation', hyphenation),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hyphenation]);
+  });
 
-  useEffect(() => {
-    if (marginTopPx === viewSettings.marginTopPx) return;
+  useSaveOnChange(marginTopPx, () => {
     if (viewSettings.marginPx !== undefined) {
       saveViewSettings(envConfig, bookKey, 'marginPx', undefined, false, false);
     }
@@ -230,11 +233,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
     getRelayoutQueue(bookKey).schedule('marginTopPx', () =>
       saveViewSettings(envConfig, bookKey, 'marginTopPx', marginTopPx, false, false),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marginTopPx]);
+  });
 
-  useEffect(() => {
-    if (marginBottomPx === viewSettings.marginBottomPx) return;
+  useSaveOnChange(marginBottomPx, () => {
     if (viewSettings.marginPx !== undefined) {
       saveViewSettings(envConfig, bookKey, 'marginPx', undefined, false, false);
     }
@@ -242,11 +243,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
     getRelayoutQueue(bookKey).schedule('marginBottomPx', () =>
       saveViewSettings(envConfig, bookKey, 'marginBottomPx', marginBottomPx, false, false),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marginBottomPx]);
+  });
 
-  useEffect(() => {
-    if (marginRightPx === viewSettings.marginRightPx) return;
+  useSaveOnChange(marginRightPx, () => {
     if (viewSettings.marginPx !== undefined) {
       saveViewSettings(envConfig, bookKey, 'marginPx', undefined, false, false);
     }
@@ -254,11 +253,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
     getRelayoutQueue(bookKey).schedule('marginRightPx', () =>
       saveViewSettings(envConfig, bookKey, 'marginRightPx', marginRightPx, false, false),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marginRightPx]);
+  });
 
-  useEffect(() => {
-    if (marginLeftPx === viewSettings.marginLeftPx) return;
+  useSaveOnChange(marginLeftPx, () => {
     if (viewSettings.marginPx !== undefined) {
       saveViewSettings(envConfig, bookKey, 'marginPx', undefined, false, false);
     }
@@ -266,11 +263,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
     getRelayoutQueue(bookKey).schedule('marginLeftPx', () =>
       saveViewSettings(envConfig, bookKey, 'marginLeftPx', marginLeftPx, false, false),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marginLeftPx]);
+  });
 
-  useEffect(() => {
-    if (compactMarginTopPx === viewSettings.compactMarginTopPx) return;
+  useSaveOnChange(compactMarginTopPx, () => {
     if (viewSettings.compactMarginPx !== undefined) {
       saveViewSettings(envConfig, bookKey, 'compactMarginPx', undefined, false, false);
     }
@@ -278,11 +273,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
     getRelayoutQueue(bookKey).schedule('compactMarginTopPx', () =>
       saveViewSettings(envConfig, bookKey, 'compactMarginTopPx', compactMarginTopPx, false, false),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compactMarginTopPx]);
+  });
 
-  useEffect(() => {
-    if (compactMarginBottomPx === viewSettings.compactMarginBottomPx) return;
+  useSaveOnChange(compactMarginBottomPx, () => {
     if (viewSettings.compactMarginPx !== undefined) {
       saveViewSettings(envConfig, bookKey, 'compactMarginPx', undefined, false, false);
     }
@@ -296,11 +289,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
         false,
       ),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compactMarginBottomPx]);
+  });
 
-  useEffect(() => {
-    if (compactMarginRightPx === viewSettings.compactMarginRightPx) return;
+  useSaveOnChange(compactMarginRightPx, () => {
     if (viewSettings.compactMarginPx !== undefined) {
       saveViewSettings(envConfig, bookKey, 'compactMarginPx', undefined, false, false);
     }
@@ -314,11 +305,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
         false,
       ),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compactMarginRightPx]);
+  });
 
-  useEffect(() => {
-    if (compactMarginLeftPx === viewSettings.compactMarginLeftPx) return;
+  useSaveOnChange(compactMarginLeftPx, () => {
     if (viewSettings.compactMarginPx !== undefined) {
       saveViewSettings(envConfig, bookKey, 'compactMarginPx', undefined, false, false);
     }
@@ -333,11 +322,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
         false,
       ),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compactMarginLeftPx]);
+  });
 
-  useEffect(() => {
-    if (gapPercent === viewSettings.gapPercent) return;
+  useSaveOnChange(gapPercent, () => {
     // Readalong: one relayout at a time (readalong/useLiveRelayout.ts).
     getRelayoutQueue(bookKey).schedule('gapPercent', () =>
       saveViewSettings(envConfig, bookKey, 'gapPercent', gapPercent, false, false),
@@ -346,83 +333,64 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
     if (viewSettings.scrolled) {
       view?.renderer.setAttribute('flow', 'scrolled');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gapPercent]);
+  });
 
-  useEffect(() => {
-    if (columnGapPx === viewSettings.columnGapPx) return;
+  useSaveOnChange(columnGapPx, () => {
     saveViewSettings(envConfig, bookKey, 'columnGapPx', columnGapPx, false, false);
     if (columnGapPx > 0) {
       view?.renderer.setAttribute('column-gap', `${columnGapPx}px`);
     } else {
       view?.renderer.removeAttribute('column-gap');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columnGapPx]);
+  });
 
-  useEffect(() => {
-    if (maxColumnCount === viewSettings.maxColumnCount) return;
+  useSaveOnChange(maxColumnCount, () => {
     saveViewSettings(envConfig, bookKey, 'maxColumnCount', maxColumnCount, false, false);
     const newViewSettings = getViewSettings(bookKey)!;
     view?.renderer.setAttribute('max-column-count', maxColumnCount);
     view?.renderer.setAttribute('max-inline-size', `${getMaxInlineSize(newViewSettings)}px`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maxColumnCount]);
+  });
 
-  useEffect(() => {
-    if (maxInlineSize === viewSettings.maxInlineSize) return;
+  useSaveOnChange(maxInlineSize, () => {
     saveViewSettings(envConfig, bookKey, 'maxInlineSize', maxInlineSize, false, false);
     const newViewSettings = getViewSettings(bookKey)!;
     view?.renderer.setAttribute('max-inline-size', `${getMaxInlineSize(newViewSettings)}px`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maxInlineSize]);
+  });
 
-  useEffect(() => {
-    if (maxBlockSize === viewSettings.maxBlockSize) return;
+  useSaveOnChange(maxBlockSize, () => {
     saveViewSettings(envConfig, bookKey, 'maxBlockSize', maxBlockSize, false, false);
     view?.renderer.setAttribute('max-block-size', `${maxBlockSize}px`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maxBlockSize]);
+  });
 
-  useEffect(() => {
-    if (overrideLayout === viewSettings.overrideLayout) return;
+  useSaveOnChange(overrideLayout, () => {
     saveViewSettings(envConfig, bookKey, 'overrideLayout', overrideLayout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overrideLayout]);
+  });
 
-  useEffect(() => {
-    if (useBookLayout === viewSettings.useBookLayout) return;
+  useSaveOnChange(useBookLayout, () => {
     saveViewSettings(envConfig, bookKey, 'useBookLayout', useBookLayout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [useBookLayout]);
+  });
 
-  useEffect(() => {
-    if (doubleBorder === viewSettings.doubleBorder) return;
+  useSaveOnChange(doubleBorder, () => {
     saveViewSettings(envConfig, bookKey, 'doubleBorder', doubleBorder, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doubleBorder]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(borderColor, () => {
     saveViewSettings(envConfig, bookKey, 'borderColor', borderColor, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [borderColor]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(showRemainingTime, () => {
     saveViewSettings(envConfig, bookKey, 'showRemainingTime', showRemainingTime, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showRemainingTime]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(showRemainingPages, () => {
     saveViewSettings(envConfig, bookKey, 'showRemainingPages', showRemainingPages, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showRemainingPages]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(showProgressInfo, () => {
     saveViewSettings(envConfig, bookKey, 'showProgressInfo', showProgressInfo, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showProgressInfo]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(showStickyProgressBar, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -431,25 +399,21 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showStickyProgressBar]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(solidScrolledFooter, () => {
     saveViewSettings(envConfig, bookKey, 'solidScrolledFooter', solidScrolledFooter, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [solidScrolledFooter]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(showCurrentTime, () => {
     saveViewSettings(envConfig, bookKey, 'showCurrentTime', showCurrentTime, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showCurrentTime]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(use24HourClock, () => {
     saveViewSettings(envConfig, bookKey, 'use24HourClock', use24HourClock, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [use24HourClock]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(showCurrentBatteryStatus, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -458,10 +422,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showCurrentBatteryStatus]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(showBatteryPercentage, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -470,20 +433,17 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showBatteryPercentage]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(progressStyle, () => {
     saveViewSettings(envConfig, bookKey, 'progressStyle', progressStyle, false, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [progressStyle]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(referencePageCount, () => {
     saveViewSettings(envConfig, bookKey, 'referencePageCount', referencePageCount, true, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [referencePageCount]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(headerFooterFontSize, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -492,10 +452,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headerFooterFontSize]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(headerFooterTextColor, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -504,10 +463,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headerFooterTextColor]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(headerFooterBackground, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -516,10 +474,9 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headerFooterBackground]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(headerFooterBgOpacity, () => {
     saveViewSettings(
       envConfig,
       bookKey,
@@ -528,45 +485,68 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       false,
       false,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headerFooterBgOpacity]);
+  });
 
-  useEffect(() => {
-    if (showHeader === viewSettings.showHeader) return;
+  useSaveOnChange(showHeader, () => {
     if (showHeader && !viewSettings.vertical) {
       const minMarginTop = Math.max(0, Math.round((44 - gridInsets.top) / 4) * 4);
-      viewSettings.marginTopPx = Math.max(viewSettings.marginTopPx, minMarginTop);
-      setMarginTopPx(viewSettings.marginTopPx);
-      setViewSettings(bookKey, viewSettings);
+      setMarginTopPx(Math.max(marginTopPx, minMarginTop));
     }
     saveViewSettings(envConfig, bookKey, 'showHeader', showHeader, false, false);
     // Margin and gap settings will be applied in FoliateViewer
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showHeader]);
+  });
 
-  useEffect(() => {
-    if (showFooter === viewSettings.showFooter) return;
+  useSaveOnChange(showFooter, () => {
     if (showFooter && !viewSettings.vertical) {
       const minMarginBottom = Math.max(0, Math.round((44 - gridInsets.bottom) / 4) * 4);
-      viewSettings.marginBottomPx = Math.max(viewSettings.marginBottomPx, minMarginBottom);
-      setMarginBottomPx(viewSettings.marginBottomPx);
-      setViewSettings(bookKey, viewSettings);
+      setMarginBottomPx(Math.max(marginBottomPx, minMarginBottom));
     }
     saveViewSettings(envConfig, bookKey, 'showFooter', showFooter, false, false);
     // Margin and gap settings will be applied in FoliateViewer
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showFooter]);
+  });
 
-  useEffect(() => {
+  useSaveOnChange(screenOrientation, () => {
     saveViewSettings(envConfig, bookKey, 'screenOrientation', screenOrientation, false, false);
     if (appService?.isMobileApp) {
       lockScreenOrientation({ orientation: screenOrientation });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenOrientation]);
+  });
 
   const langCode = getBookLangCode(bookData?.bookDoc?.metadata?.language);
   const isVertical = viewSettings.vertical || writingMode.includes('vertical');
+
+  const margins: Record<MarginKey, [number, (value: number) => void]> = {
+    marginTopPx: [marginTopPx, setMarginTopPx],
+    marginBottomPx: [marginBottomPx, setMarginBottomPx],
+    marginLeftPx: [marginLeftPx, setMarginLeftPx],
+    marginRightPx: [marginRightPx, setMarginRightPx],
+    compactMarginTopPx: [compactMarginTopPx, setCompactMarginTopPx],
+    compactMarginBottomPx: [compactMarginBottomPx, setCompactMarginBottomPx],
+    compactMarginLeftPx: [compactMarginLeftPx, setCompactMarginLeftPx],
+    compactMarginRightPx: [compactMarginRightPx, setCompactMarginRightPx],
+  };
+  const marginRow = (side: MarginSide, label: string) => {
+    // The header and footer as switched here, which the book may not have yet.
+    const shown = { ...viewSettings, showHeader, showFooter };
+    const linked =
+      side === 'left' || side === 'right'
+        ? !!viewSettings.linkLeftRightMargins
+        : !!viewSettings.linkTopBottomMargins;
+    return (
+      <NumberInput
+        label={label}
+        value={margins[marginFields(shown)[side]][0]}
+        onChange={(value) => {
+          for (const key of Object.keys(marginPatch(shown, side, value, linked))) {
+            margins[key as MarginKey]?.[1](value);
+          }
+        }}
+        min={minMargin(shown, side, gridInsets, linked)}
+        max={MAX_MARGIN_PX}
+        step={4}
+      />
+    );
+  };
 
   return (
     <div className='my-4 w-full space-y-6'>
@@ -675,46 +655,10 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       </BoxedList>
 
       <BoxedList title={_('Page')} data-setting-id='settings.layout.pageMargins'>
-        <NumberInput
-          label={_('Top Margin (px)')}
-          value={showHeader && !isVertical ? marginTopPx : compactMarginTopPx}
-          onChange={showHeader && !isVertical ? setMarginTopPx : setCompactMarginTopPx}
-          min={
-            showHeader && !isVertical
-              ? Math.max(0, Math.round((16 - gridInsets.top) / 4) * 4) - gridInsets.top
-              : 0
-          }
-          max={144}
-          step={4}
-        />
-        <NumberInput
-          label={_('Bottom Margin (px)')}
-          value={showFooter && !isVertical ? marginBottomPx : compactMarginBottomPx}
-          onChange={showFooter && !isVertical ? setMarginBottomPx : setCompactMarginBottomPx}
-          min={
-            showFooter && !isVertical
-              ? Math.max(0, Math.round((16 - gridInsets.bottom) / 4) * 4) - gridInsets.bottom
-              : 0
-          }
-          max={144}
-          step={4}
-        />
-        <NumberInput
-          label={_('Left Margin (px)')}
-          value={showFooter && isVertical ? marginLeftPx : compactMarginLeftPx}
-          onChange={showFooter && isVertical ? setMarginLeftPx : setCompactMarginLeftPx}
-          min={0}
-          max={144}
-          step={4}
-        />
-        <NumberInput
-          label={_('Right Margin (px)')}
-          value={showHeader && isVertical ? marginRightPx : compactMarginRightPx}
-          onChange={showHeader && isVertical ? setMarginRightPx : setCompactMarginRightPx}
-          min={0}
-          max={144}
-          step={4}
-        />
+        {marginRow('top', _('Top Margin (px)'))}
+        {marginRow('bottom', _('Bottom Margin (px)'))}
+        {marginRow('left', _('Left Margin (px)'))}
+        {marginRow('right', _('Right Margin (px)'))}
         <NumberInput
           label={_('Additional Margin (%)')}
           value={gapPercent}
@@ -728,7 +672,7 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
           value={columnGapPx}
           onChange={setColumnGapPx}
           min={0}
-          max={200}
+          max={MAX_INNER_GAP_PX}
           step={4}
           disabled={isVertical}
           data-setting-id='settings.layout.columnGap'

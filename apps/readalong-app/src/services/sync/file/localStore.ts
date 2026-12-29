@@ -48,7 +48,11 @@ export interface LocalStore {
 
   /** Insert a brand-new book row (no-op on an existing hash). */
   addBookToLibrary(book: Book): Promise<void>;
-  /** Persist refreshed metadata for a book already in the local library. */
+  /**
+   * Persist refreshed metadata for a book already in the local library. Like
+   * {@link markBooksUploaded} it applies to the LIVE row: a book deleted, read
+   * or edited since the engine took its snapshot keeps that change.
+   */
   updateBookMetadata(book: Book): Promise<void>;
   /**
    * Record that these books' files are present on the remote (`uploadedAt`), in

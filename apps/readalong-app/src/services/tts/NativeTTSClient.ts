@@ -245,7 +245,9 @@ export class NativeTTSClient implements TTSClient {
   }
 
   async getVoiceIdFromLang(lang: string) {
-    const preferredVoiceId = TTSUtils.getPreferredVoice(this.name, lang);
+    const preferredVoiceId =
+      this.controller?.getSessionVoice?.(this.name, lang) ??
+      TTSUtils.getPreferredVoice(this.name, lang);
     const preferredVoice = this.#voices.find((v) => v.id === preferredVoiceId);
     const defaultVoice = preferredVoice
       ? preferredVoice

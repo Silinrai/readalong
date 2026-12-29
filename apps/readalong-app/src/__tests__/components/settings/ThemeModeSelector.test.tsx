@@ -16,16 +16,6 @@ vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string) => s,
 }));
 
-vi.mock('@/store/atmosphereStore', () => ({
-  useAtmosphereStore: () => ({
-    spinDirection: null,
-    shaking: false,
-    toggle: vi.fn(),
-    toggleWithShake: vi.fn(),
-    deactivate: vi.fn(),
-  }),
-}));
-
 import ThemeModeSelector from '@/components/settings/theme/ThemeModeSelector';
 
 afterEach(() => cleanup());

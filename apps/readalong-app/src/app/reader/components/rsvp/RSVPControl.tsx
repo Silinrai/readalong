@@ -25,6 +25,9 @@ import {
 } from '@/services/rsvp';
 import { eventDispatcher } from '@/utils/event';
 import { buildRsvpTtsSpeakDetail } from './rsvpTts';
+import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
+import type { TTSController } from '@/services/tts/TTSController';
+import { activeTTSRate, playsNarration } from '@/readalong/narration/narrationRate';
 import { getBaseFontFamily } from '@/utils/style';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -33,6 +36,8 @@ import { BookNote, PageInfo } from '@/types/book';
 import { TOCItem } from '@/libs/document';
 import { Insets } from '@/types/misc';
 import { initJieba } from '@/utils/jieba';
+import { useBackKey } from '../../hooks/useBackKey';
+import type { TtsSyncStatus } from '../tts/TTSFollowIndicator';
 import RSVPOverlay from './RSVPOverlay';
 import RSVPStartDialog from './RSVPStartDialog';
 
@@ -60,20 +65,6 @@ export interface RsvpTtsPositionDetail {
   sectionIndex?: number;
   sequence?: number;
 }
-
-// Derived sync state surfaced to RSVPOverlay for the later indicator slice.
-//   idle        — RSVP not following TTS (not playing / not engaged)
-//   following   — engaged and mapping the spoken position
-//   syncing     — a cross-section re-extract is pending
-//   decoupled   — a manual RSVP nav dropped following while TTS still plays
-//   unsupported — fixed-layout book; TTS sync can never engage (D7)
-export type TtsSyncStatus =
-  | 'idle'
-  | 'following'
-  | 'syncing'
-  | 'decoupled'
-  | 'paused'
-  | 'unsupported';
 
 export interface RsvpTtsPendingSync {
   cfi: string;
@@ -176,7 +167,7 @@ export const decideRsvpTtsPosition = (
 };
 
 // Helper to expand a range to include the full sentence
-const expandRangeToSentence = (range: Range, doc: Document): Range => {
+export const expandRangeToSentence = (range: Range, doc: Document): Range => {
   const sentenceRange = doc.createRange();
 
   // Get the text content around the range
@@ -188,14 +179,15 @@ const expandRangeToSentence = (range: Range, doc: Document): Range => {
 
   // Get the full text of the parent paragraph/element
   const fullText = parentElement.textContent || '';
-  const rangeText = range.toString();
 
-  // Find the position of our word in the parent text
-  const wordStart = fullText.indexOf(rangeText);
-  if (wordStart === -1) return range;
+  // Measured, not searched for: the word can appear earlier in the paragraph.
+  const beforeWord = doc.createRange();
+  beforeWord.setStart(parentElement, 0);
+  beforeWord.setEnd(range.startContainer, range.startOffset);
+  const wordStart = beforeWord.toString().length;
 
   // Find sentence boundaries (. ! ? or start/end of text)
-  const sentenceEnders = /[.!?]/g;
+  const sentenceEnders = /[.!?]/;
   let sentenceStart = 0;
   let sentenceEnd = fullText.length;
 
@@ -294,6 +286,7 @@ const RSVPControl = forwardRef<RSVPControlHandle, RSVPControlProps>(function RSV
   // when read-along is engaged so play/pause maps to the audio (slice, #3235).
   const [ttsPlaying, setTtsPlaying] = useState(false);
   const [rsvpPlaying, setRsvpPlaying] = useState(false);
+  const [, refreshAudioRate] = useState(0);
 
   useImperativeHandle(ref, () => ({ ttsSyncStatus }), [ttsSyncStatus]);
   const controllerRef = useRef<RSVPController | null>(null);
@@ -344,6 +337,14 @@ const RSVPControl = forwardRef<RSVPControlHandle, RSVPControlProps>(function RSV
     refreshSyncStatusRef.current?.();
   }, []);
 
+  // The speed of whichever is reading: the book's narrator or a synthetic voice.
+  const getAudioRate = useCallback(() => {
+    const session = ttsSessionManager.getSessionByHash(bookKey.split('-')[0]!);
+    const narrating =
+      session?.controller.kind === 'tts' && playsNarration(session.controller as TTSController);
+    return activeTTSRate(getViewSettings(bookKey), narrating);
+  }, [bookKey, getViewSettings]);
+
   // Helper to remove any existing RSVP highlight
   const removeRsvpHighlight = useCallback(() => {
     const view = getView(bookKey);
@@ -361,8 +362,7 @@ const RSVPControl = forwardRef<RSVPControlHandle, RSVPControlProps>(function RSV
   useEffect(() => {
     return () => {
       if (controllerRef.current) {
-        // Use stop() instead of shutdown() to preserve saved position across sessions
-        // shutdown() clears localStorage which loses the user's reading progress
+        // stop() keeps the saved position for the next session.
         controllerRef.current.stop();
         controllerRef.current = null;
       }
@@ -582,8 +582,7 @@ const RSVPControl = forwardRef<RSVPControlHandle, RSVPControlProps>(function RSV
           break;
         case 'drive-estimator': {
           if (!decision.cfi) break;
-          const viewSettings = getViewSettings(bookKey);
-          const wpm = RSVPController.estimatedWpmFromRate(viewSettings?.ttsRate ?? 1);
+          const wpm = RSVPController.estimatedWpmFromRate(getAudioRate());
           controller.driveEstimatedFromCfi(decision.cfi, wpm);
           setTtsEstimated(true);
           break;
@@ -1012,7 +1011,10 @@ const RSVPControl = forwardRef<RSVPControlHandle, RSVPControlProps>(function RSV
 
     removeRsvpHighlight();
 
-    if (view.renderer.atEnd) {
+    const section = rsvpSectionRef.current;
+    const sectionCount = view.book.sections?.length ?? Infinity;
+    // The page behind the words need not be the last one at the end of the book.
+    if (view.renderer.atEnd || section + 1 >= sectionCount) {
       controllerRef.current?.pause();
       return;
     }
@@ -1122,13 +1124,20 @@ const RSVPControl = forwardRef<RSVPControlHandle, RSVPControlProps>(function RSV
   // The TTS rate panel is unreachable behind the full-screen overlay, so dispatch
   // a one-shot tts-set-rate the TTS hook applies via its existing rate path.
   const handleSetTtsRate = useCallback(
-    (rate: number) => {
-      eventDispatcher.dispatch('tts-set-rate', { bookKey, rate });
+    async (rate: number) => {
+      await eventDispatcher.dispatch('tts-set-rate', { bookKey, rate });
+      // Nothing here subscribes to view settings; show the new rate.
+      refreshAudioRate((n) => n + 1);
     },
     [bookKey],
   );
 
-  const ttsRate = viewSettings?.ttsRate ?? 1;
+  const ttsRate = getAudioRate();
+
+  useBackKey(isActive || showStartDialog, () => {
+    if (isActive) handleClose();
+    else setShowStartDialog(false);
+  });
 
   // Use portal to render overlay at body level to avoid stacking context issues
   const portalContainer = typeof document !== 'undefined' ? document.body : null;

@@ -232,18 +232,16 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   const [showStatusAlert, setShowStatusAlert] = useState(false);
   const [showGroupingModal, setShowGroupingModal] = useState(false);
   const [tagBookHashes, setTagBookHashes] = useState<string[] | null>(null);
-  const [importBookUrl] = useState(searchParams?.get('url') || '');
 
   // Bumped by each deletion run and by Cancel; a run stops once it is stale.
   const deletionRunRef = useRef(0);
-  const selectAllAppliedRef = useRef(false);
-  const isImportingBook = useRef(false);
+  const appliedSelectionRef = useRef<'all' | 'none' | null>(null);
   const parentAfterMove = useRef<{ groupId: string; parent: string } | null>(null);
   const iconSize15 = useResponsiveSize(15);
   const autofocusRef = useAutoFocus<HTMLDivElement>();
   useSpatialNavigation(autofocusRef);
 
-  const { setCurrentBookshelf, setLibrary, updateBooks } = useLibraryStore();
+  const { setCurrentBookshelf, updateBooks } = useLibraryStore();
   const { setSelectedBooks, getSelectedBooks, toggleSelectedBook } = useLibraryStore();
   // The raw Set from the store: its identity only changes when the selection
   // does, so memos keyed on it stay stable across unrelated re-renders
@@ -461,25 +459,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     manualGroupName,
     shelfId,
   ]);
-
-  useEffect(() => {
-    if (isImportingBook.current) return;
-    isImportingBook.current = true;
-
-    if (importBookUrl && appService) {
-      const importBook = async () => {
-        console.log('Importing book from URL:', importBookUrl);
-        const book = await appService.importBook(importBookUrl, libraryBooks);
-        if (book) {
-          setLibrary(libraryBooks);
-          appService.saveLibraryBooks(libraryBooks);
-          navigateToReader(router, [book.hash]);
-        }
-      };
-      importBook();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [importBookUrl, appService]);
 
   useEffect(() => {
     setCurrentBookshelf(currentShelfBooks);
@@ -838,21 +817,23 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     if (isSelectMode) {
       setShowSelectModeActions(true);
       if (isSelectAll) {
-        // `isSelectAll` stays latched until select mode or navigation clears
-        // it, so applying it again whenever the shelves recompute would undo
-        // the user's manual unticks. Honour each request once.
-        if (!selectAllAppliedRef.current) {
-          selectAllAppliedRef.current = true;
+        // `isSelectAll` and `isSelectNone` stay latched until select mode or
+        // navigation clears them, so applying one again whenever the shelves
+        // recompute would undo the user's manual ticks. Honour each request once.
+        if (appliedSelectionRef.current !== 'all') {
+          appliedSelectionRef.current = 'all';
           setSelectedBooks(currentShelfBooks.map((book) => book.hash));
         }
-        return;
-      }
-      selectAllAppliedRef.current = false;
-      if (isSelectNone) {
-        setSelectedBooks([]);
+      } else if (isSelectNone) {
+        if (appliedSelectionRef.current !== 'none') {
+          appliedSelectionRef.current = 'none';
+          setSelectedBooks([]);
+        }
+      } else {
+        appliedSelectionRef.current = null;
       }
     } else {
-      selectAllAppliedRef.current = false;
+      appliedSelectionRef.current = null;
       setSelectedBooks([]);
       setShowSelectModeActions(false);
     }
@@ -1287,10 +1268,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           >
             <BookshelfStream
               scrollKey={searchParams?.toString() ?? ''}
-              navigationBottomInset={
-                selectModeActionsHeight ||
-                (appService?.hasSafeAreaInset ? (safeAreaInsets?.bottom || 0) * 0.33 : 0)
-              }
               pageDurations={pageDurations}
               sections={sections}
               autoColumns={settings.libraryAutoColumns}

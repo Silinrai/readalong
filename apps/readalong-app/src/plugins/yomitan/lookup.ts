@@ -13,7 +13,7 @@ import {
   type PluginSqlValue,
 } from '@/services/plugins/contract';
 import type { DatabaseRow } from '@/types/database';
-import { normalizeYomitanGlossary } from './content';
+import { isRecord, normalizeYomitanGlossary } from './content';
 import { deinflectJapanese, type DeinflectionCandidate } from './deinflect';
 import { splitYomitanTags, yomitanTermBankSchema } from './schemas';
 import type { YomitanHost } from './importer';
@@ -348,9 +348,6 @@ const loadTags = async (
   }
   return { values: tags, invalidNames };
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const loadMetadata = async (
   host: YomitanHost,

@@ -293,6 +293,14 @@ describe('restoreFromBackupZip on Tauri', () => {
     ];
   });
 
+  it('skips a damaged config.json and still restores the rest', async () => {
+    mocks.invoke.mockResolvedValue(undefined);
+    mocks.entries[2] = entry(`${LIVE_HASH}/config.json`, '{"progress":[5');
+    const result = await restoreFromBackupZip(appService, new Blob(), undefined, '/b.zip');
+    expect(result.booksAdded).toBe(2);
+    expect(calls).toEqual([`import:/data/Books/${ORPHAN_HASH}/book.pdf`]);
+  });
+
   it('extracts the bulk entries natively, merges config.json in JS, then imports orphans', async () => {
     const progress: [number, number, string][] = [];
     mocks.invoke.mockImplementation(

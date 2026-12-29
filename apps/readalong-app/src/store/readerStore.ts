@@ -15,6 +15,7 @@ import { FoliateView } from '@/types/view';
 import { isAbsEbook } from '@/utils/audiobook';
 import { partialMD5 } from '@/utils/md5';
 import { DocumentLoader, TOCItem } from '@/libs/document';
+import { hasMediaOverlays } from '@/services/tts/mediaOverlay';
 import { computeBookNav, hydrateBookNav, isBookNavCacheCurrent, updateToc } from '@/services/nav';
 import {
   formatTitle,
@@ -119,13 +120,15 @@ interface ReaderStore {
 }
 
 /** `state` with `patch` applied to `key`'s view state: unchanged (so no subscriber is notified)
- * when every field already holds its value. Insets compare by value. */
+ * when every field already holds its value, or when the book is closed: a late write must not
+ * bring back a view state without settings, which reads as an open book. Insets compare by value. */
 function withViewState(
   state: ReaderStore,
   key: string,
   patch: Partial<ViewState>,
 ): ReaderStore | Partial<ReaderStore> {
   const current = state.viewStates[key];
+  if (!current) return state;
   const same = (a: unknown, b: unknown) =>
     a === b ||
     (!!a &&
@@ -134,9 +137,8 @@ function withViewState(
       typeof b === 'object' &&
       Object.keys(a).length === Object.keys(b).length &&
       Object.entries(a).every(([k, v]) => (b as Record<string, unknown>)[k] === v));
-  if (current && Object.entries(patch).every(([k, v]) => same(current[k as keyof ViewState], v)))
-    return state;
-  return { viewStates: { ...state.viewStates, [key]: { ...current!, ...patch } } };
+  if (Object.entries(patch).every(([k, v]) => same(current[k as keyof ViewState], v))) return state;
+  return { viewStates: { ...state.viewStates, [key]: { ...current, ...patch } } };
 }
 
 export const useReaderStore = create<ReaderStore>((set, get) => ({
@@ -148,13 +150,7 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
   setHoveredBookKey: (key: string | null) => set({ hoveredBookKey: key }),
   setBottomBarTab: (tab: string) => set({ bottomBarTab: tab }),
   getView: (key: string | null) => (key && get().viewStates[key]?.view) || null,
-  setView: (key: string, view) =>
-    set((state) => ({
-      viewStates: {
-        ...state.viewStates,
-        [key]: { ...state.viewStates[key]!, view },
-      },
-    })),
+  setView: (key: string, view) => set((state) => withViewState(state, key, { view })),
   getViews: () => Object.values(get().viewStates).map((state) => state.view!),
   getViewsById: (id: string) => {
     const { viewStates } = get();
@@ -170,7 +166,9 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
     set((state) => {
       const viewStates = { ...state.viewStates };
       delete viewStates[key];
-      return { viewStates };
+      // Bars left up by the closed book would swallow the next book's taps.
+      if (state.hoveredBookKey !== key) return { viewStates };
+      return { viewStates, hoveredBookKey: null, bottomBarTab: '' };
     });
     // A streamed ABS ebook reads through a RemoteFile that authenticates with
     // a short-lived access token, so its cached BookDoc must not outlive the
@@ -346,6 +344,8 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
       const primaryLanguage = getPrimaryLanguage(bookDoc.metadata.language);
       book.primaryLanguage = book.primaryLanguage ?? primaryLanguage;
       book.metadata = book.metadata ?? bookDoc.metadata;
+      // Books imported before the native import read this have no flag yet.
+      if (hasMediaOverlays(bookDoc)) book.hasNarration = true;
 
       // Update series info from metadata if available and not already set on the book
       if (bookDoc.metadata.belongsTo?.series) {
@@ -376,6 +376,8 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
           [id]: newBookData,
         },
       }));
+      // Closed while it was loading: stay closed.
+      if (!get().viewStates[key]) return;
       const configViewSettings = config.viewSettings!;
       const globalViewSettings = settings.globalViewSettings;
       set((state) => ({
@@ -403,6 +405,7 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
       }));
     } catch (error) {
       console.error(error);
+      if (!get().viewStates[key]) return;
       set((state) => ({
         viewStates: {
           ...state.viewStates,
@@ -491,11 +494,14 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
     const pageInfo = bookData.isFixedLayout ? section : pageinfo;
     const progress: [number, number] = [pageInfo.current + 1, pageInfo.total];
     const progressPercentage = Math.round((progress[0] / progress[1]) * 100);
+    // A deep-link target being previewed is not the reading position: it must
+    // not reach the shelf or the config, which any later save would persist.
+    const { previewMode } = viewState;
 
     // Lightweight library update — O(1) lookup, no array copy, no refreshGroups
     const { getBookByHash, updateBookProgress } = useLibraryStore.getState();
     const existingBook = getBookByHash(id);
-    if (existingBook) {
+    if (existingBook && !previewMode) {
       let newReadingStatus = existingBook.readingStatus;
       if (existingBook.readingStatus === 'unread') {
         newReadingStatus = undefined;
@@ -510,7 +516,7 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
     // config — secondary views in a parallel layout shouldn't overwrite
     // it. Skip the bookDataStore write entirely when not primary to spare
     // its subscribers a re-render.
-    if (viewState.isPrimary) {
+    if (viewState.isPrimary && !previewMode) {
       useBookDataStore.setState((state) => {
         const existing = state.booksData[id];
         if (!existing) return state;

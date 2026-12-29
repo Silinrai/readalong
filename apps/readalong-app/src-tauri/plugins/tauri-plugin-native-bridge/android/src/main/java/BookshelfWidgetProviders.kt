@@ -8,9 +8,6 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.RemoteViews
-import androidx.media.session.MediaButtonReceiver
-import android.support.v4.media.session.PlaybackStateCompat
-import org.json.JSONObject
 import java.io.File
 
 /** RemoteViews can only toggle visibility of statically declared views, not
@@ -78,28 +75,6 @@ internal fun bookPendingIntent(context: Context, hash: String, requestCode: Int)
         .setPackage(context.packageName)
     val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     return PendingIntent.getActivity(context, requestCode, intent, flags)
-}
-
-/** Shows the TTS transport bar (with the play/pause state) for an active session, else hides it. */
-internal fun bindTtsBar(context: Context, views: RemoteViews, tts: JSONObject?) {
-    if (tts == null || !tts.optBoolean("active")) {
-        views.setViewVisibility(R.id.tts_bar, android.view.View.GONE)
-        return
-    }
-    views.setViewVisibility(R.id.tts_bar, android.view.View.VISIBLE)
-    views.setImageViewResource(
-        R.id.btn_play_pause,
-        if (tts.optBoolean("playing")) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
-    )
-    for ((buttonId, action) in listOf(
-        R.id.btn_prev to PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS,
-        R.id.btn_play_pause to PlaybackStateCompat.ACTION_PLAY_PAUSE,
-        R.id.btn_next to PlaybackStateCompat.ACTION_SKIP_TO_NEXT,
-    )) {
-        views.setOnClickPendingIntent(
-            buttonId, MediaButtonReceiver.buildMediaButtonPendingIntent(context, action)
-        )
-    }
 }
 
 /** A "browse groups" tile tap: opens the group's Library view by its id. */
@@ -274,7 +249,6 @@ class BookshelfWidgetProvider : AppWidgetProvider() {
                 index += itemsInRow
             }
         }
-        bindTtsBar(context, views, if (loaded && settings.showTtsBar) snapshot.optJSONObject("tts") else null)
         // Never let a rejected update escape: the app republishes on every
         // launch, so a crash here would repeat on every launch.
         try {
